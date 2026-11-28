@@ -306,6 +306,45 @@ func (c *ImageController) Explore(ctx *fiber.Ctx) error {
 	return response.Data(ctx, http.StatusOK, res)
 }
 
+// SearchImages godoc
+//
+//	@Summary		Search images by caption
+//	@Description	Full-text search over image captions via Elasticsearch, ordered by relevance then recency (cursor paginated)
+//	@Tags			images
+//	@Produce		json
+//	@Param			q		query	string	true	"Caption search query"
+//	@Param			limit	query	int		false	"Page size (default 20, max 100)"
+//	@Param			cursor	query	string	false	"Opaque cursor from the previous page; empty for the first page"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.SearchImagesResponse]
+//	@Router			/api/images/_search [get]
+func (c *ImageController) SearchImages(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	req := dto.SearchImagesRequest{
+		Query: ctx.Query("q"),
+	}
+	if limitStr := ctx.Query("limit"); limitStr != "" {
+		limit, err := strconv.Atoi(limitStr)
+		if err != nil {
+			err = errkit.SetCode(err, http.StatusBadRequest)
+			logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+			return errkit.AddFuncName(err, "http.(*ImageController).SearchImages")
+		}
+		req.Page.Limit = limit
+	}
+	req.Page.Cursor = ctx.Query("cursor")
+
+	res, err := c.Usecase.SearchImages(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).SearchImages")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}
+
 // DeleteImage godoc
 //
 //	@Summary		Delete image

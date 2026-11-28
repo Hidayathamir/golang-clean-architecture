@@ -143,6 +143,17 @@ type ExploreRequest struct {
 // ExploreResponse is a page of discovered posts, newest first.
 type ExploreResponse = CursorPage[ImageResponseList]
 
+// SearchImagesRequest is the input for GET /api/images/_search. Query is the
+// caption text to match; Page carries the cursor pagination input. Results are
+// ordered by relevance, then newest first.
+type SearchImagesRequest struct {
+	Query string `validate:"required"`
+	Page  PageRequest
+}
+
+// SearchImagesResponse is a page of caption-matched posts.
+type SearchImagesResponse = CursorPage[ImageResponseList]
+
 type GetLikeRequest struct {
 	ImageID int64
 	Page    PageRequest

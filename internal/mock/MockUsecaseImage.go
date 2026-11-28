@@ -74,6 +74,9 @@ var _ imageusecase.ImageUsecase = &ImageUsecaseMock{}
 //			PresignUploadFunc: func(ctx context.Context, req dto.PresignUploadImageRequest) (dto.PresignUploadImageResponse, error) {
 //				panic("mock out the PresignUpload method")
 //			},
+//			SearchImagesFunc: func(ctx context.Context, req dto.SearchImagesRequest) (dto.SearchImagesResponse, error) {
+//				panic("mock out the SearchImages method")
+//			},
 //			SyncImageToElasticsearchFunc: func(ctx context.Context, req dto.SyncImageToElasticsearchRequest) error {
 //				panic("mock out the SyncImageToElasticsearch method")
 //			},
@@ -143,6 +146,9 @@ type ImageUsecaseMock struct {
 
 	// PresignUploadFunc mocks the PresignUpload method.
 	PresignUploadFunc func(ctx context.Context, req dto.PresignUploadImageRequest) (dto.PresignUploadImageResponse, error)
+
+	// SearchImagesFunc mocks the SearchImages method.
+	SearchImagesFunc func(ctx context.Context, req dto.SearchImagesRequest) (dto.SearchImagesResponse, error)
 
 	// SyncImageToElasticsearchFunc mocks the SyncImageToElasticsearch method.
 	SyncImageToElasticsearchFunc func(ctx context.Context, req dto.SyncImageToElasticsearchRequest) error
@@ -281,6 +287,13 @@ type ImageUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.PresignUploadImageRequest
 		}
+		// SearchImages holds details about calls to the SearchImages method.
+		SearchImages []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.SearchImagesRequest
+		}
 		// SyncImageToElasticsearch holds details about calls to the SyncImageToElasticsearch method.
 		SyncImageToElasticsearch []struct {
 			// Ctx is the ctx argument value.
@@ -321,6 +334,7 @@ type ImageUsecaseMock struct {
 	lockNotifyUserImageCommented     sync.RWMutex
 	lockNotifyUserImageLiked         sync.RWMutex
 	lockPresignUpload                sync.RWMutex
+	lockSearchImages                 sync.RWMutex
 	lockSyncImageToElasticsearch     sync.RWMutex
 	lockUnlike                       sync.RWMutex
 	lockUpdateImage                  sync.RWMutex
@@ -971,6 +985,42 @@ func (mock *ImageUsecaseMock) PresignUploadCalls() []struct {
 	mock.lockPresignUpload.RLock()
 	calls = mock.calls.PresignUpload
 	mock.lockPresignUpload.RUnlock()
+	return calls
+}
+
+// SearchImages calls SearchImagesFunc.
+func (mock *ImageUsecaseMock) SearchImages(ctx context.Context, req dto.SearchImagesRequest) (dto.SearchImagesResponse, error) {
+	if mock.SearchImagesFunc == nil {
+		panic("ImageUsecaseMock.SearchImagesFunc: method is nil but ImageUsecase.SearchImages was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.SearchImagesRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockSearchImages.Lock()
+	mock.calls.SearchImages = append(mock.calls.SearchImages, callInfo)
+	mock.lockSearchImages.Unlock()
+	return mock.SearchImagesFunc(ctx, req)
+}
+
+// SearchImagesCalls gets all the calls that were made to SearchImages.
+// Check the length with:
+//
+//	len(mockedImageUsecase.SearchImagesCalls())
+func (mock *ImageUsecaseMock) SearchImagesCalls() []struct {
+	Ctx context.Context
+	Req dto.SearchImagesRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.SearchImagesRequest
+	}
+	mock.lockSearchImages.RLock()
+	calls = mock.calls.SearchImages
+	mock.lockSearchImages.RUnlock()
 	return calls
 }
 

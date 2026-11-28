@@ -58,3 +58,22 @@ func (i *ImageSearchMwLogger) SearchImages(ctx context.Context, imageList *entit
 
 	return err
 }
+
+func (i *ImageSearchMwLogger) SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.SearchRetry(ctx, func() error {
+		return i.Next.SearchImagesByCaption(ctx, imageList, query, cursorCreatedAt, cursorID, limit)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"imageList": imageList,
+		"query":     query,
+		"limit":     limit,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}

@@ -147,6 +147,22 @@ func (u *ImageUsecaseMwLogger) Explore(ctx context.Context, req dto.ExploreReque
 	return res, err
 }
 
+func (u *ImageUsecaseMwLogger) SearchImages(ctx context.Context, req dto.SearchImagesRequest) (dto.SearchImagesResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.SearchImages(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
 func (u *ImageUsecaseMwLogger) DeleteImage(ctx context.Context, req dto.DeleteImageRequest) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

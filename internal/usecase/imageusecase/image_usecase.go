@@ -24,6 +24,7 @@ type ImageUsecase interface {
 	GetFeed(ctx context.Context, req dto.FeedRequest) (dto.FeedResponse, error)
 	GetUserImages(ctx context.Context, req dto.UserImagesRequest) (dto.UserImagesResponse, error)
 	Explore(ctx context.Context, req dto.ExploreRequest) (dto.ExploreResponse, error)
+	SearchImages(ctx context.Context, req dto.SearchImagesRequest) (dto.SearchImagesResponse, error)
 	DeleteImage(ctx context.Context, req dto.DeleteImageRequest) error
 	UpdateImage(ctx context.Context, req dto.UpdateImageRequest) error
 	Unlike(ctx context.Context, req dto.UnlikeImageRequest) error
