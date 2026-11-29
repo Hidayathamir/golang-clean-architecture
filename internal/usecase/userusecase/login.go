@@ -31,7 +31,7 @@ func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (
 		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
 	}
 
-	token, err := u.signAccessToken(ctx, user.ID)
+	token, err := u.signAccessToken(ctx, user)
 	if err != nil {
 		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
 	}

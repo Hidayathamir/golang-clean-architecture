@@ -2,6 +2,7 @@ package userusecase
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
@@ -19,27 +20,38 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
-	userID, err := u.parseAccessToken(ctx, req.Token)
-	if err != nil {
-		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
-	}
-
-	cachedUserAuth, err := u.UserCache.Get(ctx, userID)
-	if err == nil && cachedUserAuth != nil {
-		return *cachedUserAuth, nil
-	}
-
-	user := entity.User{}
-	err = u.UserRepository.FindByID(ctx, u.DB, &user, userID)
+	userID, tokenVersion, err := u.parseAccessToken(ctx, req.Token)
 	if err != nil {
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
 	userAuth := dto.UserAuth{}
-	converter.EntityUserToDtoUserAuth(user, &userAuth)
+	cachedUserAuth, err := u.UserCache.Get(ctx, userID)
+	if err == nil && cachedUserAuth != nil {
+		userAuth = *cachedUserAuth
+	} else {
+		user := entity.User{}
+		err = u.UserRepository.FindByID(ctx, u.DB, &user, userID)
+		if err != nil {
+			return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
+		}
 
-	err = u.UserCache.Set(ctx, &userAuth)
-	logkit.LogIfErr(err)
+		converter.EntityUserToDtoUserAuth(user, &userAuth)
+
+		err = u.UserCache.Set(ctx, &userAuth)
+		logkit.LogIfErr(err)
+	}
+
+	if userAuth.DeletedAt.Valid {
+		err := errors.New("user is deleted")
+		err = errkit.SetCode(err, http.StatusUnauthorized)
+		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
+	}
+	if userAuth.TokenVersion != tokenVersion {
+		err := errors.New("token has been revoked")
+		err = errkit.SetCode(err, http.StatusUnauthorized)
+		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
+	}
 
 	return userAuth, nil
 }

@@ -188,3 +188,23 @@ func TestUserUsecaseImpl_Update_Fail_Update(t *testing.T) {
 	require.NotNil(t, err)
 	require.ErrorIs(t, err, assert.AnError)
 }
+
+func TestUserUsecaseImpl_Update_BumpsTokenVersionOnPasswordChange(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.TokenVersion = 7
+		return nil
+	}
+
+	var saved entity.User
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		saved = *user
+		return nil
+	}
+
+	_, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Password: "brand-new-password"})
+	require.NoError(t, err)
+	assert.Equal(t, int64(8), saved.TokenVersion)
+}

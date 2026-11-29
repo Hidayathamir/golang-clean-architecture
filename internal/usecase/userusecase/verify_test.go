@@ -2,6 +2,7 @@ package userusecase_test
 
 import (
 	"context"
+	"net/http"
 	"strconv"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -57,6 +59,23 @@ func newSignedToken(t *testing.T, cfg *config.Config, userID int64) string {
 	return tokenString
 }
 
+func newSignedTokenWithVersion(t *testing.T, cfg *config.Config, userID int64, ver int64) string {
+	t.Helper()
+
+	now := time.Now()
+	claims := jwt.MapClaims{
+		"sub": strconv.FormatInt(userID, 10),
+		"iss": cfg.GetAuthJWTIssuer(),
+		"iat": now.Unix(),
+		"exp": now.Add(time.Minute).Unix(),
+		"ver": ver,
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	signed, err := token.SignedString([]byte(cfg.GetAuthJWTSecret()))
+	require.NoError(t, err)
+	return signed
+}
+
 func TestUserUsecaseImpl_Verify_Success(t *testing.T) {
 	u, repo := newVerifyUsecase(t)
 
@@ -98,7 +117,7 @@ func TestUserUsecaseImpl_Verify_CachesAuthViewWithoutPassword(t *testing.T) {
 		return nil
 	}
 
-	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedToken(t, u.Config, 1)})
+	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedTokenWithVersion(t, u.Config, 1, 3)})
 	require.NoError(t, err)
 	require.NotNil(t, cached)
 	assert.Equal(t, int64(3), cached.TokenVersion)
@@ -159,4 +178,32 @@ func TestUserUsecaseImpl_Verify_FindByID(t *testing.T) {
 	require.Equal(t, dto.UserAuth{}, res)
 	require.NotNil(t, err)
 	require.ErrorIs(t, err, assert.AnError)
+}
+
+func TestUserUsecaseImpl_Verify_RejectsStaleTokenVersion(t *testing.T) {
+	u, repo := newVerifyUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.TokenVersion = 2 // token was signed with version 1
+		return nil
+	}
+
+	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedTokenWithVersion(t, u.Config, 1, 1)})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestUserUsecaseImpl_Verify_RejectsSoftDeletedUser(t *testing.T) {
+	u, repo := newVerifyUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.DeletedAt = gorm.DeletedAt{Time: time.Now(), Valid: true}
+		return nil
+	}
+
+	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedTokenWithVersion(t, u.Config, 1, 0)})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
 }

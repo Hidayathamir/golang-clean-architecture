@@ -7,9 +7,11 @@ import (
 	"context"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/cache"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -44,4 +46,25 @@ func newUserCacheMock(t *testing.T) cache.UserCache {
 			return nil
 		},
 	}
+}
+
+func newUpdateUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRepositoryMock) {
+	t.Helper()
+
+	gormDB, _ := newFakeDB(t)
+	repo := &mock.UserRepositoryMock{}
+
+	cfg := config.NewConfig()
+	cfg.SetAuthJWTSecret("test-secret")
+	cfg.SetAuthJWTIssuer("test-issuer")
+	cfg.SetAuthJWTExpireSeconds(60)
+
+	u := &userusecase.UserUsecaseImpl{
+		Config:         cfg,
+		DB:             gormDB,
+		UserRepository: repo,
+		UserCache:      newUserCacheMock(t),
+	}
+
+	return u, repo
 }

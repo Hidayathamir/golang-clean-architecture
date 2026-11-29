@@ -33,6 +33,7 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 		}
 		password = string(hashedPassword)
+		user.TokenVersion++
 	}
 
 	converter.DtoUpdateUserRequestToEntityUser(req, &user, password)
