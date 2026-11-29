@@ -50,7 +50,7 @@ func main() {
 	usecases := dependency_injection.SetupUsecases(cfg, db, caches, messagings, repositories, searches, storages, emails)
 
 	controllers := dependency_injection.SetupControllers(cfg, redisClient, hubs, usecases)
-	middlewares := dependency_injection.SetupMiddlewares(usecases)
+	middlewares := dependency_injection.SetupMiddlewares(cfg, redisClient, usecases)
 
 	stopTraceProvider := telemetry.InitTraceProvider(cfg)
 	defer stopTraceProvider()

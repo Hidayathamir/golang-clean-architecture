@@ -174,6 +174,18 @@ func (c *Config) GetLogLevel() string {
 	return c.GetString(LogLevel)
 }
 
+func (c *Config) GetRateLimitEnabled() bool {
+	return c.GetBool(RateLimitEnabled)
+}
+
+func (c *Config) GetRateLimitGuestMax() int {
+	return c.GetInt(RateLimitGuestMax)
+}
+
+func (c *Config) GetRateLimitGuestWindowSeconds() int {
+	return c.GetInt(RateLimitGuestWindowSeconds)
+}
+
 func (c *Config) GetRedisAddr() string {
 	return fmt.Sprintf("%s:%d", c.GetRedisHost(), c.GetRedisPort())
 }

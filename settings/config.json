@@ -71,6 +71,11 @@
     "username": "",
     "password": ""
   },
+  "ratelimit": {
+    "enabled": false,
+    "guest_max": 10,
+    "guest_window_seconds": 60
+  },
   "telemetry": {
     "otlp": {
       "endpoint": "localhost:4317"

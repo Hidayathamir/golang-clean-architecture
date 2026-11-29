@@ -1,0 +1,74 @@
+package middleware
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
+	"github.com/redis/go-redis/v9"
+)
+
+// limiterRedisStorage adapts the shared redis client to limiter.Storage. Backend
+// errors are swallowed so a redis outage degrades to "no limit" instead of
+// rejecting every request.
+type limiterRedisStorage struct {
+	client *redis.Client
+}
+
+func (s *limiterRedisStorage) Get(key string) ([]byte, error) {
+	b, err := s.client.Get(context.Background(), key).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return nil, nil
+	}
+	return b, nil
+}
+
+func (s *limiterRedisStorage) Set(key string, val []byte, exp time.Duration) error {
+	_ = s.client.Set(context.Background(), key, val, exp).Err()
+	return nil
+}
+
+func (s *limiterRedisStorage) Delete(key string) error {
+	_ = s.client.Del(context.Background(), key).Err()
+	return nil
+}
+
+func (s *limiterRedisStorage) Reset() error { return nil }
+
+func (s *limiterRedisStorage) Close() error { return nil }
+
+// NewRateLimitGuest limits unauthenticated requests per client IP. The counter
+// lives in redis so the limit is shared by every webserver instance.
+func NewRateLimitGuest(cfg *config.Config, redisClient *redis.Client) fiber.Handler {
+	if !cfg.GetRateLimitEnabled() {
+		return func(ctx *fiber.Ctx) error { return ctx.Next() }
+	}
+	return NewRateLimit(
+		cfg.GetRateLimitGuestMax(),
+		time.Duration(cfg.GetRateLimitGuestWindowSeconds())*time.Second,
+		func(ctx *fiber.Ctx) string { return "ratelimit:guest:" + ctx.IP() },
+		&limiterRedisStorage{client: redisClient},
+	)
+}
+
+// NewRateLimit builds a limiter over an explicit storage backend so the
+// behaviour can be exercised without redis.
+func NewRateLimit(max int, expiration time.Duration, keyGenerator func(*fiber.Ctx) string, storage fiber.Storage) fiber.Handler {
+	return limiter.New(limiter.Config{
+		Max:          max,
+		Expiration:   expiration,
+		KeyGenerator: keyGenerator,
+		Storage:      storage,
+		LimitReached: func(ctx *fiber.Ctx) error {
+			err := fmt.Errorf("too many requests")
+			err = errkit.SetCode(err, http.StatusTooManyRequests)
+			return errkit.AddFuncName(err, "middleware.NewRateLimit")
+		},
+	})
+}

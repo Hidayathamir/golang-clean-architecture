@@ -40,6 +40,10 @@ const (
 
 	IdempotencyCleanupIntervalSeconds = "idempotency.cleanup_interval_seconds"
 
+	RateLimitEnabled            = "ratelimit.enabled"
+	RateLimitGuestMax           = "ratelimit.guest_max"
+	RateLimitGuestWindowSeconds = "ratelimit.guest_window_seconds"
+
 	RedisHost     = "redis.host"
 	RedisPort     = "redis.port"
 	RedisDB       = "redis.db"

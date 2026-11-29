@@ -18,7 +18,7 @@ func Setup(app *fiber.App, controllers *dependency_injection.Controllers, middle
 
 	api := root.Group("/api", middlewares.OtelFiberMiddleware, middlewares.TraceIDMiddleware)
 
-	setupGuestRoute(api, controllers)
+	setupGuestRoute(api, controllers, middlewares)
 	setupWebsocketRoute(api, controllers)
 
 	authenticated := api.Group("", middlewares.AuthMiddleware)
@@ -35,8 +35,8 @@ func setupSwaggerRoute(router fiber.Router) {
 	router.Get("/swagger/*", swagger.HandlerDefault)
 }
 
-func setupGuestRoute(router fiber.Router, controllers *dependency_injection.Controllers) {
-	users := router.Group("/users")
+func setupGuestRoute(router fiber.Router, controllers *dependency_injection.Controllers, middlewares *dependency_injection.Middlewares) {
+	users := router.Group("/users", middlewares.RateLimitGuestMiddleware)
 	{
 		users.Post("", controllers.UserController.Register)
 		users.Post("/_login", controllers.UserController.Login)
