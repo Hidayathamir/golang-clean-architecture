@@ -1,6 +1,7 @@
 @baseUrl = http://localhost:3000
 @contentType = application/json
-@username = joko
+@username = joko-{{$guid}}
+@email = joko-{{$guid}}@example.com
 @password = joko
 
 ### Register user
@@ -11,7 +12,8 @@ Content-Type: {{contentType}}
 {
   "username": "{{username}}",
   "password": "{{password}}",
-  "name": "Joko"
+  "name": "Joko",
+  "email": "{{email}}"
 }
 
 ### Register second user (follow target)
@@ -20,9 +22,10 @@ POST {{baseUrl}}/api/users
 Content-Type: {{contentType}}
 
 {
-  "username": "budi",
+  "username": "budi-{{$guid}}",
   "password": "budi",
-  "name": "Budi"
+  "name": "Budi",
+  "email": "budi-{{$guid}}@example.com"
 }
 
 ### Login user
@@ -31,7 +34,7 @@ POST {{baseUrl}}/api/users/_login
 Content-Type: {{contentType}}
 
 {
-  "username": "{{username}}",
+  "username": "{{register.response.body.$.data.username}}",
   "password": "{{password}}"
 }
 
@@ -58,22 +61,33 @@ Authorization: {{login.response.body.$.data.token}}
   "following_id": {{registerSecond.response.body.$.data.id}}
 }
 
-### Upload image
+### Presign image upload
+# @name presignImage
 POST {{baseUrl}}/api/images
-Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Type: {{contentType}}
 Authorization: {{login.response.body.$.data.token}}
 
-------WebKitFormBoundary7MA4YWxkTrZu0gW
-Content-Disposition: form-data; name="image"; filename="sample.png"
+{
+  "filename": "sample.png",
+  "content_type": "image/png"
+}
+
+### Upload image bytes to presigned S3 URL
+PUT {{presignImage.response.body.$.data.upload_url}}
 Content-Type: image/png
 
 < ./sample.png
-------WebKitFormBoundary7MA4YWxkTrZu0gW
-Content-Disposition: form-data; name="caption"
 
-my first upload
-------WebKitFormBoundary7MA4YWxkTrZu0gW--
-caption: my first upload
+### Confirm image upload
+# @name uploadImage
+POST {{baseUrl}}/api/images/_confirm
+Content-Type: {{contentType}}
+Authorization: {{login.response.body.$.data.token}}
+
+{
+  "key": "{{presignImage.response.body.$.data.key}}",
+  "caption": "my first upload"
+}
 
 ### Like image
 POST {{baseUrl}}/api/images/_like
@@ -81,7 +95,7 @@ Content-Type: {{contentType}}
 Authorization: {{login.response.body.$.data.token}}
 
 {
-  "image_id": 1
+  "image_id": {{uploadImage.response.body.$.data.id}}
 }
 
 ### Comment image
@@ -90,16 +104,16 @@ Content-Type: {{contentType}}
 Authorization: {{login.response.body.$.data.token}}
 
 {
-  "image_id": 1,
+  "image_id": {{uploadImage.response.body.$.data.id}},
   "comment": "nice shot"
 }
 
 ### Get image likes
-GET {{baseUrl}}/api/images/1/likes
+GET {{baseUrl}}/api/images/{{uploadImage.response.body.$.data.id}}/likes
 Accept: {{contentType}}
 Authorization: {{login.response.body.$.data.token}}
 
 ### Get image comments
-GET {{baseUrl}}/api/images/1/comments
+GET {{baseUrl}}/api/images/{{uploadImage.response.body.$.data.id}}/comments
 Accept: {{contentType}}
 Authorization: {{login.response.body.$.data.token}}
