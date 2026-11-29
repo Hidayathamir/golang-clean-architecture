@@ -83,6 +83,7 @@
   },
   "web": {
     "prefork": false,
-    "port": 3000
+    "port": 3000,
+    "expose_error_detail": false
   }
 }

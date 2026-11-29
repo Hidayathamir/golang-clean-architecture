@@ -9,7 +9,7 @@ import (
 func NewFiber(cfg *config.Config) *fiber.App {
 	var app = fiber.New(fiber.Config{
 		AppName:      cfg.GetAppName(),
-		ErrorHandler: response.Error,
+		ErrorHandler: response.NewErrorHandler(cfg),
 		Prefork:      cfg.GetWebPrefork(),
 		BodyLimit:    15 * 1024 * 1024, // 15MB
 	})

@@ -19,6 +19,7 @@ func NewConfig() *Config {
 	v.AddConfigPath("./../settings")
 	v.AddConfigPath("./../../settings")
 	v.AddConfigPath("./../../../settings")
+	v.AddConfigPath("./../../../../settings")
 
 	config := &Config{Viper: v}
 
@@ -220,4 +221,12 @@ func (c *Config) GetWebPort() string {
 
 func (c *Config) GetWebPrefork() bool {
 	return c.GetBool(WebPrefork)
+}
+
+func (c *Config) GetWebExposeErrorDetail() bool {
+	return c.GetBool(WebExposeErrorDetail)
+}
+
+func (c *Config) SetWebExposeErrorDetail(value bool) {
+	c.Set(WebExposeErrorDetail, value)
 }

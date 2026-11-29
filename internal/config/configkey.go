@@ -52,6 +52,7 @@ const (
 
 	TelemetryOTLPEndpoint = "telemetry.otlp.endpoint"
 
-	WebPort    = "web.port"
-	WebPrefork = "web.prefork"
+	WebPort              = "web.port"
+	WebPrefork           = "web.prefork"
+	WebExposeErrorDetail = "web.expose_error_detail"
 )

@@ -3,6 +3,7 @@ package response
 import (
 	"net/http"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/gofiber/fiber/v2"
 )
@@ -34,16 +35,22 @@ func DataPaging(ctx *fiber.Ctx, status int, data any, paging *PageMetadata) erro
 	return ctx.Status(status).JSON(res)
 }
 
-func Error(ctx *fiber.Ctx, err error) error {
-	if err == nil {
-		return ctx.Status(http.StatusInternalServerError).SendString("something wrong")
+// NewErrorHandler hides internal error chains (SQL, file paths, call sites)
+// from 5xx responses unless explicitly enabled via config.
+func NewErrorHandler(cfg *config.Config) func(*fiber.Ctx, error) error {
+	return func(ctx *fiber.Ctx, err error) error {
+		if err == nil {
+			return ctx.Status(http.StatusInternalServerError).SendString("something wrong")
+		}
+
+		httpErr := errkit.GetHTTPError(err)
+
+		res := WebResponse[any]{}
+		res.ErrorMessage = httpErr.Message
+		if httpErr.HTTPCode < http.StatusInternalServerError || cfg.GetWebExposeErrorDetail() {
+			res.ErrorDetail = err.Error()
+		}
+
+		return ctx.Status(httpErr.HTTPCode).JSON(res)
 	}
-
-	httpErr := errkit.GetHTTPError(err)
-
-	res := WebResponse[any]{}
-	res.ErrorMessage = httpErr.Message
-	res.ErrorDetail = err.Error()
-
-	return ctx.Status(httpErr.HTTPCode).JSON(res)
 }
