@@ -19,10 +19,10 @@ func (u *UserUsecaseImpl) Current(ctx context.Context, req dto.GetUserRequest) (
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Current")
 	}
 
-	cachedUser, err := u.UserCache.Get(ctx, req.ID)
-	if err == nil && cachedUser != nil {
+	cachedUserAuth, err := u.UserCache.Get(ctx, req.ID)
+	if err == nil && cachedUserAuth != nil {
 		res := dto.UserResponse{}
-		converter.EntityUserToDtoUserResponse(*cachedUser, &res)
+		converter.DtoUserAuthToDtoUserResponse(*cachedUserAuth, &res)
 		return res, nil
 	}
 
@@ -32,7 +32,10 @@ func (u *UserUsecaseImpl) Current(ctx context.Context, req dto.GetUserRequest) (
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Current")
 	}
 
-	err = u.UserCache.Set(ctx, &user)
+	userAuth := dto.UserAuth{}
+	converter.EntityUserToDtoUserAuth(user, &userAuth)
+
+	err = u.UserCache.Set(ctx, &userAuth)
 	logkit.LogIfErr(err)
 
 	res := dto.UserResponse{}

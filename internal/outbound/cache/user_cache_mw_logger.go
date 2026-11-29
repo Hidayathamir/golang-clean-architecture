@@ -3,7 +3,7 @@ package cache
 import (
 	"context"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/retrykit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/telemetry"
@@ -22,35 +22,35 @@ func NewUserCacheMwLogger(next UserCache) *UserCacheMwLogger {
 	}
 }
 
-func (u *UserCacheMwLogger) Get(ctx context.Context, id int64) (*entity.User, error) {
+func (u *UserCacheMwLogger) Get(ctx context.Context, id int64) (*dto.UserAuth, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
-	user, err := retrykit.CacheRetryWithData(ctx, func() (*entity.User, error) {
+	userAuth, err := retrykit.CacheRetryWithData(ctx, func() (*dto.UserAuth, error) {
 		return u.Next.Get(ctx, id)
 	})
 	telemetry.RecordError(span, err)
 
 	fields := logrus.Fields{
-		"id":   id,
-		"user": user,
+		"id":        id,
+		"user_auth": userAuth,
 	}
 	logkit.LogMw(ctx, fields, err)
 
-	return user, err
+	return userAuth, err
 }
 
-func (u *UserCacheMwLogger) Set(ctx context.Context, user *entity.User) error {
+func (u *UserCacheMwLogger) Set(ctx context.Context, userAuth *dto.UserAuth) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.CacheRetry(ctx, func() error {
-		return u.Next.Set(ctx, user)
+		return u.Next.Set(ctx, userAuth)
 	})
 	telemetry.RecordError(span, err)
 
 	fields := logrus.Fields{
-		"user": user,
+		"user_auth": userAuth,
 	}
 	logkit.LogMw(ctx, fields, err)
 

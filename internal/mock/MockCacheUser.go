@@ -5,7 +5,7 @@ package mock
 
 import (
 	"context"
-	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/cache"
 	"sync"
 )
@@ -23,10 +23,10 @@ var _ cache.UserCache = &UserCacheMock{}
 //			DeleteFunc: func(ctx context.Context, id int64) error {
 //				panic("mock out the Delete method")
 //			},
-//			GetFunc: func(ctx context.Context, id int64) (*entity.User, error) {
+//			GetFunc: func(ctx context.Context, id int64) (*dto.UserAuth, error) {
 //				panic("mock out the Get method")
 //			},
-//			SetFunc: func(ctx context.Context, user *entity.User) error {
+//			SetFunc: func(ctx context.Context, userAuth *dto.UserAuth) error {
 //				panic("mock out the Set method")
 //			},
 //		}
@@ -40,10 +40,10 @@ type UserCacheMock struct {
 	DeleteFunc func(ctx context.Context, id int64) error
 
 	// GetFunc mocks the Get method.
-	GetFunc func(ctx context.Context, id int64) (*entity.User, error)
+	GetFunc func(ctx context.Context, id int64) (*dto.UserAuth, error)
 
 	// SetFunc mocks the Set method.
-	SetFunc func(ctx context.Context, user *entity.User) error
+	SetFunc func(ctx context.Context, userAuth *dto.UserAuth) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -65,8 +65,8 @@ type UserCacheMock struct {
 		Set []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
-			// User is the user argument value.
-			User *entity.User
+			// UserAuth is the userAuth argument value.
+			UserAuth *dto.UserAuth
 		}
 	}
 	lockDelete sync.RWMutex
@@ -111,7 +111,7 @@ func (mock *UserCacheMock) DeleteCalls() []struct {
 }
 
 // Get calls GetFunc.
-func (mock *UserCacheMock) Get(ctx context.Context, id int64) (*entity.User, error) {
+func (mock *UserCacheMock) Get(ctx context.Context, id int64) (*dto.UserAuth, error) {
 	if mock.GetFunc == nil {
 		panic("UserCacheMock.GetFunc: method is nil but UserCache.Get was just called")
 	}
@@ -147,21 +147,21 @@ func (mock *UserCacheMock) GetCalls() []struct {
 }
 
 // Set calls SetFunc.
-func (mock *UserCacheMock) Set(ctx context.Context, user *entity.User) error {
+func (mock *UserCacheMock) Set(ctx context.Context, userAuth *dto.UserAuth) error {
 	if mock.SetFunc == nil {
 		panic("UserCacheMock.SetFunc: method is nil but UserCache.Set was just called")
 	}
 	callInfo := struct {
-		Ctx  context.Context
-		User *entity.User
+		Ctx      context.Context
+		UserAuth *dto.UserAuth
 	}{
-		Ctx:  ctx,
-		User: user,
+		Ctx:      ctx,
+		UserAuth: userAuth,
 	}
 	mock.lockSet.Lock()
 	mock.calls.Set = append(mock.calls.Set, callInfo)
 	mock.lockSet.Unlock()
-	return mock.SetFunc(ctx, user)
+	return mock.SetFunc(ctx, userAuth)
 }
 
 // SetCalls gets all the calls that were made to Set.
@@ -169,12 +169,12 @@ func (mock *UserCacheMock) Set(ctx context.Context, user *entity.User) error {
 //
 //	len(mockedUserCache.SetCalls())
 func (mock *UserCacheMock) SetCalls() []struct {
-	Ctx  context.Context
-	User *entity.User
+	Ctx      context.Context
+	UserAuth *dto.UserAuth
 } {
 	var calls []struct {
-		Ctx  context.Context
-		User *entity.User
+		Ctx      context.Context
+		UserAuth *dto.UserAuth
 	}
 	mock.lockSet.RLock()
 	calls = mock.calls.Set

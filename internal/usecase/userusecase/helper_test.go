@@ -7,7 +7,7 @@ import (
 	"context"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/cache"
 	"github.com/stretchr/testify/require"
@@ -34,10 +34,10 @@ func newUserCacheMock(t *testing.T) cache.UserCache {
 	t.Helper()
 
 	return &mock.UserCacheMock{
-		GetFunc: func(ctx context.Context, id int64) (*entity.User, error) {
+		GetFunc: func(ctx context.Context, id int64) (*dto.UserAuth, error) {
 			return nil, nil
 		},
-		SetFunc: func(ctx context.Context, user *entity.User) error {
+		SetFunc: func(ctx context.Context, userAuth *dto.UserAuth) error {
 			return nil
 		},
 		DeleteFunc: func(ctx context.Context, id int64) error {

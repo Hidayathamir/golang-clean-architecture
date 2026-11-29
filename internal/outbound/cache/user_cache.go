@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/cachekey"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/redis/go-redis/v9"
@@ -14,8 +14,8 @@ import (
 //go:generate moq -out=../../mock/MockCacheUser.go -pkg=mock . UserCache
 
 type UserCache interface {
-	Get(ctx context.Context, id int64) (*entity.User, error)
-	Set(ctx context.Context, user *entity.User) error
+	Get(ctx context.Context, id int64) (*dto.UserAuth, error)
+	Set(ctx context.Context, userAuth *dto.UserAuth) error
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -31,7 +31,7 @@ func NewUserCache(client *redis.Client) UserCache {
 	}
 }
 
-func (c *UserCacheImpl) Get(ctx context.Context, id int64) (*entity.User, error) {
+func (c *UserCacheImpl) Get(ctx context.Context, id int64) (*dto.UserAuth, error) {
 	val, err := c.client.Get(ctx, cachekey.UserID(id)).Result()
 	if err == redis.Nil {
 		return nil, nil
@@ -40,22 +40,22 @@ func (c *UserCacheImpl) Get(ctx context.Context, id int64) (*entity.User, error)
 		return nil, errkit.AddFuncName(err, "cache.(*UserCacheImpl).Get")
 	}
 
-	user := entity.User{}
-	err = json.Unmarshal([]byte(val), &user)
+	userAuth := dto.UserAuth{}
+	err = json.Unmarshal([]byte(val), &userAuth)
 	if err != nil {
 		return nil, errkit.AddFuncName(err, "cache.(*UserCacheImpl).Get")
 	}
 
-	return &user, nil
+	return &userAuth, nil
 }
 
-func (c *UserCacheImpl) Set(ctx context.Context, user *entity.User) error {
-	data, err := json.Marshal(user)
+func (c *UserCacheImpl) Set(ctx context.Context, userAuth *dto.UserAuth) error {
+	data, err := json.Marshal(userAuth)
 	if err != nil {
 		return errkit.AddFuncName(err, "cache.(*UserCacheImpl).Set")
 	}
 
-	err = c.client.Set(ctx, cachekey.UserID(user.ID), data, 1*time.Hour).Err()
+	err = c.client.Set(ctx, cachekey.UserID(userAuth.ID), data, 1*time.Hour).Err()
 	if err != nil {
 		return errkit.AddFuncName(err, "cache.(*UserCacheImpl).Set")
 	}

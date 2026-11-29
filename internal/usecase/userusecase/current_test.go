@@ -30,10 +30,10 @@ func TestUserUsecaseImpl_Current_Success(t *testing.T) {
 	}
 
 	u.UserCache = &mock.UserCacheMock{
-		GetFunc: func(ctx context.Context, id int64) (*entity.User, error) {
+		GetFunc: func(ctx context.Context, id int64) (*dto.UserAuth, error) {
 			return nil, nil
 		},
-		SetFunc: func(ctx context.Context, user *entity.User) error {
+		SetFunc: func(ctx context.Context, userAuth *dto.UserAuth) error {
 			return nil
 		},
 	}

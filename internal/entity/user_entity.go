@@ -17,6 +17,7 @@ type User struct {
 	Email             string         `gorm:"column:email"`
 	EmailVerifiedAt   *time.Time     `gorm:"column:email_verified_at"`
 	VerificationToken string         `gorm:"column:verification_token"`
+	TokenVersion      int64          `gorm:"-"` // column lands with the next migration
 	CreatedAt         time.Time      `gorm:"column:created_at;autoCreateTime"`
 	UpdatedAt         time.Time      `gorm:"column:updated_at;autoUpdateTime"`
 	DeletedAt         gorm.DeletedAt `gorm:"column:deleted_at"`

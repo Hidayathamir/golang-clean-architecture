@@ -7,10 +7,13 @@ import (
 )
 
 type UserAuth struct {
-	ID        int64
-	Username  string
-	Name      string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt gorm.DeletedAt
+	ID              int64
+	Username        string
+	Name            string
+	Email           string
+	EmailVerifiedAt *time.Time
+	TokenVersion    int64
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       gorm.DeletedAt
 }

@@ -77,6 +77,34 @@ func TestUserUsecaseImpl_Verify_Success(t *testing.T) {
 	require.Equal(t, dto.UserAuth{ID: 1}, res)
 }
 
+func TestUserUsecaseImpl_Verify_CachesAuthViewWithoutPassword(t *testing.T) {
+	u, repo := newVerifyUsecase(t)
+
+	var cached *dto.UserAuth
+	u.UserCache = &mock.UserCacheMock{
+		GetFunc: func(ctx context.Context, id int64) (*dto.UserAuth, error) { return nil, nil },
+		SetFunc: func(ctx context.Context, userAuth *dto.UserAuth) error {
+			cached = userAuth
+			return nil
+		},
+		DeleteFunc: func(ctx context.Context, id int64) error { return nil },
+	}
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.Username = "user1"
+		user.Password = "$2a$10$hash"
+		user.TokenVersion = 3
+		return nil
+	}
+
+	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedToken(t, u.Config, 1)})
+	require.NoError(t, err)
+	require.NotNil(t, cached)
+	assert.Equal(t, int64(3), cached.TokenVersion)
+	assert.Equal(t, "user1", cached.Username)
+}
+
 func TestUserUsecaseImpl_Verify_ValidateStruct(t *testing.T) {
 	u, repo := newVerifyUsecase(t)
 

@@ -24,11 +24,9 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
-	cachedUser, err := u.UserCache.Get(ctx, userID)
-	if err == nil && cachedUser != nil {
-		userAuth := dto.UserAuth{}
-		converter.EntityUserToDtoUserAuth(*cachedUser, &userAuth)
-		return userAuth, nil
+	cachedUserAuth, err := u.UserCache.Get(ctx, userID)
+	if err == nil && cachedUserAuth != nil {
+		return *cachedUserAuth, nil
 	}
 
 	user := entity.User{}
@@ -37,11 +35,11 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
-	err = u.UserCache.Set(ctx, &user)
-	logkit.LogIfErr(err)
-
 	userAuth := dto.UserAuth{}
 	converter.EntityUserToDtoUserAuth(user, &userAuth)
+
+	err = u.UserCache.Set(ctx, &userAuth)
+	logkit.LogIfErr(err)
 
 	return userAuth, nil
 }
