@@ -39,6 +39,10 @@ func main() {
 		os.Exit(1)
 	}
 
+	if cfg.UsesDerivedDevelopmentSecret() {
+		fmt.Fprintln(os.Stderr, "auth.jwt.secret is not set: using the derived development key; set AUTH_JWT_SECRET for a deployment")
+	}
+
 	logkit.SetupLogger(cfg)
 	validatorkit.SetupValidator(cfg)
 

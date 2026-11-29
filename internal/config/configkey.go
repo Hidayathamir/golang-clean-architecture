@@ -2,6 +2,7 @@ package config
 
 const (
 	AppName = "app.name"
+	AppEnv  = "app.env"
 
 	AuthEnforceEmailVerification = "auth.enforce_email_verification"
 
