@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
@@ -14,6 +15,8 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
+
+const verificationTokenTTL = 24 * time.Hour
 
 func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserRequest) (dto.UserResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
@@ -34,7 +37,9 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 
 	user := entity.User{}
 	converter.DtoRegisterUserRequestToEntityUser(req, &user, string(password))
+	expiresAt := time.Now().Add(verificationTokenTTL)
 	user.VerificationToken = token
+	user.VerificationTokenExpiresAt = &expiresAt
 
 	// The user row and its verification event commit together, so registration
 	// never succeeds without an email on the way, and vice versa.

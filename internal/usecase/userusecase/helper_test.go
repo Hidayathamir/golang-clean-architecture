@@ -48,6 +48,21 @@ func newUserCacheMock(t *testing.T) cache.UserCache {
 	}
 }
 
+func newVerifyEmailUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRepositoryMock) {
+	t.Helper()
+
+	gormDB, _ := newFakeDB(t)
+	repo := &mock.UserRepositoryMock{}
+
+	u := &userusecase.UserUsecaseImpl{
+		DB:             gormDB,
+		UserRepository: repo,
+		UserCache:      newUserCacheMock(t),
+	}
+
+	return u, repo
+}
+
 func newUpdateUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRepositoryMock) {
 	t.Helper()
 
