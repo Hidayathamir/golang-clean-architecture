@@ -16,8 +16,8 @@ import (
 func TestChatLifecycle(t *testing.T) {
 	ClearAll()
 
-	tokenA := registerAndLoginUser(t, "chat_a", "password", "Chat A")
-	tokenB := registerAndLoginUser(t, "chat_b", "password", "Chat B")
+	tokenA := registerAndLoginUser(t, "chat_a", "password1234", "Chat A")
+	tokenB := registerAndLoginUser(t, "chat_b", "password1234", "Chat B")
 
 	userA := getUserByUsername(t, "chat_a")
 	userB := getUserByUsername(t, "chat_b")

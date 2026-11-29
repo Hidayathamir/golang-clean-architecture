@@ -23,7 +23,7 @@ type VerifyUserRequest struct {
 
 type RegisterUserRequest struct {
 	Username string `json:"username" validate:"required,max=100"`
-	Password string `json:"password" validate:"required,max=100"`
+	Password string `json:"password" validate:"required,min=12,max=100"`
 	Name     string `json:"name"     validate:"required,max=100"`
 	Email    string `json:"email"    validate:"required,email,max=255"`
 }
@@ -45,7 +45,7 @@ type EmailVerificationEvent struct {
 
 type UpdateUserRequest struct {
 	ID       int64  `json:"-"        validate:"required"`
-	Password string `json:"password" validate:"max=100"`
+	Password string `json:"password" validate:"omitempty,min=12,max=100"`
 	Name     string `json:"name"     validate:"max=100"`
 }
 

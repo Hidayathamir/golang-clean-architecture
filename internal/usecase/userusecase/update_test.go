@@ -31,7 +31,7 @@ func TestUserUsecaseImpl_Update_Success(t *testing.T) {
 
 	req := &dto.UpdateUserRequest{
 		ID:       1,
-		Password: "password1",
+		Password: "password1234",
 		Name:     "name1",
 	}
 

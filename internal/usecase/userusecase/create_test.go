@@ -30,7 +30,7 @@ func TestUserUsecaseImpl_Create_Success(t *testing.T) {
 
 	req := &dto.RegisterUserRequest{
 		Username: "user1",
-		Password: "pw1",
+		Password: "password1234",
 		Name:     "name1",
 		Email:    "user1@example.com",
 	}
@@ -88,7 +88,7 @@ func TestUserUsecaseImpl_Create_Fail_ValidateStruct(t *testing.T) {
 
 	req := &dto.RegisterUserRequest{
 		Username: "",
-		Password: "pw1",
+		Password: "password1234",
 		Name:     "name1",
 		Email:    "not-an-email",
 	}
@@ -122,7 +122,7 @@ func TestUserUsecaseImpl_Create_Fail_Create(t *testing.T) {
 
 	req := &dto.RegisterUserRequest{
 		Username: "user1",
-		Password: "pw1",
+		Password: "password1234",
 		Name:     "name1",
 		Email:    "user1@example.com",
 	}
@@ -162,7 +162,7 @@ func TestUserUsecaseImpl_Create_Fail_SendVerificationEmail(t *testing.T) {
 
 	req := &dto.RegisterUserRequest{
 		Username: "user1",
-		Password: "pw1",
+		Password: "password1234",
 		Name:     "name1",
 		Email:    "user1@example.com",
 	}

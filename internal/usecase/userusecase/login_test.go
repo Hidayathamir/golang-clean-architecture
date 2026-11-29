@@ -2,6 +2,7 @@ package userusecase_test
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -129,7 +131,7 @@ func TestUserUsecaseImpl_Login_Fail_FindByUsername(t *testing.T) {
 
 	require.Equal(t, dto.UserLoginResponse{}, res)
 	require.NotNil(t, err)
-	require.ErrorIs(t, err, assert.AnError)
+	assert.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
 }
 
 func TestUserUsecaseImpl_Login_Fail_CompareHashAndPassword(t *testing.T) {
@@ -199,4 +201,34 @@ func TestUserUsecaseImpl_Login_Fail_SignAccessToken(t *testing.T) {
 
 	require.Equal(t, dto.UserLoginResponse{}, res)
 	require.NotNil(t, err)
+}
+
+func TestUserUsecaseImpl_Login_UnknownUserStillRunsBcrypt(t *testing.T) {
+	u, repo, _ := newLoginUsecase(t)
+
+	repo.FindByUsernameFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, username string) error {
+		return gorm.ErrRecordNotFound
+	}
+
+	start := time.Now()
+	_, err := u.Login(context.Background(), dto.LoginUserRequest{Username: "ghost", Password: "password1234"})
+	elapsed := time.Since(start)
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
+	assert.GreaterOrEqual(t, elapsed, 10*time.Millisecond)
+}
+
+func TestUserUsecaseImpl_Create_RejectsShortPassword(t *testing.T) {
+	u, _, _ := newLoginUsecase(t)
+
+	_, err := u.Create(context.Background(), dto.RegisterUserRequest{
+		Username: "user1",
+		Password: "short",
+		Name:     "User One",
+		Email:    "user1@example.com",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
 }

@@ -19,7 +19,7 @@ import (
 
 const (
 	defaultUsername     = "khannedy"
-	defaultUserPassword = "rahasia"
+	defaultUserPassword = "rahasia12345"
 	defaultUserName     = "Eko Khannedy"
 )
 

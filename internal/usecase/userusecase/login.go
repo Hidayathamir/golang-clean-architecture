@@ -2,6 +2,7 @@ package userusecase
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
@@ -9,7 +10,19 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
+	"golang.org/x/crypto/bcrypt"
 )
+
+// dummyPasswordHash is compared against when the username does not exist, so a
+// miss costs the same as a wrong password. Without it, response time reveals
+// which usernames are registered.
+var dummyPasswordHash = func() []byte {
+	hash, err := bcrypt.GenerateFromPassword([]byte("timing-equalizer-not-a-real-password"), bcrypt.DefaultCost)
+	if err != nil {
+		panic(err)
+	}
+	return hash
+}()
 
 func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (dto.UserLoginResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
@@ -21,13 +34,15 @@ func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (
 	user := entity.User{}
 	err = u.UserRepository.FindByUsername(ctx, u.DB, &user, req.Username)
 	if err != nil {
-		err = errkit.SetCode(err, http.StatusUnauthorized)
+		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(req.Password))
+
+		err = errkit.SetCode(errors.New("invalid credentials"), http.StatusUnauthorized)
 		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
 	}
 
 	err = user.ValidatePassword(req.Password)
 	if err != nil {
-		err = errkit.SetCode(err, http.StatusUnauthorized)
+		err = errkit.SetCode(errors.New("invalid credentials"), http.StatusUnauthorized)
 		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
 	}
 

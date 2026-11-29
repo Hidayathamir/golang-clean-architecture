@@ -22,7 +22,7 @@ func TestRegister(t *testing.T) {
 	// Prepare registration request
 	requestBody := dto.RegisterUserRequest{
 		Username: "khannedy",
-		Password: "rahasia",
+		Password: "rahasia12345",
 		Name:     "Eko Khannedy",
 		Email:    "khannedy@example.com",
 	}
@@ -104,7 +104,7 @@ func TestRegisterDuplicate(t *testing.T) {
 	// Try to register the same user again
 	requestBody := dto.RegisterUserRequest{
 		Username: "khannedy",
-		Password: "rahasia",
+		Password: "rahasia12345",
 		Name:     "Eko Khannedy",
 		Email:    "khannedy@example.com",
 	}
@@ -144,7 +144,7 @@ func TestLogin(t *testing.T) {
 	// Prepare login request
 	requestBody := dto.LoginUserRequest{
 		Username: "khannedy",
-		Password: "rahasia",
+		Password: "rahasia12345",
 	}
 
 	bodyJson, err := json.Marshal(requestBody)
@@ -199,7 +199,7 @@ func TestLoginWrongUsername(t *testing.T) {
 	// Prepare login request with wrong username
 	requestBody := dto.LoginUserRequest{
 		Username: "wrong",
-		Password: "rahasia",
+		Password: "rahasia12345",
 	}
 
 	bodyJson, err := json.Marshal(requestBody)
@@ -398,7 +398,7 @@ func TestUpdateUserPassword(t *testing.T) {
 
 	// Prepare update request (password change)
 	requestBody := dto.UpdateUserRequest{
-		Password: "rahasialagi",
+		Password: "rahasialagi123",
 	}
 
 	bodyJson, err := json.Marshal(requestBody)
@@ -447,7 +447,7 @@ func TestUpdateFailed(t *testing.T) {
 
 	// Prepare update request
 	requestBody := dto.UpdateUserRequest{
-		Password: "rahasialagi",
+		Password: "rahasialagi123",
 	}
 
 	bodyJson, err := json.Marshal(requestBody)
@@ -486,7 +486,7 @@ func TestFollowUser(t *testing.T) {
 
 	// Register user to be followed
 	followingUsername := "johndoe"
-	registerUser(t, followingUsername, "rahasia", "John Doe")
+	registerUser(t, followingUsername, "rahasia12345", "John Doe")
 
 	followingUser := &entity.User{}
 	err := db.Where("username = ?", followingUsername).First(followingUser).Error
@@ -536,9 +536,9 @@ func TestUserFollowScenario(t *testing.T) {
 	ClearAll()
 
 	// Register and login multiple users
-	tokenA := registerAndLoginUser(t, "user_a", "password", "User A")
-	tokenB := registerAndLoginUser(t, "user_b", "password", "User B")
-	tokenC := registerAndLoginUser(t, "user_c", "password", "User C")
+	tokenA := registerAndLoginUser(t, "user_a", "password1234", "User A")
+	tokenB := registerAndLoginUser(t, "user_b", "password1234", "User B")
+	tokenC := registerAndLoginUser(t, "user_c", "password1234", "User C")
 
 	// Get User IDs
 	userA := &entity.User{}

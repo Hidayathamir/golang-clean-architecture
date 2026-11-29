@@ -17,7 +17,7 @@ func TestEmailVerificationFlow(t *testing.T) {
 	purgeMailpit(t)
 
 	// Register a user; the verification email is sent asynchronously.
-	registerUser(t, "verifyuser", "secret123", "Verify User")
+	registerUser(t, "verifyuser", "secret123456", "Verify User")
 
 	user := findUserByUsername(t, "verifyuser")
 	require.False(t, user.IsEmailVerified(), "user should start unverified")
@@ -45,7 +45,7 @@ func TestEmailVerificationIsIdempotent(t *testing.T) {
 	ClearAll()
 	purgeMailpit(t)
 
-	registerUser(t, "verifytwice", "secret123", "Verify Twice")
+	registerUser(t, "verifytwice", "secret123456", "Verify Twice")
 
 	token := waitForVerificationToken(t, "verifytwice@example.com")
 

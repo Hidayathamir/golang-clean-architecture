@@ -276,9 +276,9 @@ func TestImageFlow(t *testing.T) {
 	ClearAll()
 
 	// Register multiple users
-	token1 := registerAndLoginUser(t, "user1", "password", "User One")
-	token2 := registerAndLoginUser(t, "user2", "password", "User Two")
-	token3 := registerAndLoginUser(t, "user3", "password", "User Three")
+	token1 := registerAndLoginUser(t, "user1", "password1234", "User One")
+	token2 := registerAndLoginUser(t, "user2", "password1234", "User Two")
+	token3 := registerAndLoginUser(t, "user3", "password1234", "User Three")
 
 	// Get User 1 ID
 	user1 := &entity.User{}
@@ -321,9 +321,9 @@ func TestMultipleUsersCommentImage(t *testing.T) {
 	ClearAll()
 
 	// Register users
-	tokenA := registerAndLoginUser(t, "userA", "password", "User A")
-	tokenB := registerAndLoginUser(t, "userB", "password", "User B")
-	tokenC := registerAndLoginUser(t, "userC", "password", "User C")
+	tokenA := registerAndLoginUser(t, "userA", "password1234", "User A")
+	tokenB := registerAndLoginUser(t, "userB", "password1234", "User B")
+	tokenC := registerAndLoginUser(t, "userC", "password1234", "User C")
 
 	// User A uploads image
 	imageID := uploadImage(t, tokenA)
@@ -357,9 +357,9 @@ func TestMultipleUsersLikeImage(t *testing.T) {
 	ClearAll()
 
 	// Register users
-	tokenA := registerAndLoginUser(t, "userA", "password", "User A")
-	tokenB := registerAndLoginUser(t, "userB", "password", "User B")
-	tokenC := registerAndLoginUser(t, "userC", "password", "User C")
+	tokenA := registerAndLoginUser(t, "userA", "password1234", "User A")
+	tokenB := registerAndLoginUser(t, "userB", "password1234", "User B")
+	tokenC := registerAndLoginUser(t, "userC", "password1234", "User C")
 
 	// User A uploads image
 	imageID := uploadImage(t, tokenA)

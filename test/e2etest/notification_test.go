@@ -19,8 +19,8 @@ func TestFollowCreatesNotification(t *testing.T) {
 	ClearAll()
 
 	// User A will be notified, User B performs the follow.
-	tokenA := registerAndLoginUser(t, "notif_a", "password", "Notif A")
-	tokenB := registerAndLoginUser(t, "notif_b", "password", "Notif B")
+	tokenA := registerAndLoginUser(t, "notif_a", "password1234", "Notif A")
+	tokenB := registerAndLoginUser(t, "notif_b", "password1234", "Notif B")
 
 	userA := getUserByUsername(t, "notif_a")
 	userB := getUserByUsername(t, "notif_b")
@@ -48,8 +48,8 @@ func TestFollowCreatesNotification(t *testing.T) {
 func TestNotificationMarkReadAndMarkAllRead(t *testing.T) {
 	ClearAll()
 
-	tokenA := registerAndLoginUser(t, "notif_read_a", "password", "Notif Read A")
-	tokenB := registerAndLoginUser(t, "notif_read_b", "password", "Notif Read B")
+	tokenA := registerAndLoginUser(t, "notif_read_a", "password1234", "Notif Read A")
+	tokenB := registerAndLoginUser(t, "notif_read_b", "password1234", "Notif Read B")
 
 	userA := getUserByUsername(t, "notif_read_a")
 
@@ -70,7 +70,7 @@ func TestNotificationMarkReadAndMarkAllRead(t *testing.T) {
 	require.True(t, notifications.Data[0].IsRead)
 
 	// A second notification, then mark-all-read clears the unread count again.
-	tokenC := registerAndLoginUser(t, "notif_read_c", "password", "Notif Read C")
+	tokenC := registerAndLoginUser(t, "notif_read_c", "password1234", "Notif Read C")
 	followUser(t, tokenC, userA.ID)
 	waitForUnreadCount(t, tokenA, 1)
 

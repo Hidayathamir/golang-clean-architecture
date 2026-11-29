@@ -94,8 +94,8 @@ func TestRealUserJourney(t *testing.T) {
 	ClearAll()
 
 	// --- Sign up: Alice and Bob create accounts and log in ---
-	aliceToken := registerAndLoginUser(t, "alice", "password", "Alice")
-	bobToken := registerAndLoginUser(t, "bob", "password", "Bob")
+	aliceToken := registerAndLoginUser(t, "alice", "password1234", "Alice")
+	bobToken := registerAndLoginUser(t, "bob", "password1234", "Bob")
 	aliceID := getUserID(t, "alice")
 	bobID := getUserID(t, "bob")
 
@@ -272,8 +272,8 @@ func TestRealUserJourney(t *testing.T) {
 func TestRealUserOwnershipRules(t *testing.T) {
 	ClearAll()
 
-	ownerToken := registerAndLoginUser(t, "owner", "password", "Owner")
-	strangerToken := registerAndLoginUser(t, "stranger", "password", "Stranger")
+	ownerToken := registerAndLoginUser(t, "owner", "password1234", "Owner")
+	strangerToken := registerAndLoginUser(t, "stranger", "password1234", "Stranger")
 	ownerID := getUserID(t, "owner")
 
 	imageID := uploadImageWithCaption(t, ownerToken, "Owner's post")
