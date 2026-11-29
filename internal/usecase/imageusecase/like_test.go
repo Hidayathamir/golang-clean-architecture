@@ -7,8 +7,10 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -45,6 +47,35 @@ func TestImageUsecaseImpl_Like_Success(t *testing.T) {
 	mockDB.ExpectCommit()
 
 	err := u.Like(ctx, *req)
+
+	require.Nil(t, err)
+}
+
+func TestImageUsecaseImpl_Like_Success_AlreadyExists(t *testing.T) {
+	gormDB, mockDB := newFakeDB(t)
+	LikeRepository := &mock.LikeRepositoryMock{}
+	// ImageProducer is left without funcs on purpose: a duplicate like must not
+	// publish a counter event, so any call would panic and fail the test.
+	ImageProducer := &mock.ImageProducerMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{
+		DB:             gormDB,
+		LikeRepository: LikeRepository,
+		ImageProducer:  ImageProducer,
+	}
+
+	LikeRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Like) error {
+		// Mirrors the repository, which wraps the sentinel with its call site.
+		return errkit.AddFuncName(repository.ErrAlreadyExists, "imageusecase_test.TestImageUsecaseImpl_Like_Success_AlreadyExists")
+	}
+
+	ctx := context.Background()
+	ctx = ctxuserauth.Set(ctx, &dto.UserAuth{ID: 1})
+
+	mockDB.ExpectBegin()
+	mockDB.ExpectCommit()
+
+	err := u.Like(ctx, dto.LikeImageRequest{ImageID: 100})
 
 	require.Nil(t, err)
 }

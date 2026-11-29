@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
@@ -9,7 +10,14 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+// ErrAlreadyExists reports an insert that matched an existing active row and
+// therefore changed nothing. The insert uses ON CONFLICT DO NOTHING, so the
+// surrounding transaction stays healthy and callers can treat this as success
+// instead of a failed write.
+var ErrAlreadyExists = errors.New("record already exists")
 
 //go:generate moq -out=../../mock/MockRepositoryLike.go -pkg=mock . LikeRepository
 
@@ -32,9 +40,17 @@ func NewLikeRepository(cfg *config.Config) *LikeRepositoryImpl {
 }
 
 func (r *LikeRepositoryImpl) Create(ctx context.Context, db *gorm.DB, like *entity.Like) error {
-	err := db.WithContext(ctx).Create(like).Error
-	if err != nil {
-		return errkit.AddFuncName(err, "repository.(*LikeRepositoryImpl).Create")
+	// The active-edge unique index on (user_id, image_id) makes a repeat like a
+	// no-op: without this, every duplicate insert becomes its own like_count
+	// increment that no unlike can net out.
+	result := db.WithContext(ctx).
+		Clauses(clause.OnConflict{DoNothing: true}).
+		Create(like)
+	if result.Error != nil {
+		return errkit.AddFuncName(result.Error, "repository.(*LikeRepositoryImpl).Create")
+	}
+	if result.RowsAffected == 0 {
+		return errkit.AddFuncName(ErrAlreadyExists, "repository.(*LikeRepositoryImpl).Create")
 	}
 	return nil
 }

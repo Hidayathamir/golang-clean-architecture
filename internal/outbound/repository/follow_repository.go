@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 //go:generate moq -out=../../mock/MockRepositoryFollow.go -pkg=mock . FollowRepository
@@ -34,9 +35,17 @@ func NewFollowRepository(cfg *config.Config) *FollowRepositoryImpl {
 }
 
 func (r *FollowRepositoryImpl) Create(ctx context.Context, db *gorm.DB, follow *entity.Follow) error {
-	err := db.WithContext(ctx).Create(follow).Error
-	if err != nil {
-		return errkit.AddFuncName(err, "repository.(*FollowRepositoryImpl).Create")
+	// The active-edge unique index on (follower_id, following_id) makes a repeat
+	// follow a no-op: without this, every duplicate insert becomes its own
+	// follower/following count increment that no unfollow can net out.
+	result := db.WithContext(ctx).
+		Clauses(clause.OnConflict{DoNothing: true}).
+		Create(follow)
+	if result.Error != nil {
+		return errkit.AddFuncName(result.Error, "repository.(*FollowRepositoryImpl).Create")
+	}
+	if result.RowsAffected == 0 {
+		return errkit.AddFuncName(ErrAlreadyExists, "repository.(*FollowRepositoryImpl).Create")
 	}
 	return nil
 }

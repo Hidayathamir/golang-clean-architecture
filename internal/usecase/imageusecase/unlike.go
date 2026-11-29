@@ -24,7 +24,6 @@ func (u *ImageUsecaseImpl) Unlike(ctx context.Context, req dto.UnlikeImageReques
 	event := dto.ImageLikedEvent{
 		UserID:  userAuth.ID,
 		ImageID: req.ImageID,
-		Count:   -1, // decrement the image's like count downstream
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
@@ -37,6 +36,11 @@ func (u *ImageUsecaseImpl) Unlike(ctx context.Context, req dto.UnlikeImageReques
 			err = errkit.SetCode(err, http.StatusNotFound)
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Unlike")
 		}
+
+		// One decrement per row actually removed: rows left over from before the
+		// active-edge unique index can be more than one, and a single decrement
+		// would leave like_count permanently inflated.
+		event.Count = -int(deleted)
 
 		err = u.ImageProducer.SendImageLiked(ctx, tx, &event)
 		if err != nil {

@@ -24,7 +24,6 @@ func (u *UserUsecaseImpl) Unfollow(ctx context.Context, req dto.UnfollowUserRequ
 	event := dto.UserFollowedEvent{
 		FollowerID:  userAuth.ID,
 		FollowingID: req.FollowingID,
-		Count:       -1, // decrement follower/following stats downstream
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
@@ -37,6 +36,11 @@ func (u *UserUsecaseImpl) Unfollow(ctx context.Context, req dto.UnfollowUserRequ
 			err = errkit.SetCode(err, http.StatusNotFound)
 			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Unfollow")
 		}
+
+		// One decrement per row actually removed: rows left over from before the
+		// active-edge unique index can be more than one, and a single decrement
+		// would leave the stats permanently inflated.
+		event.Count = -int(deleted)
 
 		err = u.UserProducer.SendUserFollowed(ctx, tx, &event)
 		if err != nil {

@@ -50,6 +50,40 @@ func TestImageUsecaseImpl_Unlike_Success(t *testing.T) {
 	require.Equal(t, -1, sentEvent.Count)
 }
 
+func TestImageUsecaseImpl_Unlike_Success_MultipleRowsRemoved(t *testing.T) {
+	gormDB, mockDB := newFakeDB(t)
+	likeRepository := &mock.LikeRepositoryMock{}
+	imageProducer := &mock.ImageProducerMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{
+		DB:             gormDB,
+		LikeRepository: likeRepository,
+		ImageProducer:  imageProducer,
+	}
+
+	// Rows accumulated before the active-edge unique index existed.
+	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
+		return 3, nil
+	}
+
+	var sentEvent *dto.ImageLikedEvent
+	imageProducer.SendImageLikedFunc = func(ctx context.Context, db *gorm.DB, event *dto.ImageLikedEvent) error {
+		sentEvent = event
+		return nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1})
+
+	mockDB.ExpectBegin()
+	mockDB.ExpectCommit()
+
+	err := u.Unlike(ctx, dto.UnlikeImageRequest{ImageID: 100})
+
+	require.Nil(t, err)
+	require.NotNil(t, sentEvent)
+	require.Equal(t, -3, sentEvent.Count)
+}
+
 func TestImageUsecaseImpl_Unlike_Fail_ValidateStruct(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	u := &imageusecase.ImageUsecaseImpl{DB: gormDB}

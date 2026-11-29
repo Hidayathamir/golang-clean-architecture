@@ -50,6 +50,40 @@ func TestUserUsecaseImpl_Unfollow_Success(t *testing.T) {
 	require.Equal(t, -1, sentEvent.Count)
 }
 
+func TestUserUsecaseImpl_Unfollow_Success_MultipleRowsRemoved(t *testing.T) {
+	gormDB, sqlMockDB := newFakeDB(t)
+	followRepository := &mock.FollowRepositoryMock{}
+	userProducer := &mock.UserProducerMock{}
+
+	u := &userusecase.UserUsecaseImpl{
+		DB:               gormDB,
+		FollowRepository: followRepository,
+		UserProducer:     userProducer,
+	}
+
+	// Rows accumulated before the active-edge unique index existed.
+	followRepository.DeleteByFollowerIDAndFollowingIDFunc = func(ctx context.Context, db *gorm.DB, followerID int64, followingID int64) (int64, error) {
+		return 4, nil
+	}
+
+	var sentEvent *dto.UserFollowedEvent
+	userProducer.SendUserFollowedFunc = func(ctx context.Context, db *gorm.DB, event *dto.UserFollowedEvent) error {
+		sentEvent = event
+		return nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1})
+
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectCommit()
+
+	err := u.Unfollow(ctx, dto.UnfollowUserRequest{FollowingID: 9})
+
+	require.Nil(t, err)
+	require.NotNil(t, sentEvent)
+	require.Equal(t, -4, sentEvent.Count)
+}
+
 func TestUserUsecaseImpl_Unfollow_Fail_ValidateStruct(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	u := &userusecase.UserUsecaseImpl{DB: gormDB}
