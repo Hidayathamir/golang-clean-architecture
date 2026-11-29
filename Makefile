@@ -67,6 +67,10 @@ go-e2e-test:
 	mkdir -p logs
 	go test -count=1 -v ./test/e2etest/... > logs/go_e2e_test.jsonl 2>&1
 
+# Clean infra + migrate + seed + run-all + the e2e suite, in one shot.
+e2e-full:
+	scripts/dev/e2e.sh
+
 #################################### 
 
 migrate:
