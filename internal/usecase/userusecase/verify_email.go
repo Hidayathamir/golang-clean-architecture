@@ -26,21 +26,20 @@ func (u *UserUsecaseImpl) VerifyEmail(ctx context.Context, req dto.VerifyEmailRe
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).VerifyEmail")
 	}
 
+	// Idempotent: a second confirm with the same link is a no-op success, even
+	// after the TTL has passed — the account is already verified.
+	if user.IsEmailVerified() {
+		return nil
+	}
+
 	if user.VerificationTokenExpiresAt == nil || user.VerificationTokenExpiresAt.Before(time.Now()) {
 		err := errors.New("verification link is expired or invalid")
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).VerifyEmail")
 	}
 
-	// Idempotent: a second confirm with the same link is a no-op success.
-	if user.IsEmailVerified() {
-		return nil
-	}
-
 	now := time.Now()
 	user.EmailVerifiedAt = &now
-	user.VerificationToken = ""
-	user.VerificationTokenExpiresAt = nil
 	err = u.UserRepository.Update(ctx, u.DB, &user)
 	if err != nil {
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).VerifyEmail")

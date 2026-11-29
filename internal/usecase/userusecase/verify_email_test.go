@@ -134,7 +134,7 @@ func TestUserUsecaseImpl_VerifyEmail_RejectsExpiredToken(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
 }
 
-func TestUserUsecaseImpl_VerifyEmail_ClearsTokenOnSuccess(t *testing.T) {
+func TestUserUsecaseImpl_VerifyEmail_KeepsTokenOnSuccess(t *testing.T) {
 	u, repo := newVerifyEmailUsecase(t)
 
 	future := time.Now().Add(time.Hour)
@@ -153,7 +153,30 @@ func TestUserUsecaseImpl_VerifyEmail_ClearsTokenOnSuccess(t *testing.T) {
 
 	err := u.VerifyEmail(context.Background(), dto.VerifyEmailRequest{Token: "abc"})
 	require.NoError(t, err)
-	assert.Empty(t, saved.VerificationToken)
-	assert.Nil(t, saved.VerificationTokenExpiresAt)
+	assert.Equal(t, "abc", saved.VerificationToken)
+	assert.Equal(t, &future, saved.VerificationTokenExpiresAt)
 	assert.NotNil(t, saved.EmailVerifiedAt)
+}
+
+func TestUserUsecaseImpl_VerifyEmail_AlreadyVerifiedWithExpiredTokenSucceeds(t *testing.T) {
+	u, repo := newVerifyEmailUsecase(t)
+
+	now := time.Now()
+	updateCalled := false
+	repo.FindByVerificationTokenFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, token string) error {
+		user.ID = 1
+		user.VerificationToken = token
+		past := now.Add(-time.Hour)
+		user.VerificationTokenExpiresAt = &past
+		user.EmailVerifiedAt = &now
+		return nil
+	}
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		updateCalled = true
+		return nil
+	}
+
+	err := u.VerifyEmail(context.Background(), dto.VerifyEmailRequest{Token: "abc"})
+	require.NoError(t, err)
+	assert.False(t, updateCalled)
 }
