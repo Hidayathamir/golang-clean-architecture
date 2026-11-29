@@ -36,11 +36,11 @@ func setupSwaggerRoute(router fiber.Router) {
 }
 
 func setupGuestRoute(router fiber.Router, controllers *dependency_injection.Controllers, middlewares *dependency_injection.Middlewares) {
-	users := router.Group("/users", middlewares.RateLimitGuestMiddleware)
+	users := router.Group("/users")
 	{
-		users.Post("", controllers.UserController.Register)
+		users.Post("", middlewares.RateLimitGuestMiddleware, controllers.UserController.Register)
 		users.Post("/_login", middlewares.LoginRateLimitMiddleware, controllers.UserController.Login)
-		users.Get("/_verify_email", controllers.UserController.VerifyEmail)
+		users.Get("/_verify_email", middlewares.RateLimitGuestMiddleware, controllers.UserController.VerifyEmail)
 	}
 }
 
