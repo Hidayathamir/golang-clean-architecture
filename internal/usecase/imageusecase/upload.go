@@ -19,9 +19,24 @@ import (
 
 const presignUploadExpiry = 15 * time.Minute
 
+// Only raster formats are presigned. HTML and SVG are excluded on purpose: they
+// execute script when served from the object origin.
+var allowedUploadContentTypes = map[string]struct{}{
+	"image/jpeg": {},
+	"image/png":  {},
+	"image/webp": {},
+	"image/gif":  {},
+}
+
 func (u *ImageUsecaseImpl) PresignUpload(ctx context.Context, req dto.PresignUploadImageRequest) (dto.PresignUploadImageResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.PresignUploadImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).PresignUpload")
+	}
+
+	if _, ok := allowedUploadContentTypes[strings.ToLower(req.ContentType)]; !ok {
+		err := errors.New("unsupported content type")
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.PresignUploadImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).PresignUpload")
 	}
@@ -63,6 +78,11 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	}
 	if !exists.Exists {
 		err = errkit.SetCode(errors.New("upload not found in storage"), http.StatusBadRequest)
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+	}
+	if exists.Size > u.Cfg.GetImageMaxUploadBytes() {
+		err := errors.New("uploaded object exceeds the maximum size")
+		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 	}
 

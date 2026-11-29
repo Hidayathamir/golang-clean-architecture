@@ -68,12 +68,16 @@ func (c *S3ClientImpl) PresignUploadImage(ctx context.Context, req dto.S3Presign
 }
 
 func (c *S3ClientImpl) ObjectExists(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-	_, err := c.AWSS3Client.HeadObject(ctx, &s3.HeadObjectInput{
+	out, err := c.AWSS3Client.HeadObject(ctx, &s3.HeadObjectInput{
 		Bucket: &bucketname.Image,
 		Key:    &req.Key,
 	})
 	if err == nil {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		var size int64
+		if out.ContentLength != nil {
+			size = *out.ContentLength
+		}
+		return dto.S3ObjectExistsResponse{Exists: true, Size: size}, nil
 	}
 
 	// A missing object is a normal, expected outcome — not an error. The caller

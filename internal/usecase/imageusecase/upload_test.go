@@ -325,3 +325,34 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyNotOwnedByCaller(t *testing.T)
 	require.Error(t, err)
 	assert.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
 }
+
+func TestImageUsecaseImpl_PresignUpload_RejectsNonImageContentType(t *testing.T) {
+	cfg := config.NewConfig()
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: &mock.S3ClientMock{}}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+	_, err := u.PresignUpload(ctx, dto.PresignUploadImageRequest{
+		Filename:    "evil.html",
+		ContentType: "text/html",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestImageUsecaseImpl_ConfirmUpload_RejectsOversizedObject(t *testing.T) {
+	cfg := config.NewConfig()
+	cfg.SetImageMaxUploadBytes(1024)
+	s3Client := &mock.S3ClientMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true, Size: 4096}, nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "user1/1700000000_photo.png"})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+}
