@@ -35,6 +35,8 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 		return dto.ExploreResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Explore")
 	}
 
+	imageList = liveImages(imageList)
+
 	hasMore := len(imageList) > limit
 	if hasMore {
 		imageList = imageList[:limit]
@@ -52,4 +54,19 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 	}
 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
+}
+
+// liveImages drops documents whose image row is already soft-deleted. The index is
+// the read model for Explore and SearchImages, so a document can outlive its row
+// when a de-index failed or a re-index raced the delete; the flag carried in the
+// document is therefore checked on the way out too.
+func liveImages(imageList entity.ImageList) entity.ImageList {
+	live := imageList[:0]
+	for _, image := range imageList {
+		if image.DeletedAt.Valid {
+			continue
+		}
+		live = append(live, image)
+	}
+	return live
 }

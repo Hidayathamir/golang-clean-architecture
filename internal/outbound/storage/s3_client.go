@@ -55,11 +55,18 @@ func (c *S3ClientImpl) UploadImage(ctx context.Context, req dto.S3UploadImageReq
 func (c *S3ClientImpl) PresignUploadImage(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
 	presigner := s3.NewPresignClient(c.AWSS3Client)
 
-	presigned, err := presigner.PresignPutObject(ctx, &s3.PutObjectInput{
+	input := &s3.PutObjectInput{
 		Bucket:      &bucketname.Image,
 		Key:         &req.Key,
 		ContentType: &req.ContentType,
-	}, s3.WithPresignExpires(req.ExpiresIn))
+	}
+	if req.ContentLength > 0 {
+		// Signing the length makes the PUT of any other size fail the signature
+		// check, so the declared size cannot be exceeded client-side.
+		input.ContentLength = &req.ContentLength
+	}
+
+	presigned, err := presigner.PresignPutObject(ctx, input, s3.WithPresignExpires(req.ExpiresIn))
 	if err != nil {
 		return dto.S3PresignUploadResponse{}, errkit.AddFuncName(err, "storage.(*S3ClientImpl).PresignUploadImage")
 	}

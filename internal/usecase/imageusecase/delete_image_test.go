@@ -3,6 +3,7 @@ package imageusecase_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -19,11 +20,13 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
 	imageProducer := &mock.ImageProducerMock{}
+	imageSearch := &imageSearchFake{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:              gormDB,
 		ImageRepository: imageRepository,
 		ImageProducer:   imageProducer,
+		ImageSearch:     imageSearch,
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
@@ -52,6 +55,7 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, int64(5), deletedID)
 	require.Equal(t, "http://localhost:9100/image/user/123_file.jpg", producedURL)
+	require.Equal(t, []int64{5}, imageSearch.deletedIDs)
 	require.Len(t, imageProducer.SendImageDeletedCalls(), 1)
 }
 
@@ -103,6 +107,84 @@ func TestImageUsecaseImpl_DeleteImage_Fail_FindByID(t *testing.T) {
 	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		return assert.AnError
 	}
+
+	err := u.DeleteImage(ctx, dto.DeleteImageRequest{ID: 5})
+
+	require.ErrorIs(t, err, assert.AnError)
+}
+
+// imageSearchFake stands in for the search backend. The mock has no de-index
+// method, and the delete path needs one, so the capability is provided here
+// instead of in the generated mock.
+type imageSearchFake struct {
+	deletedIDs []int64
+	deleteErr  error
+}
+
+func (f *imageSearchFake) IndexImage(ctx context.Context, document *dto.ImageDocument) error {
+	return nil
+}
+
+func (f *imageSearchFake) SearchImages(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	return nil
+}
+
+func (f *imageSearchFake) SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	return nil
+}
+
+func (f *imageSearchFake) DeleteImage(ctx context.Context, id int64) error {
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
+	f.deletedIDs = append(f.deletedIDs, id)
+	return nil
+}
+
+func TestImageUsecaseImpl_DeleteImage_Fail_SearchUnsupported(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	imageRepository := &mock.ImageRepositoryMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{
+		DB:              gormDB,
+		ImageRepository: imageRepository,
+		ImageSearch:     &mock.ImageSearchMock{},
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
+	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+		*image = entity.Image{ID: 5, UserID: 7}
+		return nil
+	}
+
+	err := u.DeleteImage(ctx, dto.DeleteImageRequest{ID: 5})
+
+	require.Error(t, err)
+}
+
+func TestImageUsecaseImpl_DeleteImage_Fail_DeIndexKeepsRow(t *testing.T) {
+	gormDB, mockDB := newFakeDB(t)
+	imageRepository := &mock.ImageRepositoryMock{}
+	imageSearch := &imageSearchFake{deleteErr: assert.AnError}
+
+	u := &imageusecase.ImageUsecaseImpl{
+		DB:              gormDB,
+		ImageRepository: imageRepository,
+		ImageSearch:     imageSearch,
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
+	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+		*image = entity.Image{ID: 5, UserID: 7}
+		return nil
+	}
+	imageRepository.DeleteByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image) error {
+		t.Error("the row must not be deleted when de-indexing fails")
+		return nil
+	}
+
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
 
 	err := u.DeleteImage(ctx, dto.DeleteImageRequest{ID: 5})
 

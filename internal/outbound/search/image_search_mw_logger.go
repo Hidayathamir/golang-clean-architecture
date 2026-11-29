@@ -77,3 +77,20 @@ func (i *ImageSearchMwLogger) SearchImagesByCaption(ctx context.Context, imageLi
 
 	return err
 }
+
+func (i *ImageSearchMwLogger) DeleteImage(ctx context.Context, id int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.SearchRetry(ctx, func() error {
+		return i.Next.DeleteImage(ctx, id)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"id": id,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}

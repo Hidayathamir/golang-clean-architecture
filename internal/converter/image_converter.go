@@ -16,6 +16,7 @@ func DtoPresignUploadImageRequestToDtoS3PresignUploadRequest(ctx context.Context
 	userAuth := ctxuserauth.Get(ctx)
 	s3PresignReq.Key = s3key.Image(userAuth.Username, req.Filename)
 	s3PresignReq.ContentType = req.ContentType
+	s3PresignReq.ContentLength = req.Size
 }
 
 func EntityImageToDtoImageUploadedEvent(image entity.Image, event *dto.ImageUploadedEvent) {

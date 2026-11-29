@@ -22,6 +22,9 @@ var _ search.ImageSearch = &ImageSearchMock{}
 //
 //		// make and configure a mocked search.ImageSearch
 //		mockedImageSearch := &ImageSearchMock{
+//			DeleteImageFunc: func(ctx context.Context, id int64) error {
+//				panic("mock out the DeleteImage method")
+//			},
 //			IndexImageFunc: func(ctx context.Context, document *dto.ImageDocument) error {
 //				panic("mock out the IndexImage method")
 //			},
@@ -38,6 +41,9 @@ var _ search.ImageSearch = &ImageSearchMock{}
 //
 //	}
 type ImageSearchMock struct {
+	// DeleteImageFunc mocks the DeleteImage method.
+	DeleteImageFunc func(ctx context.Context, id int64) error
+
 	// IndexImageFunc mocks the IndexImage method.
 	IndexImageFunc func(ctx context.Context, document *dto.ImageDocument) error
 
@@ -49,6 +55,13 @@ type ImageSearchMock struct {
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// DeleteImage holds details about calls to the DeleteImage method.
+		DeleteImage []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID int64
+		}
 		// IndexImage holds details about calls to the IndexImage method.
 		IndexImage []struct {
 			// Ctx is the ctx argument value.
@@ -85,9 +98,46 @@ type ImageSearchMock struct {
 			Limit int
 		}
 	}
+	lockDeleteImage           sync.RWMutex
 	lockIndexImage            sync.RWMutex
 	lockSearchImages          sync.RWMutex
 	lockSearchImagesByCaption sync.RWMutex
+}
+
+// DeleteImage calls DeleteImageFunc.
+func (mock *ImageSearchMock) DeleteImage(ctx context.Context, id int64) error {
+	if mock.DeleteImageFunc == nil {
+		panic("ImageSearchMock.DeleteImageFunc: method is nil but ImageSearch.DeleteImage was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		ID  int64
+	}{
+		Ctx: ctx,
+		ID:  id,
+	}
+	mock.lockDeleteImage.Lock()
+	mock.calls.DeleteImage = append(mock.calls.DeleteImage, callInfo)
+	mock.lockDeleteImage.Unlock()
+	return mock.DeleteImageFunc(ctx, id)
+}
+
+// DeleteImageCalls gets all the calls that were made to DeleteImage.
+// Check the length with:
+//
+//	len(mockedImageSearch.DeleteImageCalls())
+func (mock *ImageSearchMock) DeleteImageCalls() []struct {
+	Ctx context.Context
+	ID  int64
+} {
+	var calls []struct {
+		Ctx context.Context
+		ID  int64
+	}
+	mock.lockDeleteImage.RLock()
+	calls = mock.calls.DeleteImage
+	mock.lockDeleteImage.RUnlock()
+	return calls
 }
 
 // IndexImage calls IndexImageFunc.

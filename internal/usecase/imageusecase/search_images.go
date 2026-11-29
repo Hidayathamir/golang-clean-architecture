@@ -45,6 +45,8 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
+	imageList = liveImages(imageList)
+
 	hasMore := len(imageList) > limit
 	if hasMore {
 		imageList = imageList[:limit]

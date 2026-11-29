@@ -12,6 +12,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestImageUsecaseImpl_Explore_Success_FirstPage(t *testing.T) {
@@ -106,4 +107,29 @@ func TestImageUsecaseImpl_Explore_Fail_Search(t *testing.T) {
 
 	require.Equal(t, dto.ExploreResponse{}, res)
 	require.ErrorIs(t, err, assert.AnError)
+}
+
+func TestImageUsecaseImpl_Explore_SkipsSoftDeletedDocuments(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	imageSearch := &mock.ImageSearchMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{
+		DB:          gormDB,
+		ImageSearch: imageSearch,
+	}
+
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	imageSearch.SearchImagesFunc = func(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+		*imageList = entity.ImageList{
+			{ID: 30, UserID: 1, CreatedAt: base.Add(2 * time.Hour)},
+			{ID: 20, UserID: 2, CreatedAt: base.Add(time.Hour), DeletedAt: gorm.DeletedAt{Time: base, Valid: true}},
+		}
+		return nil
+	}
+
+	res, err := u.Explore(context.Background(), dto.ExploreRequest{})
+
+	require.Nil(t, err)
+	require.Len(t, res.Data, 1)
+	require.Equal(t, int64(30), res.Data[0].ID)
 }

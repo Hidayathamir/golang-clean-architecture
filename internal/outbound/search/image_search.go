@@ -21,6 +21,7 @@ type ImageSearch interface {
 	IndexImage(ctx context.Context, document *dto.ImageDocument) error
 	SearchImages(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error
 	SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error
+	DeleteImage(ctx context.Context, id int64) error
 }
 
 type ImageSearchImpl struct {
@@ -51,6 +52,43 @@ func (i *ImageSearchImpl) IndexImage(ctx context.Context, document *dto.ImageDoc
 		err := errors.New(res.String())
 		err = errkit.Wrap(err, "indexing error")
 		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).IndexImage")
+	}
+
+	return nil
+}
+
+// DeleteImage removes every document for an image id. IndexImage does not set a
+// document id, so the hits carry auto-generated ids and a delete-by-id would
+// match nothing; matching the `id` field instead also clears the duplicates a
+// redelivered index event can leave behind. Deleting a document that was never
+// indexed is a no-op, so this stays idempotent.
+func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
+	body := map[string]any{
+		"query": map[string]any{
+			"term": map[string]any{"id": id},
+		},
+	}
+	bodyByte, err := json.Marshal(body)
+	if err != nil {
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
+	}
+
+	res, err := i.client.DeleteByQuery(
+		[]string{indexname.Images},
+		bytes.NewReader(bodyByte),
+		i.client.DeleteByQuery.WithContext(ctx),
+		// A missing index means there is nothing to delete, not a failure.
+		i.client.DeleteByQuery.WithIgnoreUnavailable(true),
+	)
+	if err != nil {
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
+	}
+	defer logkit.LogIfErrForDeferContext(ctx, res.Body.Close)
+
+	if res.IsError() {
+		err := errors.New(res.String())
+		err = errkit.Wrap(err, "delete by query error")
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
 	}
 
 	return nil

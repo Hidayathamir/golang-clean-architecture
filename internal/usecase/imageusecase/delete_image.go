@@ -35,11 +35,18 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 	}
 
-	// The row is soft-deleted first and the S3 object is cleaned up asynchronously
-	// via the outbox, so a storage failure never blocks the delete or leaves a
-	// visible row pointing at a missing object.
+	// De-index first: a search failure rolls the delete back, so the API never
+	// reports success while the image is still served by Explore. The reverse
+	// order (row gone, document left behind) would be silent exposure. The S3
+	// object is cleaned up asynchronously via the outbox, so a storage failure
+	// never blocks the delete.
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.ImageRepository.DeleteByID(ctx, tx, &image)
+		err := u.ImageSearch.DeleteImage(ctx, image.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
+		}
+
+		err = u.ImageRepository.DeleteByID(ctx, tx, &image)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 		}

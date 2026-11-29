@@ -1,17 +1,68 @@
 package s3key
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/bucketname"
 )
 
+// maxFilenameLength bounds the client-controlled part of an object key so a
+// single upload cannot mint an arbitrarily long key.
+const maxFilenameLength = 128
+
 func Image(username string, filename string) string {
-	timenow := time.Now().Unix()
-	safeFilename := strings.ReplaceAll(filename, " ", "_")
-	return fmt.Sprintf("%s/%d_%s", username, timenow, safeFilename)
+	return fmt.Sprintf("%s/%d-%s_%s", username, time.Now().Unix(), randomSuffix(), safeFilename(filename))
+}
+
+// randomSuffix keeps every presigned key distinct. One key maps to exactly one
+// image (the confirm path treats a repeat key as a retry), so two uploads that
+// share a second and a filename would otherwise collapse into a single image.
+func randomSuffix() string {
+	var buf [6]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		// A collision loses an upload, while a clock-derived suffix only makes
+		// the key predictable, so fall back rather than fail a presign.
+		return strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+	return hex.EncodeToString(buf[:])
+}
+
+// safeFilename reduces a client-supplied name to a single conservative path
+// component. The name travels straight into the object key and from there into
+// the published URL, so path separators, dot segments and query/fragment
+// characters must never survive: they would move the object out of the caller's
+// prefix, or make the URL resolve to a key different from the one stored.
+func safeFilename(filename string) string {
+	filename = strings.ReplaceAll(filename, "\\", "/")
+	if i := strings.LastIndex(filename, "/"); i >= 0 {
+		filename = filename[i+1:]
+	}
+
+	var b strings.Builder
+	for _, r := range filename {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('_')
+		}
+	}
+
+	name := strings.Trim(b.String(), ".")
+	// Truncate from the front so the extension survives.
+	if len(name) > maxFilenameLength {
+		name = name[len(name)-maxFilenameLength:]
+	}
+	if name == "" {
+		name = "file"
+	}
+
+	return name
 }
 
 func ImageURL(baseEndpoint string, key string) string {

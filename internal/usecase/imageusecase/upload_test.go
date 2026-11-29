@@ -3,9 +3,11 @@ package imageusecase_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -355,4 +357,177 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsOversizedObject(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyUnderPrefixShapedUsername(t *testing.T) {
+	cfg := config.NewConfig()
+	s3Client := &mock.S3ClientMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+
+	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true}, nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "vic"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "victim/1700000000_photo.png"})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestImageUsecaseImpl_ConfirmUpload_RejectsDotSegmentKey(t *testing.T) {
+	cfg := config.NewConfig()
+	s3Client := &mock.S3ClientMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+
+	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true}, nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "user1/../user2/1700000000_photo.png"})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *testing.T) {
+	cfg := config.NewConfig()
+	gormDB, mockDB := newFakeDB(t)
+	ImageRepository := &mock.ImageRepositoryMock{}
+	ImageProducer := &mock.ImageProducerMock{}
+	S3Client := &mock.S3ClientMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{
+		Cfg:             cfg,
+		DB:              gormDB,
+		ImageRepository: ImageRepository,
+		ImageProducer:   ImageProducer,
+		S3Client:        S3Client,
+	}
+
+	// ------------------------------------------------------- //
+
+	req := &dto.ConfirmUploadImageRequest{
+		Key:     "user1/123_image.png",
+		Caption: "my caption",
+	}
+	url := cfg.GetAWSBaseEndpoint() + "/image/" + req.Key
+
+	S3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true}, nil
+	}
+
+	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
+		return gorm.ErrDuplicatedKey
+	}
+
+	ImageProducer.SendImageUploadedFunc = func(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error {
+		t.Error("upload event must not be emitted for a repeat confirm")
+		return nil
+	}
+
+	// ------------------------------------------------------- //
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+	mockDB.ExpectQuery(`SELECT \* FROM "images" WHERE .*url = \$1.*`).
+		WithArgs(url, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "user_id", "url"}).AddRow(100, 1, url))
+
+	res, err := u.ConfirmUpload(ctx, *req)
+
+	// ------------------------------------------------------- //
+
+	require.NoError(t, err)
+	require.Equal(t, int64(100), res.ID)
+	require.Equal(t, url, res.URL)
+}
+
+func TestImageUsecaseImpl_ConfirmUpload_RejectsOverlongCaption(t *testing.T) {
+	cfg := config.NewConfig()
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{
+		Key:     "user1/123_image.png",
+		Caption: strings.Repeat("a", 2201),
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestImageUsecaseImpl_PresignUpload_RejectsDeclaredSizeOverCap(t *testing.T) {
+	cfg := config.NewConfig()
+	cfg.SetImageMaxUploadBytes(1024)
+	s3Client := &mock.S3ClientMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+
+	s3Client.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+		t.Error("presign must not run for an over-cap declared size")
+		return dto.S3PresignUploadResponse{}, nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+	_, err := u.PresignUpload(ctx, dto.PresignUploadImageRequest{
+		Filename:    "photo.png",
+		ContentType: "image/png",
+		Size:        4096,
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestImageUsecaseImpl_PresignUpload_SignsDeclaredSize(t *testing.T) {
+	cfg := config.NewConfig()
+	s3Client := &mock.S3ClientMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+
+	var got dto.S3PresignUploadRequest
+	s3Client.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+		got = req
+		return dto.S3PresignUploadResponse{UploadURL: "http://presigned.url", Key: req.Key}, nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+	_, err := u.PresignUpload(ctx, dto.PresignUploadImageRequest{
+		Filename:    "photo.png",
+		ContentType: "image/png",
+		Size:        1234,
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, int64(1234), got.ContentLength)
+}
+
+func TestImageUsecaseImpl_PresignUpload_SanitisesFilename(t *testing.T) {
+	cfg := config.NewConfig()
+	s3Client := &mock.S3ClientMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+
+	var got dto.S3PresignUploadRequest
+	s3Client.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+		got = req
+		return dto.S3PresignUploadResponse{UploadURL: "http://presigned.url", Key: req.Key}, nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+	_, err := u.PresignUpload(ctx, dto.PresignUploadImageRequest{
+		Filename:    "../../other_user/secret.png",
+		ContentType: "image/png",
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, "user1", strings.Split(got.Key, "/")[0])
+	require.Equal(t, 2, len(strings.Split(got.Key, "/")))
+	require.NotContains(t, got.Key, "..")
 }

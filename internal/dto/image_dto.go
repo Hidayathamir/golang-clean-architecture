@@ -21,9 +21,14 @@ type ImageResponse struct {
 // PresignUploadImageRequest is the JSON body for POST /api/images. It starts a
 // client-side upload: the server returns a short-lived presigned S3 PUT URL
 // instead of receiving the bytes itself.
+//
+// Size is the byte count the client intends to upload. When it is present the
+// presigned PUT is signed for exactly that length and the cap is checked before
+// the URL is minted; the object HEAD at confirm stays authoritative either way.
 type PresignUploadImageRequest struct {
 	Filename    string `json:"filename"     validate:"required"`
 	ContentType string `json:"content_type" validate:"required"`
+	Size        int64  `json:"size"         validate:"omitempty,min=1"`
 }
 
 type PresignUploadImageResponse struct {
@@ -35,8 +40,8 @@ type PresignUploadImageResponse struct {
 // ConfirmUploadImageRequest finalizes a client-side upload after the bytes have
 // landed in S3. The key is the one returned by the presign step.
 type ConfirmUploadImageRequest struct {
-	Key     string `json:"key"     validate:"required"`
-	Caption string `json:"caption"`
+	Key     string `json:"key"     validate:"required,max=1024"`
+	Caption string `json:"caption" validate:"omitempty,max=2200"`
 }
 
 type LikeImageRequest struct {

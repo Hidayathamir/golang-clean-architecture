@@ -22,7 +22,10 @@ type S3UploadImageRequest struct {
 type S3PresignUploadRequest struct {
 	Key         string
 	ContentType string
-	ExpiresIn   time.Duration
+	// ContentLength is the exact byte length the presigned PUT is signed for.
+	// Zero means "unconstrained" and is left out of the signature.
+	ContentLength int64
+	ExpiresIn     time.Duration
 }
 
 type S3PresignUploadResponse struct {
