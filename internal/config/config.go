@@ -118,14 +118,6 @@ func (c *Config) UsesDerivedDevelopmentSecret() bool {
 // makes every signature in the deployment forgeable.
 const jwtMinSecretBytes = 32
 
-// insecureJWTSecrets are published template placeholders: they ship in the
-// committed settings/config.json, so anyone can sign a token with them.
-var insecureJWTSecrets = map[string]struct{}{
-	"change-me": {},
-	"change_me": {},
-	"changeme":  {},
-}
-
 // ValidateAuthJWTSecret reports why the configured signing key cannot be used.
 // Callers are expected to refuse to start, rather than serve tokens that
 // anyone holding the repository can forge.
@@ -134,11 +126,6 @@ func (c *Config) ValidateAuthJWTSecret() error {
 
 	if secret == "" {
 		err := fmt.Errorf("%s is empty: set AUTH_JWT_SECRET (or app.env=development) to a random value of at least %d bytes, for example `openssl rand -base64 48`", AuthJWTSecret, jwtMinSecretBytes)
-		return errkit.AddFuncName(err, "config.(*Config).ValidateAuthJWTSecret")
-	}
-
-	if _, insecure := insecureJWTSecrets[strings.ToLower(secret)]; insecure {
-		err := fmt.Errorf("%s still holds the published template placeholder: set it to a unique random value of at least %d bytes, for example `openssl rand -base64 48`", AuthJWTSecret, jwtMinSecretBytes)
 		return errkit.AddFuncName(err, "config.(*Config).ValidateAuthJWTSecret")
 	}
 

@@ -17,8 +17,8 @@ func TestConfig_ValidateAuthJWTSecret(t *testing.T) {
 		secret  string
 		wantErr bool
 	}{
-		{name: "rejects the published template placeholder", secret: "change-me", wantErr: true},
-		{name: "rejects the placeholder in another case", secret: "Change-Me", wantErr: true},
+		{name: "rejects a typical short placeholder", secret: "change-me", wantErr: true},
+		{name: "rejects a short placeholder in another case", secret: "Change-Me", wantErr: true},
 		{name: "rejects an empty secret", secret: "", wantErr: true},
 		{name: "rejects a secret shorter than the HMAC minimum", secret: "test-secret", wantErr: true},
 		{name: "rejects a secret one byte short of the minimum", secret: validSecret[:31], wantErr: true},
