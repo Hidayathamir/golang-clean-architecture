@@ -73,6 +73,7 @@ type Middlewares struct {
 	OtelFiberMiddleware      fiber.Handler
 	RecoverMiddleware        fiber.Handler
 	RateLimitGuestMiddleware fiber.Handler
+	LoginRateLimitMiddleware fiber.Handler
 }
 
 func SetupMiddlewares(cfg *config.Config, redisClient *redis.Client, usecases *Usecases) *Middlewares {
@@ -81,6 +82,7 @@ func SetupMiddlewares(cfg *config.Config, redisClient *redis.Client, usecases *U
 	otelFiberMiddleware := middleware.NewOtelFiberMiddleware()
 	recoverMiddleware := middleware.NewRecover()
 	rateLimitGuestMiddleware := middleware.NewRateLimitGuest(cfg, redisClient)
+	loginRateLimitMiddleware := middleware.NewRateLimitLogin(cfg, redisClient)
 
 	return &Middlewares{
 		AuthMiddleware:           authMiddleware,
@@ -88,5 +90,6 @@ func SetupMiddlewares(cfg *config.Config, redisClient *redis.Client, usecases *U
 		OtelFiberMiddleware:      otelFiberMiddleware,
 		RecoverMiddleware:        recoverMiddleware,
 		RateLimitGuestMiddleware: rateLimitGuestMiddleware,
+		LoginRateLimitMiddleware: loginRateLimitMiddleware,
 	}
 }

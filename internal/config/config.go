@@ -187,12 +187,32 @@ func (c *Config) GetRateLimitEnabled() bool {
 	return c.GetBool(RateLimitEnabled)
 }
 
+func (c *Config) SetRateLimitEnabled(value bool) {
+	c.Set(RateLimitEnabled, value)
+}
+
 func (c *Config) GetRateLimitGuestMax() int {
 	return c.GetInt(RateLimitGuestMax)
 }
 
 func (c *Config) GetRateLimitGuestWindowSeconds() int {
 	return c.GetInt(RateLimitGuestWindowSeconds)
+}
+
+func (c *Config) GetRateLimitLoginMax() int {
+	return c.GetInt(RateLimitLoginMax)
+}
+
+func (c *Config) SetRateLimitLoginMax(value int) {
+	c.Set(RateLimitLoginMax, value)
+}
+
+func (c *Config) GetRateLimitLoginWindowSeconds() int {
+	return c.GetInt(RateLimitLoginWindowSeconds)
+}
+
+func (c *Config) SetRateLimitLoginWindowSeconds(value int) {
+	c.Set(RateLimitLoginWindowSeconds, value)
 }
 
 func (c *Config) GetRedisAddr() string {

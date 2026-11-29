@@ -75,9 +75,11 @@
     "password": ""
   },
   "ratelimit": {
-    "enabled": false,
+    "enabled": true,
     "guest_max": 10,
-    "guest_window_seconds": 60
+    "guest_window_seconds": 60,
+    "login_max": 5,
+    "login_window_seconds": 300
   },
   "telemetry": {
     "otlp": {

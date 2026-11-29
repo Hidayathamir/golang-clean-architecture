@@ -3,6 +3,7 @@ package middleware_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type memoryStorage struct {
@@ -107,4 +109,44 @@ func TestNewRateLimitGuestDisabledPassesThrough(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		assert.Equal(t, http.StatusOK, doRequest(t, app, "a"))
 	}
+}
+
+func TestNewRateLimitLoginBlocksAfterMaxForSameUsername(t *testing.T) {
+	cfg := config.NewConfig()
+	cfg.SetRateLimitEnabled(true)
+	cfg.SetRateLimitLoginMax(2)
+	cfg.SetRateLimitLoginWindowSeconds(60)
+
+	app := newTestApp(middleware.NewRateLimitLogin(cfg, nil))
+	app.Post("/login", func(ctx *fiber.Ctx) error { return ctx.SendStatus(fiber.StatusOK) })
+
+	body := `{"username":"victim","password":"wrong-password!"}`
+
+	for i := 0; i < 2; i++ {
+		req := httptest.NewRequest(fiber.MethodPost, "/login", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		res, err := app.Test(req)
+		require.NoError(t, err)
+		require.Equal(t, fiber.StatusOK, res.StatusCode)
+	}
+
+	req := httptest.NewRequest(fiber.MethodPost, "/login", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := app.Test(req)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusTooManyRequests, res.StatusCode)
+}
+
+func TestNewRateLimitLoginDisabledPassesThrough(t *testing.T) {
+	cfg := config.NewConfig()
+	cfg.SetRateLimitEnabled(false)
+
+	app := newTestApp(middleware.NewRateLimitLogin(cfg, nil))
+	app.Post("/login", func(ctx *fiber.Ctx) error { return ctx.SendStatus(fiber.StatusOK) })
+
+	req := httptest.NewRequest(fiber.MethodPost, "/login", strings.NewReader(`{"username":"a"}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := app.Test(req)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, res.StatusCode)
 }

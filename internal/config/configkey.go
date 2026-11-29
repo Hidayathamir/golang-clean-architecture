@@ -45,6 +45,8 @@ const (
 	RateLimitEnabled            = "ratelimit.enabled"
 	RateLimitGuestMax           = "ratelimit.guest_max"
 	RateLimitGuestWindowSeconds = "ratelimit.guest_window_seconds"
+	RateLimitLoginMax           = "ratelimit.login_max"
+	RateLimitLoginWindowSeconds = "ratelimit.login_window_seconds"
 
 	RedisHost     = "redis.host"
 	RedisPort     = "redis.port"

@@ -2,9 +2,11 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
@@ -71,4 +73,34 @@ func NewRateLimit(max int, expiration time.Duration, keyGenerator func(*fiber.Ct
 			return errkit.AddFuncName(err, "middleware.NewRateLimit")
 		},
 	})
+}
+
+// NewRateLimitLogin throttles login attempts per (client IP, username) so
+// password spraying from one host and brute force against one account are both
+// covered. The body is read, not consumed — Fiber caches it for the handler.
+func NewRateLimitLogin(cfg *config.Config, redisClient *redis.Client) fiber.Handler {
+	if !cfg.GetRateLimitEnabled() {
+		return func(ctx *fiber.Ctx) error { return ctx.Next() }
+	}
+	// A nil client would panic inside limiterRedisStorage; let limiter use its
+	// in-memory store instead.
+	var storage fiber.Storage
+	if redisClient != nil {
+		storage = &limiterRedisStorage{client: redisClient}
+	}
+	return NewRateLimit(
+		cfg.GetRateLimitLoginMax(),
+		time.Duration(cfg.GetRateLimitLoginWindowSeconds())*time.Second,
+		func(ctx *fiber.Ctx) string {
+			username := ""
+			var body struct {
+				Username string `json:"username"`
+			}
+			if err := json.Unmarshal(ctx.Body(), &body); err == nil {
+				username = strings.ToLower(strings.TrimSpace(body.Username))
+			}
+			return "ratelimit:login:" + ctx.IP() + ":" + username
+		},
+		storage,
+	)
 }
