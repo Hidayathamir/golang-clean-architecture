@@ -257,6 +257,7 @@ definitions:
         type: string
       password:
         maxLength: 100
+        minLength: 12
         type: string
       username:
         maxLength: 100
@@ -321,6 +322,7 @@ definitions:
         type: string
       password:
         maxLength: 100
+        minLength: 12
         type: string
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserImagesResponse:

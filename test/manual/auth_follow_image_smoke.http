@@ -2,7 +2,7 @@
 @contentType = application/json
 @username = joko-{{$guid}}
 @email = joko-{{$guid}}@example.com
-@password = joko
+@password = joko-secret-1234
 
 ### Register user
 # @name register
@@ -23,7 +23,7 @@ Content-Type: {{contentType}}
 
 {
   "username": "budi-{{$guid}}",
-  "password": "budi",
+  "password": "budi-secret-1234",
   "name": "Budi",
   "email": "budi-{{$guid}}@example.com"
 }

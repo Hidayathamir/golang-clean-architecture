@@ -1551,7 +1551,8 @@
                 },
                 "password": {
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "minLength": 12
                 },
                 "username": {
                     "type": "string",
@@ -1640,7 +1641,8 @@
                 },
                 "password": {
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "minLength": 12
                 }
             }
         },
