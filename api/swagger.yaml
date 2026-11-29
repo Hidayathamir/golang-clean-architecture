@@ -53,8 +53,10 @@ definitions:
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.ConfirmUploadImageRequest:
     properties:
       caption:
+        maxLength: 2200
         type: string
       key:
+        maxLength: 1024
         type: string
     required:
     - key
@@ -106,7 +108,7 @@ definitions:
     properties:
       data:
         items:
-          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserResponse'
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse'
         type: array
       next_cursor:
         type: string
@@ -115,7 +117,7 @@ definitions:
     properties:
       data:
         items:
-          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserResponse'
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse'
         type: array
       next_cursor:
         type: string
@@ -221,6 +223,9 @@ definitions:
         type: string
       filename:
         type: string
+      size:
+        minimum: 1
+        type: integer
     required:
     - content_type
     - filename
@@ -240,6 +245,17 @@ definitions:
         type: integer
       following_count:
         type: integer
+      id:
+        type: integer
+      name:
+        type: string
+      username:
+        type: string
+    type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse:
+    properties:
+      created_at:
+        type: string
       id:
         type: integer
       name:
@@ -317,6 +333,13 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UpdateUserRequest:
     properties:
+      current_password:
+        description: |-
+          CurrentPassword is the caller's existing password, required whenever
+          Password is set: without it a stolen bearer token permanently takes over
+          the account, since there is no password-reset flow to recover from it.
+        maxLength: 100
+        type: string
       name:
         maxLength: 100
         type: string

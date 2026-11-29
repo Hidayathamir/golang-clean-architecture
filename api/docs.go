@@ -1246,10 +1246,12 @@ const docTemplate = `{
             ],
             "properties": {
                 "caption": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 2200
                 },
                 "key": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1024
                 }
             }
         },
@@ -1326,7 +1328,7 @@ const docTemplate = `{
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserResponse"
+                        "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse"
                     }
                 },
                 "next_cursor": {
@@ -1340,7 +1342,7 @@ const docTemplate = `{
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserResponse"
+                        "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse"
                     }
                 },
                 "next_cursor": {
@@ -1505,6 +1507,10 @@ const docTemplate = `{
                 },
                 "filename": {
                     "type": "string"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 1
                 }
             }
         },
@@ -1530,6 +1536,23 @@ const docTemplate = `{
                 },
                 "following_count": {
                     "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
                 },
                 "id": {
                     "type": "integer"
@@ -1645,6 +1668,11 @@ const docTemplate = `{
         "github_com_Hidayathamir_golang-clean-architecture_internal_dto.UpdateUserRequest": {
             "type": "object",
             "properties": {
+                "current_password": {
+                    "description": "CurrentPassword is the caller's existing password, required whenever\nPassword is set: without it a stolen bearer token permanently takes over\nthe account, since there is no password-reset flow to recover from it.",
+                    "type": "string",
+                    "maxLength": 100
+                },
                 "name": {
                     "type": "string",
                     "maxLength": 100
