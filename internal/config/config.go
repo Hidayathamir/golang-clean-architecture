@@ -195,8 +195,16 @@ func (c *Config) GetRateLimitGuestMax() int {
 	return c.GetInt(RateLimitGuestMax)
 }
 
+func (c *Config) SetRateLimitGuestMax(value int) {
+	c.Set(RateLimitGuestMax, value)
+}
+
 func (c *Config) GetRateLimitGuestWindowSeconds() int {
 	return c.GetInt(RateLimitGuestWindowSeconds)
+}
+
+func (c *Config) SetRateLimitGuestWindowSeconds(value int) {
+	c.Set(RateLimitGuestWindowSeconds, value)
 }
 
 func (c *Config) GetRateLimitLoginMax() int {

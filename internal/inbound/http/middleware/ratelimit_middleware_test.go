@@ -55,7 +55,7 @@ func (s *memoryStorage) Reset() error {
 
 func (s *memoryStorage) Close() error { return nil }
 
-func newTestApp(handler fiber.Handler) *fiber.App {
+func newTestApp(handlers ...fiber.Handler) *fiber.App {
 	app := fiber.New(fiber.Config{
 		// Mirrors the production error handler, which turns errkit codes into
 		// the response status.
@@ -63,7 +63,9 @@ func newTestApp(handler fiber.Handler) *fiber.App {
 			return ctx.SendStatus(errkit.GetHTTPError(err).HTTPCode)
 		},
 	})
-	app.Use(handler)
+	for _, handler := range handlers {
+		app.Use(handler)
+	}
 	app.Get("/", func(ctx *fiber.Ctx) error {
 		return ctx.SendString("ok")
 	})
@@ -149,4 +151,35 @@ func TestNewRateLimitLoginDisabledPassesThrough(t *testing.T) {
 	res, err := app.Test(req)
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, res.StatusCode)
+}
+
+func TestRateLimitGuestCapsLoginAcrossUsernames(t *testing.T) {
+	cfg := config.NewConfig()
+	cfg.SetRateLimitEnabled(true)
+	cfg.SetRateLimitGuestMax(2)
+	cfg.SetRateLimitGuestWindowSeconds(60)
+	cfg.SetRateLimitLoginMax(10)
+	cfg.SetRateLimitLoginWindowSeconds(60)
+
+	guestLimiter := middleware.NewRateLimit(
+		cfg.GetRateLimitGuestMax(),
+		time.Duration(cfg.GetRateLimitGuestWindowSeconds())*time.Second,
+		func(ctx *fiber.Ctx) string { return "ratelimit:guest:" + ctx.IP() },
+		newMemoryStorage(),
+	)
+	app := newTestApp(guestLimiter, middleware.NewRateLimitLogin(cfg, nil))
+	app.Post("/login", func(ctx *fiber.Ctx) error { return ctx.SendStatus(fiber.StatusOK) })
+
+	for i, username := range []string{"alice", "bob", "carol"} {
+		body := `{"username":"` + username + `"}`
+		req := httptest.NewRequest(fiber.MethodPost, "/login", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		res, err := app.Test(req)
+		require.NoError(t, err)
+		if i < 2 {
+			require.Equal(t, fiber.StatusOK, res.StatusCode)
+			continue
+		}
+		assert.Equal(t, fiber.StatusTooManyRequests, res.StatusCode)
+	}
 }
