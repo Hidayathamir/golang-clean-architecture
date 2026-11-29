@@ -46,6 +46,14 @@ func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (
 		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
 	}
 
+	// Off by default so the template works out of the box; when enabled, the
+	// verification email stops being decorative.
+	if u.Config.GetAuthEnforceEmailVerification() && !user.IsEmailVerified() {
+		err := errors.New("email is not verified")
+		err = errkit.SetMessage(errkit.SetCode(err, http.StatusForbidden), "email is not verified")
+		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
+	}
+
 	token, err := u.signAccessToken(ctx, user)
 	if err != nil {
 		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")

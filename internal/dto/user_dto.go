@@ -46,7 +46,11 @@ type EmailVerificationEvent struct {
 type UpdateUserRequest struct {
 	ID       int64  `json:"-"        validate:"required"`
 	Password string `json:"password" validate:"omitempty,min=12,max=100"`
-	Name     string `json:"name"     validate:"max=100"`
+	// CurrentPassword is the caller's existing password, required whenever
+	// Password is set: without it a stolen bearer token permanently takes over
+	// the account, since there is no password-reset flow to recover from it.
+	CurrentPassword string `json:"current_password" validate:"max=100"`
+	Name            string `json:"name"             validate:"max=100"`
 }
 
 type LoginUserRequest struct {
@@ -87,6 +91,18 @@ type GetProfileRequest struct {
 
 type UserResponseList []UserResponse
 
+// PublicUserResponse is the public projection of a user, used where one user
+// appears inside another user's data. It must never carry private account
+// fields such as email or the verification token.
+type PublicUserResponse struct {
+	ID        int64     `json:"id"`
+	Username  string    `json:"username"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type PublicUserResponseList []PublicUserResponse
+
 // FollowersRequest is the input for GET /api/users/:id/followers. The target
 // user comes from the path; Page carries the cursor pagination input.
 type FollowersRequest struct {
@@ -95,7 +111,7 @@ type FollowersRequest struct {
 }
 
 // FollowersResponse is a page of the target user's followers.
-type FollowersResponse = CursorPage[UserResponseList]
+type FollowersResponse = CursorPage[PublicUserResponseList]
 
 // FollowingsRequest is the input for GET /api/users/:id/following. The target
 // user comes from the path; Page carries the cursor pagination input.
@@ -105,7 +121,7 @@ type FollowingsRequest struct {
 }
 
 // FollowingsResponse is a page of the users the target user follows.
-type FollowingsResponse = CursorPage[UserResponseList]
+type FollowingsResponse = CursorPage[PublicUserResponseList]
 
 type FollowUserRequest struct {
 	FollowingID int64 `json:"following_id"`

@@ -232,3 +232,42 @@ func TestUserUsecaseImpl_Create_RejectsShortPassword(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
 }
+
+func TestUserUsecaseImpl_Login_RejectsUnverifiedEmailWhenEnforced(t *testing.T) {
+	u, repo, _ := newLoginUsecase(t)
+	u.Config.SetAuthEnforceEmailVerification(true)
+
+	repo.FindByUsernameFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, username string) error {
+		pw, err := bcrypt.GenerateFromPassword([]byte("password1234"), bcrypt.DefaultCost)
+		require.NoError(t, err)
+		user.ID = 123
+		user.Username = username
+		user.Password = string(pw)
+		return nil
+	}
+
+	res, err := u.Login(context.Background(), dto.LoginUserRequest{Username: "user1", Password: "password1234"})
+
+	require.Equal(t, dto.UserLoginResponse{}, res)
+	require.Error(t, err)
+	assert.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestUserUsecaseImpl_Login_AllowsUnverifiedEmailWhenNotEnforced(t *testing.T) {
+	u, repo, _ := newLoginUsecase(t)
+	u.Config.SetAuthEnforceEmailVerification(false)
+
+	repo.FindByUsernameFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, username string) error {
+		pw, err := bcrypt.GenerateFromPassword([]byte("password1234"), bcrypt.DefaultCost)
+		require.NoError(t, err)
+		user.ID = 123
+		user.Username = username
+		user.Password = string(pw)
+		return nil
+	}
+
+	res, err := u.Login(context.Background(), dto.LoginUserRequest{Username: "user1", Password: "password1234"})
+
+	require.NoError(t, err)
+	assert.NotEmpty(t, res.Token)
+}

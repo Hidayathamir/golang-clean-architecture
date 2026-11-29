@@ -31,6 +31,14 @@ import (
 func main() {
 	cfg := config.NewConfig()
 
+	// Fail closed before any port is open: the template's committed config still
+	// carries a published signing key, and a running server with it hands every
+	// caller a token for any user id they name.
+	if err := cfg.ValidateAuthJWTSecret(); err != nil {
+		fmt.Fprintf(os.Stderr, "refusing to start: %v\n", err)
+		os.Exit(1)
+	}
+
 	logkit.SetupLogger(cfg)
 	validatorkit.SetupValidator(cfg)
 

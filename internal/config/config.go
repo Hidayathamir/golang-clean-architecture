@@ -2,8 +2,12 @@ package config
 
 import (
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/spf13/viper"
+
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 )
 
 type Config struct {
@@ -28,11 +32,25 @@ func NewConfig() *Config {
 		panic(err)
 	}
 
+	// Deployments must be able to replace the committed template secret without
+	// editing a tracked file.
+	if secret := os.Getenv("AUTH_JWT_SECRET"); secret != "" {
+		config.Set(AuthJWTSecret, secret)
+	}
+
 	return config
 }
 
 func (c *Config) GetAppName() string {
 	return c.GetString(AppName)
+}
+
+func (c *Config) GetAuthEnforceEmailVerification() bool {
+	return c.GetBool(AuthEnforceEmailVerification)
+}
+
+func (c *Config) SetAuthEnforceEmailVerification(value bool) {
+	c.Set(AuthEnforceEmailVerification, value)
 }
 
 func (c *Config) GetAuthJWTSecret() string {
@@ -41,6 +59,43 @@ func (c *Config) GetAuthJWTSecret() string {
 
 func (c *Config) SetAuthJWTSecret(value string) {
 	c.Set(AuthJWTSecret, value)
+}
+
+// jwtMinSecretBytes is the shortest HMAC key RFC 7518 allows for HS256. A
+// shorter key can be recovered offline from a single observed token, which
+// makes every signature in the deployment forgeable.
+const jwtMinSecretBytes = 32
+
+// insecureJWTSecrets are published template placeholders: they ship in the
+// committed settings/config.json, so anyone can sign a token with them.
+var insecureJWTSecrets = map[string]struct{}{
+	"change-me": {},
+	"change_me": {},
+	"changeme":  {},
+}
+
+// ValidateAuthJWTSecret reports why the configured signing key cannot be used.
+// Callers are expected to refuse to start, rather than serve tokens that
+// anyone holding the repository can forge.
+func (c *Config) ValidateAuthJWTSecret() error {
+	secret := strings.TrimSpace(c.GetAuthJWTSecret())
+
+	if secret == "" {
+		err := fmt.Errorf("%s is empty: set it to a random value of at least %d bytes, for example `openssl rand -base64 48`", AuthJWTSecret, jwtMinSecretBytes)
+		return errkit.AddFuncName(err, "config.(*Config).ValidateAuthJWTSecret")
+	}
+
+	if _, insecure := insecureJWTSecrets[strings.ToLower(secret)]; insecure {
+		err := fmt.Errorf("%s still holds the published template placeholder: set it to a unique random value of at least %d bytes, for example `openssl rand -base64 48`", AuthJWTSecret, jwtMinSecretBytes)
+		return errkit.AddFuncName(err, "config.(*Config).ValidateAuthJWTSecret")
+	}
+
+	if len(secret) < jwtMinSecretBytes {
+		err := fmt.Errorf("%s is %d bytes long but must be at least %d: set it to a random value, for example `openssl rand -base64 48`", AuthJWTSecret, len(secret), jwtMinSecretBytes)
+		return errkit.AddFuncName(err, "config.(*Config).ValidateAuthJWTSecret")
+	}
+
+	return nil
 }
 
 func (c *Config) GetAuthJWTIssuer() string {

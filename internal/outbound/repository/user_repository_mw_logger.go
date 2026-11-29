@@ -51,7 +51,7 @@ func (r *UserRepositoryMwLogger) Create(ctx context.Context, db *gorm.DB, user *
 	telemetry.RecordError(span, err)
 
 	fields := logrus.Fields{
-		"user": user,
+		"user": userForLog(user),
 	}
 	logkit.LogMw(ctx, fields, err)
 
@@ -69,7 +69,7 @@ func (r *UserRepositoryMwLogger) FindByID(ctx context.Context, db *gorm.DB, user
 
 	fields := logrus.Fields{
 		"id":   id,
-		"user": user,
+		"user": userForLog(user),
 	}
 	logkit.LogMw(ctx, fields, err)
 
@@ -87,7 +87,7 @@ func (r *UserRepositoryMwLogger) FindByUsername(ctx context.Context, db *gorm.DB
 
 	fields := logrus.Fields{
 		"username": username,
-		"user":     user,
+		"user":     userForLog(user),
 	}
 	logkit.LogMw(ctx, fields, err)
 
@@ -104,7 +104,7 @@ func (r *UserRepositoryMwLogger) FindByVerificationToken(ctx context.Context, db
 	telemetry.RecordError(span, err)
 
 	fields := logrus.Fields{
-		"user": user,
+		"user": userForLog(user),
 	}
 	logkit.LogMw(ctx, fields, err)
 
@@ -121,7 +121,7 @@ func (r *UserRepositoryMwLogger) Update(ctx context.Context, db *gorm.DB, user *
 	telemetry.RecordError(span, err)
 
 	fields := logrus.Fields{
-		"user": user,
+		"user": userForLog(user),
 	}
 	logkit.LogMw(ctx, fields, err)
 
@@ -144,4 +144,16 @@ func (r *UserRepositoryMwLogger) FindByIDs(ctx context.Context, db *gorm.DB, use
 	logkit.LogMw(ctx, fields, err)
 
 	return err
+}
+
+// userForLog copies the entity without credentials: log lines must never carry
+// password hashes or live verification tokens.
+func userForLog(user *entity.User) *entity.User {
+	if user == nil {
+		return nil
+	}
+	safe := *user
+	safe.Password = ""
+	safe.VerificationToken = ""
+	return &safe
 }

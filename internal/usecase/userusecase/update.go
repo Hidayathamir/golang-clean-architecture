@@ -2,6 +2,7 @@ package userusecase
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
@@ -28,6 +29,17 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 
 	var password string
 	if req.Password != "" {
+		if req.CurrentPassword == "" {
+			err := errors.New("current password is required to change password")
+			err = errkit.SetMessage(errkit.SetCode(err, http.StatusBadRequest), "current password is required")
+			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+		}
+
+		if err := user.ValidatePassword(req.CurrentPassword); err != nil {
+			err = errkit.SetMessage(errkit.SetCode(errors.New("invalid current password"), http.StatusUnauthorized), "invalid current password")
+			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+		}
+
 		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 		if err != nil {
 			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")

@@ -3,6 +3,8 @@ package config
 const (
 	AppName = "app.name"
 
+	AuthEnforceEmailVerification = "auth.enforce_email_verification"
+
 	AuthJWTSecret        = "auth.jwt.secret"
 	AuthJWTIssuer        = "auth.jwt.issuer"
 	AuthJWTExpireSeconds = "auth.jwt.expire_seconds"

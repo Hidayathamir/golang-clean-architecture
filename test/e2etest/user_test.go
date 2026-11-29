@@ -398,7 +398,8 @@ func TestUpdateUserPassword(t *testing.T) {
 
 	// Prepare update request (password change)
 	requestBody := dto.UpdateUserRequest{
-		Password: "rahasialagi123",
+		Password:        "rahasialagi123",
+		CurrentPassword: defaultUserPassword,
 	}
 
 	bodyJson, err := json.Marshal(requestBody)

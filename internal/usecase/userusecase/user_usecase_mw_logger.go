@@ -43,8 +43,12 @@ func (u *UserUsecaseMwLogger) Create(ctx context.Context, req dto.RegisterUserRe
 	res, err := u.Next.Create(ctx, req)
 	telemetry.RecordError(span, err)
 
+	// The password never leaves this process in cleartext, including via logs.
+	reqForLog := req
+	reqForLog.Password = ""
+
 	fields := logrus.Fields{
-		"req": req,
+		"req": reqForLog,
 		"res": res,
 	}
 	logkit.LogMw(ctx, fields, err)
@@ -59,8 +63,13 @@ func (u *UserUsecaseMwLogger) VerifyEmail(ctx context.Context, req dto.VerifyEma
 	err := u.Next.VerifyEmail(ctx, req)
 	telemetry.RecordError(span, err)
 
+	// The token is a live credential: it is forwarded to local log files and to
+	// the OTLP backend, so it is blanked before logging.
+	reqForLog := req
+	reqForLog.Token = ""
+
 	fields := logrus.Fields{
-		"req": req,
+		"req": reqForLog,
 	}
 	logkit.LogMw(ctx, fields, err)
 
@@ -168,9 +177,16 @@ func (u *UserUsecaseMwLogger) Login(ctx context.Context, req dto.LoginUserReques
 	res, err := u.Next.Login(ctx, req)
 	telemetry.RecordError(span, err)
 
+	// The password and the issued bearer token are credentials: they are
+	// forwarded to local log files and to the OTLP backend, so both are blanked.
+	reqForLog := req
+	reqForLog.Password = ""
+	resForLog := res
+	resForLog.Token = ""
+
 	fields := logrus.Fields{
-		"req": req,
-		"res": res,
+		"req": reqForLog,
+		"res": resForLog,
 	}
 	logkit.LogMw(ctx, fields, err)
 
@@ -184,8 +200,13 @@ func (u *UserUsecaseMwLogger) Update(ctx context.Context, req dto.UpdateUserRequ
 	res, err := u.Next.Update(ctx, req)
 	telemetry.RecordError(span, err)
 
+	// Both the new and the current password are credentials, never log fodder.
+	reqForLog := req
+	reqForLog.Password = ""
+	reqForLog.CurrentPassword = ""
+
 	fields := logrus.Fields{
-		"req": req,
+		"req": reqForLog,
 		"res": res,
 	}
 	logkit.LogMw(ctx, fields, err)
@@ -200,8 +221,13 @@ func (u *UserUsecaseMwLogger) Verify(ctx context.Context, req dto.VerifyUserRequ
 	res, err := u.Next.Verify(ctx, req)
 	telemetry.RecordError(span, err)
 
+	// The bearer token authorises every request until it expires, so it is
+	// blanked instead of being shipped to the log sinks.
+	reqForLog := req
+	reqForLog.Token = ""
+
 	fields := logrus.Fields{
-		"req": req,
+		"req": reqForLog,
 		"res": res,
 	}
 	logkit.LogMw(ctx, fields, err)
