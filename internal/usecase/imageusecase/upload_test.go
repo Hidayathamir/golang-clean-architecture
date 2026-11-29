@@ -2,6 +2,7 @@ package imageusecase_test
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -195,7 +197,9 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectMissing(t *testing.T) {
 		return dto.S3ObjectExistsResponse{Exists: false}, nil
 	}
 
-	res, err := u.ConfirmUpload(context.Background(), *req)
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+
+	res, err := u.ConfirmUpload(ctx, *req)
 
 	require.Equal(t, dto.ImageResponse{}, res)
 	require.NotNil(t, err)
@@ -218,7 +222,9 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectExists(t *testing.T) {
 		return dto.S3ObjectExistsResponse{}, assert.AnError
 	}
 
-	res, err := u.ConfirmUpload(context.Background(), *req)
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+
+	res, err := u.ConfirmUpload(ctx, *req)
 
 	require.Equal(t, dto.ImageResponse{}, res)
 	require.NotNil(t, err)
@@ -301,4 +307,21 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Send(t *testing.T) {
 	require.Equal(t, dto.ImageResponse{}, res)
 	require.NotNil(t, err)
 	require.ErrorIs(t, err, assert.AnError)
+}
+
+func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyNotOwnedByCaller(t *testing.T) {
+	cfg := config.NewConfig()
+	s3Client := &mock.S3ClientMock{}
+
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+
+	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true}, nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "user2/1700000000_photo.png"})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
@@ -49,6 +50,13 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 	}
 
+	userAuth := ctxuserauth.Get(ctx)
+	if userAuth == nil || userAuth.Username == "" || !strings.HasPrefix(req.Key, userAuth.Username+"/") {
+		err := errors.New("upload key does not belong to the authenticated user")
+		err = errkit.SetCode(err, http.StatusForbidden)
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+	}
+
 	exists, err := u.S3Client.ObjectExists(ctx, dto.S3ObjectExistsRequest{Key: req.Key})
 	if err != nil {
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
@@ -59,7 +67,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	}
 
 	image := entity.Image{
-		UserID:  ctxuserauth.Get(ctx).ID,
+		UserID:  userAuth.ID,
 		Caption: req.Caption,
 		URL:     s3key.ImageURL(u.Cfg.GetAWSBaseEndpoint(), req.Key),
 	}
