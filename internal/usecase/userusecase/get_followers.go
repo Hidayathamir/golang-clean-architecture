@@ -72,8 +72,8 @@ func (u *UserUsecaseImpl) GetFollowers(ctx context.Context, req dto.FollowersReq
 		}
 	}
 
-	res := dto.UserResponseList{}
-	converter.EntityUserListToDtoUserResponseList(ordered, &res)
+	res := dto.PublicUserResponseList{}
+	converter.EntityUserListToDtoPublicUserResponseList(ordered, &res)
 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }

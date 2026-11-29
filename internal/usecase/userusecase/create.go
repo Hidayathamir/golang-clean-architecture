@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"time"
 
@@ -17,6 +18,11 @@ import (
 )
 
 const verificationTokenTTL = 24 * time.Hour
+
+// registerConflictMessage is deliberately blind to which unique constraint
+// collided: a caller that can tell "username taken" from "email taken" from a
+// plain success turns registration into a free account-existence oracle.
+const registerConflictMessage = "registration conflict"
 
 func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserRequest) (dto.UserResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
@@ -62,6 +68,9 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			err = newRegisterConflictError()
+		}
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Create")
 	}
 
@@ -80,4 +89,14 @@ func generateVerificationToken() (string, error) {
 		return "", errkit.AddFuncName(err, "userusecase.generateVerificationToken")
 	}
 	return hex.EncodeToString(buf), nil
+}
+
+// newRegisterConflictError builds the single conflict response used for both a
+// taken username and a taken email. It carries neither the driver message nor
+// the constraint name, so the two cases are indistinguishable to the caller.
+func newRegisterConflictError() error {
+	return errkit.WrapE(
+		errors.New(registerConflictMessage),
+		&errkit.HTTPError{HTTPCode: http.StatusConflict, Message: registerConflictMessage},
+	)
 }

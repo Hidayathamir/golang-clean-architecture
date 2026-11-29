@@ -2,6 +2,7 @@ package userusecase_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -55,6 +56,37 @@ func TestUserUsecaseImpl_GetFollowers_Success_FirstPage(t *testing.T) {
 	require.Equal(t, int64(4), res.Data[0].ID)
 	require.Equal(t, "alice", res.Data[0].Username)
 	require.Equal(t, int64(5), res.Data[1].ID)
+}
+
+// A follower entry is another user's data: it must never carry their email.
+func TestUserUsecaseImpl_GetFollowers_Success_NoEmailExposed(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	followRepository := &mock.FollowRepositoryMock{}
+	userRepository := &mock.UserRepositoryMock{}
+
+	u := &userusecase.UserUsecaseImpl{
+		DB:               gormDB,
+		FollowRepository: followRepository,
+		UserRepository:   userRepository,
+	}
+
+	followRepository.FindFollowersByFollowingIDFunc = func(ctx context.Context, db *gorm.DB, followList *entity.FollowList, followingID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+		*followList = entity.FollowList{{ID: 1, FollowerID: 4, FollowingID: 9}}
+		return nil
+	}
+	userRepository.FindByIDsFunc = func(ctx context.Context, db *gorm.DB, userList *entity.UserList, ids []int64) error {
+		*userList = entity.UserList{{ID: 4, Username: "alice", Name: "Alice", Email: "alice@example.com"}}
+		return nil
+	}
+
+	res, err := u.GetFollowers(context.Background(), dto.FollowersRequest{UserID: 9})
+	require.Nil(t, err)
+	require.Len(t, res.Data, 1)
+
+	payload, err := json.Marshal(res)
+	require.Nil(t, err)
+	require.NotContains(t, string(payload), "email")
+	require.NotContains(t, string(payload), "alice@example.com")
 }
 
 func TestUserUsecaseImpl_GetFollowers_Success_NextPage(t *testing.T) {

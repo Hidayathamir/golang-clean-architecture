@@ -74,6 +74,24 @@ func EntityUserListToDtoUserResponseList(userList entity.UserList, res *dto.User
 	}
 }
 
+func EntityUserToDtoPublicUserResponse(user entity.User, res *dto.PublicUserResponse) {
+	res.ID = user.ID
+	res.Username = user.Username
+	res.Name = user.Name
+	res.CreatedAt = user.CreatedAt
+}
+
+// EntityUserListToDtoPublicUserResponseList maps users in the given order,
+// dropping private account fields.
+func EntityUserListToDtoPublicUserResponseList(userList entity.UserList, res *dto.PublicUserResponseList) {
+	*res = make(dto.PublicUserResponseList, 0, len(userList))
+	for _, user := range userList {
+		item := dto.PublicUserResponse{}
+		EntityUserToDtoPublicUserResponse(user, &item)
+		*res = append(*res, item)
+	}
+}
+
 func EntityUserToDtoUserAuth(user entity.User, userAuth *dto.UserAuth) {
 	userAuth.ID = user.ID
 	userAuth.Username = user.Username

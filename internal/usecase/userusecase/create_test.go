@@ -2,6 +2,7 @@ package userusecase_test
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -145,6 +147,64 @@ func TestUserUsecaseImpl_Create_Fail_Create(t *testing.T) {
 	require.Equal(t, expected, res)
 	require.NotNil(t, err)
 	require.ErrorIs(t, err, assert.AnError)
+}
+
+// A taken username and a taken email must produce byte-identical responses:
+// any difference is a free account-existence oracle for unauthenticated
+// callers, and the raw driver text also leaks schema names.
+func TestUserUsecaseImpl_Create_Fail_DuplicateKeyIsGenericConflict(t *testing.T) {
+	driverMessages := map[string]string{
+		"username": `duplicated key not allowed: ERROR: duplicate key value violates unique constraint "idx_users_username_active" (SQLSTATE 23505)`,
+		"email":    `duplicated key not allowed: ERROR: duplicate key value violates unique constraint "idx_users_email" (SQLSTATE 23505)`,
+	}
+
+	var bodies []string
+
+	for name, driverMessage := range driverMessages {
+		t.Run(name, func(t *testing.T) {
+			gormDB, sqlMockDB := newFakeDB(t)
+			userRepository := &mock.UserRepositoryMock{}
+			u := &userusecase.UserUsecaseImpl{
+				DB:             gormDB,
+				UserRepository: userRepository,
+				EmailProducer:  &mock.EmailProducerMock{},
+				UserCache:      newUserCacheMock(t),
+			}
+
+			req := &dto.RegisterUserRequest{
+				Username: "user1",
+				Password: "password1234",
+				Name:     "name1",
+				Email:    "user1@example.com",
+			}
+
+			// What the repository returns when a unique index rejects the row.
+			userRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.User) error {
+				err := errkit.Wrap(gorm.ErrDuplicatedKey, driverMessage)
+				err = errkit.SetCode(err, http.StatusConflict)
+				return errkit.AddFuncName(err, "userusecase_test.TestUserUsecaseImpl_Create_Fail_DuplicateKeyIsGenericConflict")
+			}
+
+			sqlMockDB.ExpectBegin()
+			sqlMockDB.ExpectRollback()
+
+			res, err := u.Create(context.Background(), *req)
+
+			require.Equal(t, dto.UserResponse{}, res)
+			require.NotNil(t, err)
+
+			httpErr := errkit.GetHTTPError(err)
+			require.Equal(t, http.StatusConflict, httpErr.HTTPCode)
+			require.NotContains(t, err.Error(), "idx_users")
+			require.NotContains(t, err.Error(), "duplicate key")
+			require.NotContains(t, err.Error(), "23505")
+
+			bodies = append(bodies, httpErr.Error())
+		})
+	}
+
+	require.Len(t, bodies, 2)
+	require.Equal(t, bodies[0], bodies[1])
 }
 
 func TestUserUsecaseImpl_Create_Fail_SendVerificationEmail(t *testing.T) {
