@@ -62,6 +62,9 @@ var _ imageusecase.ImageUsecase = &ImageUsecaseMock{}
 //			LikeFunc: func(ctx context.Context, req dto.LikeImageRequest) error {
 //				panic("mock out the Like method")
 //			},
+//			LikeCommentFunc: func(ctx context.Context, req dto.LikeCommentRequest) (dto.CommentLikeResponse, error) {
+//				panic("mock out the LikeComment method")
+//			},
 //			NotifyFollowerOnUploadFunc: func(ctx context.Context, req dto.NotifyFollowerOnUploadRequest) error {
 //				panic("mock out the NotifyFollowerOnUpload method")
 //			},
@@ -82,6 +85,9 @@ var _ imageusecase.ImageUsecase = &ImageUsecaseMock{}
 //			},
 //			UnlikeFunc: func(ctx context.Context, req dto.UnlikeImageRequest) error {
 //				panic("mock out the Unlike method")
+//			},
+//			UnlikeCommentFunc: func(ctx context.Context, req dto.UnlikeCommentRequest) (dto.CommentLikeResponse, error) {
+//				panic("mock out the UnlikeComment method")
 //			},
 //			UpdateImageFunc: func(ctx context.Context, req dto.UpdateImageRequest) error {
 //				panic("mock out the UpdateImage method")
@@ -135,6 +141,9 @@ type ImageUsecaseMock struct {
 	// LikeFunc mocks the Like method.
 	LikeFunc func(ctx context.Context, req dto.LikeImageRequest) error
 
+	// LikeCommentFunc mocks the LikeComment method.
+	LikeCommentFunc func(ctx context.Context, req dto.LikeCommentRequest) (dto.CommentLikeResponse, error)
+
 	// NotifyFollowerOnUploadFunc mocks the NotifyFollowerOnUpload method.
 	NotifyFollowerOnUploadFunc func(ctx context.Context, req dto.NotifyFollowerOnUploadRequest) error
 
@@ -155,6 +164,9 @@ type ImageUsecaseMock struct {
 
 	// UnlikeFunc mocks the Unlike method.
 	UnlikeFunc func(ctx context.Context, req dto.UnlikeImageRequest) error
+
+	// UnlikeCommentFunc mocks the UnlikeComment method.
+	UnlikeCommentFunc func(ctx context.Context, req dto.UnlikeCommentRequest) (dto.CommentLikeResponse, error)
 
 	// UpdateImageFunc mocks the UpdateImage method.
 	UpdateImageFunc func(ctx context.Context, req dto.UpdateImageRequest) error
@@ -259,6 +271,13 @@ type ImageUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.LikeImageRequest
 		}
+		// LikeComment holds details about calls to the LikeComment method.
+		LikeComment []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.LikeCommentRequest
+		}
 		// NotifyFollowerOnUpload holds details about calls to the NotifyFollowerOnUpload method.
 		NotifyFollowerOnUpload []struct {
 			// Ctx is the ctx argument value.
@@ -308,6 +327,13 @@ type ImageUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.UnlikeImageRequest
 		}
+		// UnlikeComment holds details about calls to the UnlikeComment method.
+		UnlikeComment []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.UnlikeCommentRequest
+		}
 		// UpdateImage holds details about calls to the UpdateImage method.
 		UpdateImage []struct {
 			// Ctx is the ctx argument value.
@@ -330,6 +356,7 @@ type ImageUsecaseMock struct {
 	lockGetLike                      sync.RWMutex
 	lockGetUserImages                sync.RWMutex
 	lockLike                         sync.RWMutex
+	lockLikeComment                  sync.RWMutex
 	lockNotifyFollowerOnUpload       sync.RWMutex
 	lockNotifyUserImageCommented     sync.RWMutex
 	lockNotifyUserImageLiked         sync.RWMutex
@@ -337,6 +364,7 @@ type ImageUsecaseMock struct {
 	lockSearchImages                 sync.RWMutex
 	lockSyncImageToElasticsearch     sync.RWMutex
 	lockUnlike                       sync.RWMutex
+	lockUnlikeComment                sync.RWMutex
 	lockUpdateImage                  sync.RWMutex
 }
 
@@ -844,6 +872,42 @@ func (mock *ImageUsecaseMock) LikeCalls() []struct {
 	return calls
 }
 
+// LikeComment calls LikeCommentFunc.
+func (mock *ImageUsecaseMock) LikeComment(ctx context.Context, req dto.LikeCommentRequest) (dto.CommentLikeResponse, error) {
+	if mock.LikeCommentFunc == nil {
+		panic("ImageUsecaseMock.LikeCommentFunc: method is nil but ImageUsecase.LikeComment was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.LikeCommentRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockLikeComment.Lock()
+	mock.calls.LikeComment = append(mock.calls.LikeComment, callInfo)
+	mock.lockLikeComment.Unlock()
+	return mock.LikeCommentFunc(ctx, req)
+}
+
+// LikeCommentCalls gets all the calls that were made to LikeComment.
+// Check the length with:
+//
+//	len(mockedImageUsecase.LikeCommentCalls())
+func (mock *ImageUsecaseMock) LikeCommentCalls() []struct {
+	Ctx context.Context
+	Req dto.LikeCommentRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.LikeCommentRequest
+	}
+	mock.lockLikeComment.RLock()
+	calls = mock.calls.LikeComment
+	mock.lockLikeComment.RUnlock()
+	return calls
+}
+
 // NotifyFollowerOnUpload calls NotifyFollowerOnUploadFunc.
 func (mock *ImageUsecaseMock) NotifyFollowerOnUpload(ctx context.Context, req dto.NotifyFollowerOnUploadRequest) error {
 	if mock.NotifyFollowerOnUploadFunc == nil {
@@ -1093,6 +1157,42 @@ func (mock *ImageUsecaseMock) UnlikeCalls() []struct {
 	mock.lockUnlike.RLock()
 	calls = mock.calls.Unlike
 	mock.lockUnlike.RUnlock()
+	return calls
+}
+
+// UnlikeComment calls UnlikeCommentFunc.
+func (mock *ImageUsecaseMock) UnlikeComment(ctx context.Context, req dto.UnlikeCommentRequest) (dto.CommentLikeResponse, error) {
+	if mock.UnlikeCommentFunc == nil {
+		panic("ImageUsecaseMock.UnlikeCommentFunc: method is nil but ImageUsecase.UnlikeComment was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.UnlikeCommentRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockUnlikeComment.Lock()
+	mock.calls.UnlikeComment = append(mock.calls.UnlikeComment, callInfo)
+	mock.lockUnlikeComment.Unlock()
+	return mock.UnlikeCommentFunc(ctx, req)
+}
+
+// UnlikeCommentCalls gets all the calls that were made to UnlikeComment.
+// Check the length with:
+//
+//	len(mockedImageUsecase.UnlikeCommentCalls())
+func (mock *ImageUsecaseMock) UnlikeCommentCalls() []struct {
+	Ctx context.Context
+	Req dto.UnlikeCommentRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.UnlikeCommentRequest
+	}
+	mock.lockUnlikeComment.RLock()
+	calls = mock.calls.UnlikeComment
+	mock.lockUnlikeComment.RUnlock()
 	return calls
 }
 

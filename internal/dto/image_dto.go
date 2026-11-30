@@ -54,6 +54,26 @@ type UnlikeImageRequest struct {
 	ImageID int64 `json:"-" validate:"required"`
 }
 
+// LikeCommentRequest is the input for POST /api/images/:imageId/comments/:commentId/like.
+// Both ids come from the path; the liker comes from the auth context.
+type LikeCommentRequest struct {
+	ImageID   int64 `json:"-" validate:"required"`
+	CommentID int64 `json:"-" validate:"required"`
+}
+
+// UnlikeCommentRequest is the input for DELETE /api/images/:imageId/comments/:commentId/like.
+type UnlikeCommentRequest struct {
+	ImageID   int64 `json:"-" validate:"required"`
+	CommentID int64 `json:"-" validate:"required"`
+}
+
+// CommentLikeResponse reports the comment's like state after a like/unlike:
+// total like_count plus whether the current user has liked it.
+type CommentLikeResponse struct {
+	LikeCount int  `json:"like_count"`
+	Liked     bool `json:"liked"`
+}
+
 // DeleteImageCommentRequest is the input for
 // DELETE /api/images/:imageId/comments/:commentId. Both ids come from the path;
 // the caller (owner check) comes from the auth context.
@@ -114,6 +134,8 @@ type CommentResponse struct {
 	UpdatedAt       time.Time                `json:"updated_at"`
 	DeletedAt       gorm.DeletedAt           `json:"deleted_at"`
 	Replies         CommentReplyResponseList `json:"replies"`
+	LikeCount       int                      `json:"like_count"`
+	Liked           bool                     `json:"liked"`
 }
 
 type CommentResponseList []CommentResponse
@@ -129,6 +151,8 @@ type CommentReplyResponse struct {
 	CreatedAt       time.Time      `json:"created_at"`
 	UpdatedAt       time.Time      `json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `json:"deleted_at"`
+	LikeCount       int            `json:"like_count"`
+	Liked           bool           `json:"liked"`
 }
 
 type CommentReplyResponseList []CommentReplyResponse

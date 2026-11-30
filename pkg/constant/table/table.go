@@ -2,6 +2,7 @@ package table
 
 const (
 	Comment            = "comments"
+	CommentLike        = "comment_likes"
 	Follow             = "follows"
 	Image              = "images"
 	Like               = "likes"

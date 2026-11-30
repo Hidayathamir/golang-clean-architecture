@@ -51,7 +51,7 @@ func SetupUsecases(
 	hashtagUsecase = hashtagusecase.NewHashtagUsecaseMwLogger(hashtagUsecase)
 
 	var imageUsecase imageusecase.ImageUsecase
-	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.FollowRepository, repositories.UserRepository, messagings.ImageProducer, messagings.NotifProducer, storages.S3Client, searches.ImageSearch, notifUsecase, hashtagUsecase)
+	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.CommentLikeRepository, repositories.FollowRepository, repositories.UserRepository, messagings.ImageProducer, messagings.NotifProducer, storages.S3Client, searches.ImageSearch, notifUsecase, hashtagUsecase)
 	imageUsecase = imageusecase.NewImageUsecaseMwLogger(imageUsecase)
 
 	var chatUsecase chatusecase.ChatUsecase

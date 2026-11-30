@@ -8,9 +8,57 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
+	"gorm.io/gorm"
 )
+
+// enrichCommentLikes fills like_count + liked for every top-level comment and
+// reply in res, for currentUser (nil means no liked flag can match).
+func (u *ImageUsecaseImpl) enrichCommentLikes(ctx context.Context, db *gorm.DB, currentUser *dto.UserAuth, res *dto.CommentResponseList) error {
+	commentIDs := []int64{}
+	for _, comment := range *res {
+		commentIDs = append(commentIDs, comment.ID)
+		for _, reply := range comment.Replies {
+			commentIDs = append(commentIDs, reply.ID)
+		}
+	}
+	if len(commentIDs) == 0 {
+		return nil
+	}
+
+	// No like repository wired (e.g. unit tests): comments carry no like data.
+	if u.CommentLikeRepository == nil {
+		return nil
+	}
+
+	counts, err := u.CommentLikeRepository.CountByCommentIDs(ctx, db, commentIDs)
+	if err != nil {
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).enrichCommentLikes")
+	}
+
+	liked := map[int64]struct{}{}
+	if currentUser != nil {
+		liked, err = u.CommentLikeRepository.FindLikedCommentIDs(ctx, db, currentUser.ID, commentIDs)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).enrichCommentLikes")
+		}
+	}
+
+	for i := range *res {
+		id := (*res)[i].ID
+		(*res)[i].LikeCount = int(counts[id])
+		_, (*res)[i].Liked = liked[id]
+		for j := range (*res)[i].Replies {
+			replyID := (*res)[i].Replies[j].ID
+			(*res)[i].Replies[j].LikeCount = int(counts[replyID])
+			_, (*res)[i].Replies[j].Liked = liked[replyID]
+		}
+	}
+
+	return nil
+}
 
 func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentRequest) (dto.CommentsResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
@@ -75,6 +123,11 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 			converter.EntityCommentToDtoCommentReplyResponse(reply, &r)
 			res[i].Replies = append(res[i].Replies, r)
 		}
+	}
+
+	err = u.enrichCommentLikes(ctx, u.DB, ctxuserauth.Get(ctx), &res)
+	if err != nil {
+		return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
 	}
 
 	var lastCreatedAt time.Time

@@ -21,6 +21,8 @@ type ImageUsecase interface {
 	ConfirmUpload(ctx context.Context, req dto.ConfirmUploadImageRequest) (dto.ImageResponse, error)
 	Like(ctx context.Context, req dto.LikeImageRequest) error
 	Comment(ctx context.Context, req dto.CommentImageRequest) error
+	LikeComment(ctx context.Context, req dto.LikeCommentRequest) (dto.CommentLikeResponse, error)
+	UnlikeComment(ctx context.Context, req dto.UnlikeCommentRequest) (dto.CommentLikeResponse, error)
 	GetImage(ctx context.Context, req dto.GetImageRequest) (dto.ImageResponse, error)
 	GetFeed(ctx context.Context, req dto.FeedRequest) (dto.FeedResponse, error)
 	GetUserImages(ctx context.Context, req dto.UserImagesRequest) (dto.UserImagesResponse, error)
@@ -48,11 +50,12 @@ type ImageUsecaseImpl struct {
 	DB  *gorm.DB
 
 	// repository
-	ImageRepository   repository.ImageRepository
-	LikeRepository    repository.LikeRepository
-	CommentRepository repository.CommentRepository
-	FollowRepository  repository.FollowRepository
-	UserRepository    repository.UserRepository
+	ImageRepository       repository.ImageRepository
+	LikeRepository        repository.LikeRepository
+	CommentRepository     repository.CommentRepository
+	CommentLikeRepository repository.CommentLikeRepository
+	FollowRepository      repository.FollowRepository
+	UserRepository        repository.UserRepository
 
 	// producer
 	ImageProducer messaging.ImageProducer
@@ -77,6 +80,7 @@ func NewImageUsecase(
 	ImageRepository repository.ImageRepository,
 	LikeRepository repository.LikeRepository,
 	CommentRepository repository.CommentRepository,
+	CommentLikeRepository repository.CommentLikeRepository,
 	FollowRepository repository.FollowRepository,
 	UserRepository repository.UserRepository,
 
@@ -99,11 +103,12 @@ func NewImageUsecase(
 		DB:  DB,
 
 		// repository
-		ImageRepository:   ImageRepository,
-		LikeRepository:    LikeRepository,
-		CommentRepository: CommentRepository,
-		FollowRepository:  FollowRepository,
-		UserRepository:    UserRepository,
+		ImageRepository:       ImageRepository,
+		LikeRepository:        LikeRepository,
+		CommentRepository:     CommentRepository,
+		CommentLikeRepository: CommentLikeRepository,
+		FollowRepository:      FollowRepository,
+		UserRepository:        UserRepository,
 
 		// producer
 		ImageProducer: ImageProducer,

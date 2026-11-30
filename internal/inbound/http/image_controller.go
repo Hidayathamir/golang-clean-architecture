@@ -497,6 +497,92 @@ func (c *ImageController) DeleteImageComment(ctx *fiber.Ctx) error {
 	return response.Data(ctx, http.StatusOK, "ok")
 }
 
+// LikeComment godoc
+//
+//	@Summary		Like a comment
+//	@Description	Like a comment or reply (idempotent). The comment must exist, not be deleted, and belong to the image. Does not affect image like count.
+//	@Tags			images
+//	@Produce		json
+//	@Param			imageId		path	int	true	"Image ID"
+//	@Param			commentId	path	int	true	"Comment ID"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.CommentLikeResponse]
+//	@Router			/api/images/{imageId}/comments/{commentId}/like [post]
+func (c *ImageController) LikeComment(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	imageID, err := strconv.ParseInt(ctx.Params("imageId"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).LikeComment")
+	}
+
+	commentID, err := strconv.ParseInt(ctx.Params("commentId"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).LikeComment")
+	}
+
+	req := dto.LikeCommentRequest{
+		ImageID:   imageID,
+		CommentID: commentID,
+	}
+
+	res, err := c.Usecase.LikeComment(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).LikeComment")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}
+
+// UnlikeComment godoc
+//
+//	@Summary		Unlike a comment
+//	@Description	Remove the current user's like from a comment or reply (no-op if not liked). The comment must exist, not be deleted, and belong to the image.
+//	@Tags			images
+//	@Produce		json
+//	@Param			imageId		path	int	true	"Image ID"
+//	@Param			commentId	path	int	true	"Comment ID"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.CommentLikeResponse]
+//	@Router			/api/images/{imageId}/comments/{commentId}/like [delete]
+func (c *ImageController) UnlikeComment(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	imageID, err := strconv.ParseInt(ctx.Params("imageId"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).UnlikeComment")
+	}
+
+	commentID, err := strconv.ParseInt(ctx.Params("commentId"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).UnlikeComment")
+	}
+
+	req := dto.UnlikeCommentRequest{
+		ImageID:   imageID,
+		CommentID: commentID,
+	}
+
+	res, err := c.Usecase.UnlikeComment(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).UnlikeComment")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}
+
 // GetLike godoc
 //
 //	@Summary		Get image likes

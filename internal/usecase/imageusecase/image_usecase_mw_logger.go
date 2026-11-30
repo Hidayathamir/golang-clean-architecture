@@ -36,6 +36,38 @@ func (u *ImageUsecaseMwLogger) Comment(ctx context.Context, req dto.CommentImage
 	return err
 }
 
+func (u *ImageUsecaseMwLogger) LikeComment(ctx context.Context, req dto.LikeCommentRequest) (dto.CommentLikeResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.LikeComment(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
+func (u *ImageUsecaseMwLogger) UnlikeComment(ctx context.Context, req dto.UnlikeCommentRequest) (dto.CommentLikeResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.UnlikeComment(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
 func (u *ImageUsecaseMwLogger) Like(ctx context.Context, req dto.LikeImageRequest) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

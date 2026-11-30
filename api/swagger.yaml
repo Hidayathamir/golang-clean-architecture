@@ -26,6 +26,13 @@ definitions:
     - comment
     - image_id
     type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentLikeResponse:
+    properties:
+      like_count:
+        type: integer
+      liked:
+        type: boolean
+    type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse:
     properties:
       comment:
@@ -38,6 +45,10 @@ definitions:
         type: integer
       image_id:
         type: integer
+      like_count:
+        type: integer
+      liked:
+        type: boolean
       parent_comment_id:
         type: integer
       updated_at:
@@ -57,6 +68,10 @@ definitions:
         type: integer
       image_id:
         type: integer
+      like_count:
+        type: integer
+      liked:
+        type: boolean
       parent_comment_id:
         type: integer
       replies:
@@ -538,6 +553,17 @@ definitions:
   : properties:
       data:
         $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ChatResponse'
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.PageMetadata'
+    type: object
+  ? github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_CommentLikeResponse
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentLikeResponse'
       error_detail:
         type: string
       error_message:
@@ -1256,6 +1282,59 @@ paths:
       security:
       - SimpleApiKeyAuth: []
       summary: Delete image comment
+      tags:
+      - images
+  /api/images/{imageId}/comments/{commentId}/like:
+    delete:
+      description: Remove the current user's like from a comment or reply (no-op if
+        not liked). The comment must exist, not be deleted, and belong to the image.
+      parameters:
+      - description: Image ID
+        in: path
+        name: imageId
+        required: true
+        type: integer
+      - description: Comment ID
+        in: path
+        name: commentId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_CommentLikeResponse'
+      security:
+      - SimpleApiKeyAuth: []
+      summary: Unlike a comment
+      tags:
+      - images
+    post:
+      description: Like a comment or reply (idempotent). The comment must exist, not
+        be deleted, and belong to the image. Does not affect image like count.
+      parameters:
+      - description: Image ID
+        in: path
+        name: imageId
+        required: true
+        type: integer
+      - description: Comment ID
+        in: path
+        name: commentId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_CommentLikeResponse'
+      security:
+      - SimpleApiKeyAuth: []
+      summary: Like a comment
       tags:
       - images
   /api/images/{imageId}/like:

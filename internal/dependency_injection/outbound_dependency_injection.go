@@ -72,6 +72,7 @@ type Repositories struct {
 	ImageRepository        repository.ImageRepository
 	LikeRepository         repository.LikeRepository
 	CommentRepository      repository.CommentRepository
+	CommentLikeRepository  repository.CommentLikeRepository
 	FollowRepository       repository.FollowRepository
 	OutboxRepository       repository.OutboxRepository
 	IdempotencyRepository  repository.IdempotencyRepository
@@ -105,6 +106,10 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 	var commentRepository repository.CommentRepository
 	commentRepository = repository.NewCommentRepository(cfg)
 	commentRepository = repository.NewCommentRepositoryMwLogger(commentRepository)
+
+	var commentLikeRepository repository.CommentLikeRepository
+	commentLikeRepository = repository.NewCommentLikeRepository(cfg)
+	commentLikeRepository = repository.NewCommentLikeRepositoryMwLogger(commentLikeRepository)
 
 	var followRepository repository.FollowRepository
 	followRepository = repository.NewFollowRepository(cfg)
@@ -141,6 +146,7 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 		ImageRepository:        imageRepository,
 		LikeRepository:         likeRepository,
 		CommentRepository:      commentRepository,
+		CommentLikeRepository:  commentLikeRepository,
 		FollowRepository:       followRepository,
 		OutboxRepository:       outboxRepository,
 		IdempotencyRepository:  idempotencyRepository,
