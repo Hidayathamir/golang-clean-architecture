@@ -108,6 +108,12 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 		}
 
+		syncReq := dto.SyncImageHashtagsRequest{ImageID: image.ID, Caption: image.Caption}
+		err = u.HashtagUsecase.SyncImageHashtags(ctx, tx, syncReq)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+		}
+
 		event := dto.ImageUploadedEvent{}
 		converter.EntityImageToDtoImageUploadedEvent(image, &event)
 

@@ -117,6 +117,11 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 		ImageRepository: ImageRepository,
 		ImageProducer:   ImageProducer,
 		S3Client:        S3Client,
+		HashtagUsecase: &mock.HashtagUsecaseMock{
+			SyncImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
+				return nil
+			},
+		},
 	}
 
 	// ------------------------------------------------------- //
@@ -282,6 +287,11 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Send(t *testing.T) {
 		ImageRepository: ImageRepository,
 		ImageProducer:   ImageProducer,
 		S3Client:        S3Client,
+		HashtagUsecase: &mock.HashtagUsecaseMock{
+			SyncImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
+				return nil
+			},
+		},
 	}
 
 	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
@@ -406,6 +416,11 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 		ImageRepository: ImageRepository,
 		ImageProducer:   ImageProducer,
 		S3Client:        S3Client,
+		HashtagUsecase: &mock.HashtagUsecaseMock{
+			SyncImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
+				return nil
+			},
+		},
 	}
 
 	// ------------------------------------------------------- //

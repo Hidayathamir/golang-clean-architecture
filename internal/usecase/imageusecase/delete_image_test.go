@@ -27,6 +27,12 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 		ImageRepository: imageRepository,
 		ImageProducer:   imageProducer,
 		ImageSearch:     imageSearch,
+		HashtagUsecase: &mock.HashtagUsecaseMock{
+			RemoveImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.RemoveImageHashtagsRequest) error {
+				require.Equal(t, int64(5), req.ImageID)
+				return nil
+			},
+		},
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})

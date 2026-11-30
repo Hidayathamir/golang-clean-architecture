@@ -19,6 +19,7 @@ type Controllers struct {
 	ChatController         *http.ChatController
 	StoryController        *http.StoryController
 	SavedController        *http.SavedController
+	HashtagController      *http.HashtagController
 }
 
 type Hubs struct {
@@ -40,6 +41,7 @@ func SetupControllers(cfg *config.Config, redisClient *redis.Client, hubs *Hubs,
 	chatController := http.NewChatController(cfg, usecases.ChatUsecase)
 	storyController := http.NewStoryController(cfg, usecases.StoryUsecase)
 	savedController := http.NewSavedController(cfg, usecases.SavedUsecase)
+	hashtagController := http.NewHashtagController(cfg, usecases.HashtagUsecase)
 	return &Controllers{
 		UserController:         userController,
 		ImageController:        imageController,
@@ -49,6 +51,7 @@ func SetupControllers(cfg *config.Config, redisClient *redis.Client, hubs *Hubs,
 		ChatController:         chatController,
 		StoryController:        storyController,
 		SavedController:        savedController,
+		HashtagController:      hashtagController,
 	}
 }
 

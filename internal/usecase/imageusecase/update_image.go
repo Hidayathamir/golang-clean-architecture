@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
+	"gorm.io/gorm"
 )
 
 func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageRequest) error {
@@ -33,9 +34,24 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 	}
 
-	err = u.ImageRepository.UpdateCaptionByID(ctx, u.DB, req.ID, req.Caption)
+	// The caption and its derived hashtag links move together: a reader must
+	// never see the new tags on the old caption, or the reverse.
+	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		err := u.ImageRepository.UpdateCaptionByID(ctx, tx, req.ID, req.Caption)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		}
+
+		syncReq := dto.SyncImageHashtagsRequest{ImageID: req.ID, Caption: req.Caption}
+		err = u.HashtagUsecase.SyncImageHashtags(ctx, tx, syncReq)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		}
+
+		return nil
+	})
 	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		return err
 	}
 
 	return nil

@@ -13,4 +13,6 @@ const (
 	Chat               = "chats"
 	Story              = "stories"
 	SavedPost          = "saved_posts"
+	Hashtag            = "hashtags"
+	ImageHashtag       = "image_hashtags"
 )

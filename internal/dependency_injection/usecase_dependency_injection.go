@@ -3,6 +3,7 @@ package dependency_injection
 import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/chatusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/hashtagusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/idempotencyusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
@@ -20,6 +21,7 @@ type Usecases struct {
 	ChatUsecase        chatusecase.ChatUsecase
 	StoryUsecase       storyusecase.StoryUsecase
 	SavedUsecase       savedusecase.SavedUsecase
+	HashtagUsecase     hashtagusecase.HashtagUsecase
 }
 
 func SetupUsecases(
@@ -44,8 +46,12 @@ func SetupUsecases(
 	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, repositories.UserStatRepository, repositories.FollowRepository, messagings.UserProducer, messagings.NotifProducer, messagings.EmailProducer, storages.S3Client, emails.Sender, caches.UserCache, notifUsecase)
 	userUsecase = userusecase.NewUserUsecaseMwLogger(userUsecase)
 
+	var hashtagUsecase hashtagusecase.HashtagUsecase
+	hashtagUsecase = hashtagusecase.NewHashtagUsecase(cfg, db, repositories.HashtagRepository)
+	hashtagUsecase = hashtagusecase.NewHashtagUsecaseMwLogger(hashtagUsecase)
+
 	var imageUsecase imageusecase.ImageUsecase
-	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.FollowRepository, repositories.UserRepository, messagings.ImageProducer, messagings.NotifProducer, storages.S3Client, searches.ImageSearch, notifUsecase)
+	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.FollowRepository, repositories.UserRepository, messagings.ImageProducer, messagings.NotifProducer, storages.S3Client, searches.ImageSearch, notifUsecase, hashtagUsecase)
 	imageUsecase = imageusecase.NewImageUsecaseMwLogger(imageUsecase)
 
 	var chatUsecase chatusecase.ChatUsecase
@@ -68,5 +74,6 @@ func SetupUsecases(
 		ChatUsecase:        chatUsecase,
 		StoryUsecase:       storyUsecase,
 		SavedUsecase:       savedUsecase,
+		HashtagUsecase:     hashtagUsecase,
 	}
 }

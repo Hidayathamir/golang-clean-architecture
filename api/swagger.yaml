@@ -130,6 +130,17 @@ definitions:
       next_cursor:
         type: string
     type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.HashtagImagesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ImageResponse'
+        type: array
+      next_cursor:
+        type: string
+      tag:
+        type: string
+    type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.ImageResponse:
     properties:
       caption:
@@ -573,6 +584,17 @@ definitions:
       paging:
         $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.PageMetadata'
     type: object
+  ? github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_HashtagImagesResponse
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.HashtagImagesResponse'
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.PageMetadata'
+    type: object
   ? github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_ImageResponse
   : properties:
       data:
@@ -901,6 +923,36 @@ paths:
       summary: Get feed
       tags:
       - images
+  /api/hashtags/{tag}/images:
+    get:
+      description: Images whose captions carry the hashtag, newest first (cursor paginated).
+        An unknown tag is a 404.
+      parameters:
+      - description: 'Hashtag body, without the leading #'
+        in: path
+        name: tag
+        required: true
+        type: string
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque cursor from the previous page; empty for the first page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_HashtagImagesResponse'
+      security:
+      - SimpleApiKeyAuth: []
+      summary: Get images by hashtag
+      tags:
+      - hashtags
   /api/images:
     post:
       consumes:

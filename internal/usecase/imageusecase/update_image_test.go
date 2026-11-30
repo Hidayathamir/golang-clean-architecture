@@ -16,12 +16,13 @@ import (
 )
 
 func TestImageUsecaseImpl_UpdateImage_Success(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:              gormDB,
 		ImageRepository: imageRepository,
+		HashtagUsecase:  &mock.HashtagUsecaseMock{},
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
@@ -38,10 +39,24 @@ func TestImageUsecaseImpl_UpdateImage_Success(t *testing.T) {
 		return nil
 	}
 
-	err := u.UpdateImage(ctx, dto.UpdateImageRequest{ID: 5, Caption: "new caption"})
+	var synced dto.SyncImageHashtagsRequest
+	hashtagUsecase := &mock.HashtagUsecaseMock{
+		SyncImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
+			require.NotNil(t, db)
+			synced = req
+			return nil
+		},
+	}
+	u.HashtagUsecase = hashtagUsecase
+
+	mockDB.ExpectBegin()
+	mockDB.ExpectCommit()
+
+	err := u.UpdateImage(ctx, dto.UpdateImageRequest{ID: 5, Caption: "new caption #sunset"})
 
 	require.Nil(t, err)
-	require.Equal(t, "new caption", gotCaption)
+	require.Equal(t, "new caption #sunset", gotCaption)
+	require.Equal(t, dto.SyncImageHashtagsRequest{ImageID: 5, Caption: "new caption #sunset"}, synced)
 }
 
 func TestImageUsecaseImpl_UpdateImage_Fail_ValidateStruct(t *testing.T) {

@@ -115,4 +115,9 @@ func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Contr
 		stories.Get("/:userId", controllers.StoryController.GetByUserID)
 		stories.Delete("/:id", controllers.StoryController.Delete)
 	}
+
+	hashtags := router.Group("/hashtags")
+	{
+		hashtags.Get("/:tag/images", controllers.HashtagController.GetImages)
+	}
 }

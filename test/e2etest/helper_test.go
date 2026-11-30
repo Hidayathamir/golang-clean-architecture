@@ -237,6 +237,7 @@ func ClearAll() {
 	WaitForAsyncEventsToDrain()
 	ClearStories()
 	ClearSavedPosts()
+	ClearHashtags()
 	ClearComments()
 	ClearLikes()
 	ClearImages()
@@ -336,6 +337,13 @@ func ClearSavedPosts() {
 	err := db.Unscoped().Where("id is not null").Delete(&entity.SavedPost{}).Error
 	if err != nil {
 		logkit.Logger.Panicf("Failed clear saved post data : %+v", err)
+	}
+}
+
+func ClearHashtags() {
+	err := db.Unscoped().Where("id is not null").Delete(&entity.Hashtag{}).Error
+	if err != nil {
+		logkit.Logger.Panicf("Failed clear hashtag data : %+v", err)
 	}
 }
 
