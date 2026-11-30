@@ -179,6 +179,9 @@ type replacement struct{ old, new string }
 
 func replacements(module, name, db string) []replacement {
 	return []replacement{
+		// Swagger flattens the module path into definition names
+		// (github_com_owner_repo), so that form has to go first.
+		{flattenModule(templateModule), flattenModule(module)},
 		{templateModule, module},
 		{templateDB, db},
 		{templateName, name},
@@ -187,6 +190,11 @@ func replacements(module, name, db string) []replacement {
 		// The swagger @title is the bare name, without the "Template" suffix.
 		{templateTitleBare, titleCase(name)},
 	}
+}
+
+// flattenModule mirrors how swag turns an import path into a definition name.
+func flattenModule(module string) string {
+	return strings.NewReplacer(".", "_", "/", "_").Replace(module)
 }
 
 type regexReplacement struct {
