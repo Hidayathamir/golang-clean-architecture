@@ -26,12 +26,17 @@ func DtoUpdateUserRequestToEntityUser(req dto.UpdateUserRequest, user *entity.Us
 	if password != "" {
 		user.Password = password
 	}
+
+	if req.AvatarURL != nil {
+		user.AvatarURL = *req.AvatarURL
+	}
 }
 
 func EntityUserToDtoUserResponse(user entity.User, res *dto.UserResponse) {
 	res.ID = user.ID
 	res.Username = user.Username
 	res.Name = user.Name
+	res.AvatarURL = user.AvatarURL
 	res.Email = user.Email
 	res.EmailVerifiedAt = user.EmailVerifiedAt
 	res.CreatedAt = user.CreatedAt
@@ -42,6 +47,7 @@ func DtoUserAuthToDtoUserResponse(userAuth dto.UserAuth, res *dto.UserResponse) 
 	res.ID = userAuth.ID
 	res.Username = userAuth.Username
 	res.Name = userAuth.Name
+	res.AvatarURL = userAuth.AvatarURL
 	res.Email = userAuth.Email
 	res.EmailVerifiedAt = userAuth.EmailVerifiedAt
 	res.CreatedAt = userAuth.CreatedAt
@@ -52,6 +58,7 @@ func EntityUserToDtoUserLoginResponse(user entity.User, res *dto.UserLoginRespon
 	res.ID = user.ID
 	res.Username = user.Username
 	res.Name = user.Name
+	res.AvatarURL = user.AvatarURL
 	res.CreatedAt = user.CreatedAt
 	res.UpdatedAt = user.UpdatedAt
 }
@@ -60,6 +67,7 @@ func EntityUserAndUserStatToDtoProfileResponse(user entity.User, userStat entity
 	res.ID = user.ID
 	res.Username = user.Username
 	res.Name = user.Name
+	res.AvatarURL = user.AvatarURL
 	res.FollowerCount = userStat.FollowerCount
 	res.FollowingCount = userStat.FollowingCount
 }
@@ -96,6 +104,7 @@ func EntityUserToDtoUserAuth(user entity.User, userAuth *dto.UserAuth) {
 	userAuth.ID = user.ID
 	userAuth.Username = user.Username
 	userAuth.Name = user.Name
+	userAuth.AvatarURL = user.AvatarURL
 	userAuth.Email = user.Email
 	userAuth.EmailVerifiedAt = user.EmailVerifiedAt
 	userAuth.TokenVersion = user.TokenVersion

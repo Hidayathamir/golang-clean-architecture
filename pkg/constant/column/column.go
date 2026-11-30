@@ -76,6 +76,7 @@ const (
 	Content           Column = "content"
 	ReadAt            Column = "read_at"
 	Email             Column = "email"
+	AvatarURL         Column = "avatar_url"
 	EmailVerifiedAt   Column = "email_verified_at"
 	VerificationToken Column = "verification_token"
 )

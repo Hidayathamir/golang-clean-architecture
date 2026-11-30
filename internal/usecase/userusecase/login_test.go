@@ -58,6 +58,7 @@ func TestUserUsecaseImpl_Login_Success(t *testing.T) {
 		entityMoqParam.Password = string(pw)
 		entityMoqParam.ID = 123
 		entityMoqParam.Username = username
+		entityMoqParam.AvatarURL = "https://cdn.example/avatar.png"
 		return nil
 	}
 
@@ -69,6 +70,7 @@ func TestUserUsecaseImpl_Login_Success(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	require.NotEmpty(t, res.Token)
+	require.Equal(t, "https://cdn.example/avatar.png", res.AvatarURL)
 
 	claims := &jwt.RegisteredClaims{}
 	token, err := jwt.ParseWithClaims(res.Token, claims, func(token *jwt.Token) (interface{}, error) {

@@ -27,7 +27,7 @@ func TestUserUsecaseImpl_GetProfile_Success(t *testing.T) {
 
 	userRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
 		require.Equal(t, int64(3), id)
-		*user = entity.User{ID: 3, Username: "alice", Name: "Alice"}
+		*user = entity.User{ID: 3, Username: "alice", Name: "Alice", AvatarURL: "https://cdn.example/alice.png"}
 		return nil
 	}
 	userStatRepository.FindByUserIDFunc = func(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
@@ -40,6 +40,7 @@ func TestUserUsecaseImpl_GetProfile_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, int64(3), res.ID)
 	require.Equal(t, "alice", res.Username)
+	require.Equal(t, "https://cdn.example/alice.png", res.AvatarURL)
 	require.Equal(t, 10, res.FollowerCount)
 	require.Equal(t, 4, res.FollowingCount)
 }

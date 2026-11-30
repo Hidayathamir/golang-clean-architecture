@@ -11,6 +11,7 @@ type UserResponse struct {
 	ID              int64      `json:"id"`
 	Username        string     `json:"username"`
 	Name            string     `json:"name"`
+	AvatarURL       string     `json:"avatar_url"`
 	Email           string     `json:"email"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	CreatedAt       time.Time  `json:"created_at"`
@@ -51,6 +52,11 @@ type UpdateUserRequest struct {
 	// the account, since there is no password-reset flow to recover from it.
 	CurrentPassword string `json:"current_password" validate:"max=100"`
 	Name            string `json:"name"             validate:"max=100"`
+	// AvatarURL is the profile photo. Omit it to keep the current photo; send an
+	// empty string to clear it. It is the URL returned by the presigned upload
+	// flow (POST /api/images), so the bytes upload straight to S3 and no image
+	// post is created.
+	AvatarURL *string `json:"avatar_url" validate:"omitempty,max=2048"`
 }
 
 type LoginUserRequest struct {
@@ -62,6 +68,7 @@ type UserLoginResponse struct {
 	ID        int64     `json:"id"`
 	Username  string    `json:"username"`
 	Name      string    `json:"name"`
+	AvatarURL string    `json:"avatar_url"`
 	Token     string    `json:"token"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -80,6 +87,7 @@ type ProfileResponse struct {
 	ID             int64  `json:"id"`
 	Username       string `json:"username"`
 	Name           string `json:"name"`
+	AvatarURL      string `json:"avatar_url"`
 	FollowerCount  int    `json:"follower_count"`
 	FollowingCount int    `json:"following_count"`
 }

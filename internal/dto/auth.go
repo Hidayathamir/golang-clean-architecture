@@ -10,6 +10,7 @@ type UserAuth struct {
 	ID              int64
 	Username        string
 	Name            string
+	AvatarURL       string
 	Email           string
 	EmailVerifiedAt *time.Time
 	TokenVersion    int64

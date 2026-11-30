@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
@@ -19,6 +20,17 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+	}
+
+	// An empty string clears the photo; a non-empty one must be an absolute
+	// http(s) URL, which is what the presigned upload flow hands back.
+	if req.AvatarURL != nil && *req.AvatarURL != "" {
+		parsed, parseErr := url.Parse(*req.AvatarURL)
+		if parseErr != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			err := errors.New("avatar_url must be an absolute http(s) URL")
+			err = errkit.SetMessage(errkit.SetCode(err, http.StatusBadRequest), "avatar_url must be an absolute http(s) URL")
+			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+		}
 	}
 
 	user := entity.User{}

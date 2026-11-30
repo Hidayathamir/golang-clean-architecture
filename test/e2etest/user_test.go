@@ -568,3 +568,137 @@ func TestUserFollowScenario(t *testing.T) {
 	checkFollow(t, userC.ID, userB.ID)
 	checkFollow(t, userB.ID, userA.ID)
 }
+
+func TestUpdateUserAvatarURL(t *testing.T) {
+	ClearAll()
+
+	token := registerAndLoginDefaultUser(t)
+
+	user := &entity.User{}
+	err := db.Where("username = ?", "khannedy").First(user).Error
+	require.Nil(t, err)
+
+	avatar := "https://cdn.example/avatar.png"
+	updated := patchCurrentUser(t, token, dto.UpdateUserRequest{AvatarURL: &avatar})
+	require.Equal(t, avatar, updated.AvatarURL)
+
+	user = &entity.User{}
+	err = db.Where("username = ?", "khannedy").First(user).Error
+	require.Nil(t, err)
+	require.Equal(t, avatar, user.AvatarURL)
+
+	current := getCurrentUser(t, token)
+	require.Equal(t, avatar, current.AvatarURL)
+
+	profile := getUserProfile(t, token, user.ID)
+	require.Equal(t, avatar, profile.AvatarURL)
+
+	empty := ""
+	cleared := patchCurrentUser(t, token, dto.UpdateUserRequest{AvatarURL: &empty})
+	require.Empty(t, cleared.AvatarURL)
+
+	user = &entity.User{}
+	err = db.Where("username = ?", "khannedy").First(user).Error
+	require.Nil(t, err)
+	require.Empty(t, user.AvatarURL)
+}
+
+func TestUpdateUserAvatarURLRejectsNonHTTPURL(t *testing.T) {
+	ClearAll()
+
+	token := registerAndLoginDefaultUser(t)
+
+	invalid := "javascript:alert(1)"
+	bodyJson, err := json.Marshal(dto.UpdateUserRequest{AvatarURL: &invalid})
+	require.Nil(t, err)
+
+	req, err := http.NewRequest(http.MethodPatch, "http://127.0.0.1:3000/api/users/_current", strings.NewReader(string(bodyJson)))
+	require.Nil(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", bearerToken(token))
+
+	res, err := http.DefaultClient.Do(req)
+	require.Nil(t, err)
+	defer requireNil(t, res.Body.Close)
+
+	require.Equal(t, http.StatusBadRequest, res.StatusCode)
+
+	user := &entity.User{}
+	err = db.Where("username = ?", "khannedy").First(user).Error
+	require.Nil(t, err)
+	require.Empty(t, user.AvatarURL)
+}
+
+func patchCurrentUser(t *testing.T, token string, payload dto.UpdateUserRequest) dto.UserResponse {
+	t.Helper()
+
+	bodyJson, err := json.Marshal(payload)
+	require.Nil(t, err)
+
+	req, err := http.NewRequest(http.MethodPatch, "http://127.0.0.1:3000/api/users/_current", strings.NewReader(string(bodyJson)))
+	require.Nil(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", bearerToken(token))
+
+	res, err := http.DefaultClient.Do(req)
+	require.Nil(t, err)
+	defer requireNil(t, res.Body.Close)
+	require.Equal(t, http.StatusOK, res.StatusCode)
+
+	bytes, err := io.ReadAll(res.Body)
+	require.Nil(t, err)
+
+	responseBody := &response.WebResponse[dto.UserResponse]{}
+	err = json.Unmarshal(bytes, responseBody)
+	require.Nil(t, err)
+
+	return responseBody.Data
+}
+
+func getCurrentUser(t *testing.T, token string) dto.UserResponse {
+	t.Helper()
+
+	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/users/_current", nil)
+	require.Nil(t, err)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", bearerToken(token))
+
+	res, err := http.DefaultClient.Do(req)
+	require.Nil(t, err)
+	defer requireNil(t, res.Body.Close)
+	require.Equal(t, http.StatusOK, res.StatusCode)
+
+	bytes, err := io.ReadAll(res.Body)
+	require.Nil(t, err)
+
+	responseBody := &response.WebResponse[dto.UserResponse]{}
+	err = json.Unmarshal(bytes, responseBody)
+	require.Nil(t, err)
+
+	return responseBody.Data
+}
+
+func getUserProfile(t *testing.T, token string, userID int64) dto.ProfileResponse {
+	t.Helper()
+
+	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/users/"+strconv.FormatInt(userID, 10), nil)
+	require.Nil(t, err)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", bearerToken(token))
+
+	res, err := http.DefaultClient.Do(req)
+	require.Nil(t, err)
+	defer requireNil(t, res.Body.Close)
+	require.Equal(t, http.StatusOK, res.StatusCode)
+
+	bytes, err := io.ReadAll(res.Body)
+	require.Nil(t, err)
+
+	responseBody := &response.WebResponse[dto.ProfileResponse]{}
+	err = json.Unmarshal(bytes, responseBody)
+	require.Nil(t, err)
+
+	return responseBody.Data
+}

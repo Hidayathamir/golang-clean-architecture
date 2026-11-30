@@ -265,3 +265,94 @@ func TestUserUsecaseImpl_Update_Fail_WrongCurrentPassword(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
 	assert.False(t, updateCalled, "a rejected password change must not touch the row")
 }
+
+func TestUserUsecaseImpl_Update_SetsAvatarURL(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.Name = "name1"
+		return nil
+	}
+
+	var saved entity.User
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		saved = *user
+		return nil
+	}
+
+	avatar := "https://cdn.example/avatar.png"
+	res, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, AvatarURL: &avatar})
+
+	require.NoError(t, err)
+	assert.Equal(t, avatar, saved.AvatarURL)
+	assert.Equal(t, avatar, res.AvatarURL)
+	assert.Equal(t, "name1", saved.Name)
+}
+
+func TestUserUsecaseImpl_Update_ClearsAvatarURLWithEmptyString(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.AvatarURL = "https://cdn.example/old.png"
+		return nil
+	}
+
+	var saved entity.User
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		saved = *user
+		return nil
+	}
+
+	empty := ""
+	res, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, AvatarURL: &empty})
+
+	require.NoError(t, err)
+	assert.Empty(t, saved.AvatarURL)
+	assert.Empty(t, res.AvatarURL)
+}
+
+func TestUserUsecaseImpl_Update_OmittedAvatarURLIsUnchanged(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.AvatarURL = "https://cdn.example/keep.png"
+		return nil
+	}
+
+	var saved entity.User
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		saved = *user
+		return nil
+	}
+
+	_, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Name: "new name"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "https://cdn.example/keep.png", saved.AvatarURL)
+	assert.Equal(t, "new name", saved.Name)
+}
+
+func TestUserUsecaseImpl_Update_Fail_InvalidAvatarURL(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		return nil
+	}
+
+	updateCalled := false
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		updateCalled = true
+		return nil
+	}
+
+	avatar := "javascript:alert(1)"
+	_, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, AvatarURL: &avatar})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+	assert.False(t, updateCalled, "an invalid avatar URL must not touch the row")
+}

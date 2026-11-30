@@ -249,6 +249,8 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.ProfileResponse:
     properties:
+      avatar_url:
+        type: string
       follower_count:
         type: integer
       following_count:
@@ -388,6 +390,14 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UpdateUserRequest:
     properties:
+      avatar_url:
+        description: |-
+          AvatarURL is the profile photo. Omit it to keep the current photo; send an
+          empty string to clear it. It is the URL returned by the presigned upload
+          flow (POST /api/images), so the bytes upload straight to S3 and no image
+          post is created.
+        maxLength: 2048
+        type: string
       current_password:
         description: |-
           CurrentPassword is the caller's existing password, required whenever
@@ -414,6 +424,8 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserLoginResponse:
     properties:
+      avatar_url:
+        type: string
       created_at:
         type: string
       id:
@@ -429,6 +441,8 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserResponse:
     properties:
+      avatar_url:
+        type: string
       created_at:
         type: string
       email:
