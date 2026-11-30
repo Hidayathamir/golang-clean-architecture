@@ -185,20 +185,8 @@ check-tools:
 	if [ $$missing -ne 0 ]; then echo "❌ One or more required tools are missing — install them, then rerun 'make setup'."; exit 1; fi; \
 	echo "✅ All required tools installed."
 
-OLD_MODULE := github.com/Hidayathamir/golang-clean-architecture
-
-# Detect OS (Darwin = macOS, Linux = Linux/WSL)
-OS := $(shell uname)
-
-rename-go-mod:
-	@read -p "👉 Enter new Go module name: " NEW_MODULE; \
-	echo "🔄 Setting module to $$NEW_MODULE"; \
-	if [ "$(OS)" = "Darwin" ]; then \
-		grep -rl "$(OLD_MODULE)" . | xargs sed -i '' "s|$(OLD_MODULE)|$$NEW_MODULE|g"; \
-	else \
-		grep -rl "$(OLD_MODULE)" . | xargs sed -i "s|$(OLD_MODULE)|$$NEW_MODULE|g"; \
-	fi; \
-	echo "⚙️ Running 'make generate'"; \
-	$(MAKE) generate; \
-	echo "⚙️ Running 'make swag'"; \
-	$(MAKE) swag
+# Rewrites the template's identity (Go module path, app name, database name) for
+# a new project. Run once, from a fresh clone. Refuses to run twice: the
+# TEMPLATE_NOT_INITIALIZED marker is deleted on success.
+init-project:
+	@go run ./scripts/initproject -name "$(NAME)" -module "$(MODULE)" -db "$(DB)"

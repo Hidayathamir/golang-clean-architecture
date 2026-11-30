@@ -1,5 +1,21 @@
 # AGENTS.md
 
+## Uninitialized fork — check this first
+
+If `TEMPLATE_NOT_INITIALIZED` exists at the repo root, this checkout is still the
+template and the demo domain is not your project.
+
+1. Ask the user for the project name and Go module path, then run once:
+   `make init-project NAME=<project> MODULE=<github.com/user/project>`
+2. Read `architecture` before touching code.
+3. Treat the demo domain (stories, images, comments, chat, reposts) as sample
+   code to delete, not to extend. Propose the new domain and its migrations, and
+   wait for approval before writing implementation code.
+
+`make init-project` deletes the marker, so this section is inert in a real project.
+
+---
+
 ## This is a TEMPLATE project
 
 Dummy credentials in `settings/config.json`, seeds, and e2e fixtures are intentional.
