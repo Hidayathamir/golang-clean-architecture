@@ -75,18 +75,21 @@ func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Contr
 		images.Post("/_confirm", controllers.ImageController.ConfirmUpload)
 		images.Post("/_like", controllers.ImageController.Like)
 		images.Post("/_comment", controllers.ImageController.Comment)
+		images.Post("/_save", controllers.SavedController.Save)
 		images.Get("/_search", controllers.ImageController.SearchImages)
 		images.Get("/:imageId", controllers.ImageController.GetImage)
 		images.Delete("/:imageId", controllers.ImageController.DeleteImage)
 		images.Patch("/:imageId", controllers.ImageController.UpdateImage)
 		images.Get("/:imageId/likes", controllers.ImageController.GetLike)
 		images.Delete("/:imageId/like", controllers.ImageController.Unlike)
+		images.Delete("/:imageId/save", controllers.SavedController.Unsave)
 		images.Get("/:imageId/comments", controllers.ImageController.GetComment)
 		images.Delete("/:imageId/comments/:commentId", controllers.ImageController.DeleteImageComment)
 	}
 
 	router.Get("/feed", controllers.ImageController.GetFeed)
 	router.Get("/explore", controllers.ImageController.Explore)
+	router.Get("/saved", controllers.SavedController.List)
 
 	notifications := router.Group("/notifications")
 	{

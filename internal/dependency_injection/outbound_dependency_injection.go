@@ -77,6 +77,7 @@ type Repositories struct {
 	IdempotencyRepository  repository.IdempotencyRepository
 	ChatRepository         repository.ChatRepository
 	StoryRepository        repository.StoryRepository
+	SavedRepository        repository.SavedRepository
 }
 
 func SetupRepositories(cfg *config.Config) *Repositories {
@@ -124,6 +125,10 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 	storyRepository = repository.NewStoryRepository(cfg)
 	storyRepository = repository.NewStoryRepositoryMwLogger(storyRepository)
 
+	var savedRepository repository.SavedRepository
+	savedRepository = repository.NewSavedRepository(cfg)
+	savedRepository = repository.NewSavedRepositoryMwLogger(savedRepository)
+
 	return &Repositories{
 		UserRepository:         userRepository,
 		NotificationRepository: notificationRepository,
@@ -136,6 +141,7 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 		IdempotencyRepository:  idempotencyRepository,
 		ChatRepository:         chatRepository,
 		StoryRepository:        storyRepository,
+		SavedRepository:        savedRepository,
 	}
 }
 

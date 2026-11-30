@@ -6,6 +6,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/idempotencyusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/savedusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/storyusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
 	"gorm.io/gorm"
@@ -18,6 +19,7 @@ type Usecases struct {
 	IdempotencyUsecase idempotencyusecase.IdempotencyUsecase
 	ChatUsecase        chatusecase.ChatUsecase
 	StoryUsecase       storyusecase.StoryUsecase
+	SavedUsecase       savedusecase.SavedUsecase
 }
 
 func SetupUsecases(
@@ -54,6 +56,10 @@ func SetupUsecases(
 	storyUsecase = storyusecase.NewStoryUsecase(cfg, db, repositories.StoryRepository, repositories.UserRepository, storages.S3Client)
 	storyUsecase = storyusecase.NewStoryUsecaseMwLogger(storyUsecase)
 
+	var savedUsecase savedusecase.SavedUsecase
+	savedUsecase = savedusecase.NewSavedUsecase(cfg, db, repositories.SavedRepository, repositories.ImageRepository)
+	savedUsecase = savedusecase.NewSavedUsecaseMwLogger(savedUsecase)
+
 	return &Usecases{
 		UserUsecase:        userUsecase,
 		ImageUsecase:       imageUsecase,
@@ -61,5 +67,6 @@ func SetupUsecases(
 		IdempotencyUsecase: idempotencyUsecase,
 		ChatUsecase:        chatUsecase,
 		StoryUsecase:       storyUsecase,
+		SavedUsecase:       savedUsecase,
 	}
 }

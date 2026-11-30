@@ -12,4 +12,5 @@ const (
 	Notification       = "notifications"
 	Chat               = "chats"
 	Story              = "stories"
+	SavedPost          = "saved_posts"
 )
