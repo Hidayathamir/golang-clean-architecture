@@ -17,6 +17,9 @@ type ImageResponse struct {
 	CreatedAt    time.Time              `json:"created_at"`
 	UpdatedAt    time.Time              `json:"updated_at"`
 	DeletedAt    gorm.DeletedAt         `json:"deleted_at"`
+	// RepostedBy is set only when the item reached the viewer through a repost;
+	// the image itself is always the original post, never a copy.
+	RepostedBy *PublicUserResponse `json:"reposted_by,omitempty"`
 }
 
 // TaggedUserResponse is one user tagged in an image, with the optional

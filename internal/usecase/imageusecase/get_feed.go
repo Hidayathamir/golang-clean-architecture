@@ -31,26 +31,31 @@ func (u *ImageUsecaseImpl) GetFeed(ctx context.Context, req dto.FeedRequest) (dt
 	limit := req.Page.NormalizedLimit()
 
 	// fetch one extra row to know whether a further page exists.
-	imageList := entity.ImageList{}
-	err = u.ImageRepository.FindFeedByFollowerID(ctx, u.DB, &imageList, userAuth.ID, cursorCreatedAt, cursorID, limit+1)
+	activityList := entity.ImageActivityList{}
+	err = u.RepostRepository.FindImagesByFollowerID(ctx, u.DB, &activityList, userAuth.ID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
 		return dto.FeedResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetFeed")
 	}
 
-	hasMore := len(imageList) > limit
+	hasMore := len(activityList) > limit
 	if hasMore {
-		imageList = imageList[:limit]
+		activityList = activityList[:limit]
+	}
+
+	usersByID, err := u.findRepostedByUsers(ctx, activityList)
+	if err != nil {
+		return dto.FeedResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetFeed")
 	}
 
 	res := dto.ImageResponseList{}
-	converter.EntityImageListToDtoImageResponseList(imageList, &res)
+	converter.EntityImageActivityListToDtoImageResponseList(activityList, usersByID, &res)
 
 	var lastCreatedAt time.Time
 	var lastID int64
-	if len(imageList) > 0 {
-		last := imageList[len(imageList)-1]
-		lastCreatedAt = last.CreatedAt
-		lastID = last.ID
+	if len(activityList) > 0 {
+		last := activityList[len(activityList)-1]
+		lastCreatedAt = last.ActivityCreatedAt
+		lastID = last.ActivityID
 	}
 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil

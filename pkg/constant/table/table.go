@@ -15,6 +15,7 @@ const (
 	Story              = "stories"
 	StoryView          = "story_views"
 	SavedPost          = "saved_posts"
+	Repost             = "reposts"
 	Hashtag            = "hashtags"
 	ImageHashtag       = "image_hashtags"
 	ImageTag           = "image_tags"

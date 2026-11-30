@@ -191,7 +191,7 @@ func (c *ImageController) GetImage(ctx *fiber.Ctx) error {
 // GetFeed godoc
 //
 //	@Summary		Get feed
-//	@Description	Get posts from users the current user follows, newest first (cursor paginated)
+//	@Description	Get posts from users the current user follows, including their reposts, newest activity first (cursor paginated)
 //	@Tags			images
 //	@Produce		json
 //	@Param			limit	query	int		false	"Page size (default 20, max 100)"
@@ -227,7 +227,7 @@ func (c *ImageController) GetFeed(ctx *fiber.Ctx) error {
 // GetUserImages godoc
 //
 //	@Summary		Get user images
-//	@Description	Get a user's post grid, newest first (cursor paginated)
+//	@Description	Get a user's post grid, including the posts they reposted, newest activity first (cursor paginated)
 //	@Tags			images
 //	@Produce		json
 //	@Param			id		path	int		true	"User ID"

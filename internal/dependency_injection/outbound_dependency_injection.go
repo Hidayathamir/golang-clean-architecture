@@ -81,6 +81,7 @@ type Repositories struct {
 	StoryRepository        repository.StoryRepository
 	StoryViewRepository    repository.StoryViewRepository
 	SavedRepository        repository.SavedRepository
+	RepostRepository       repository.RepostRepository
 	HashtagRepository      repository.HashtagRepository
 }
 
@@ -148,6 +149,10 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 	hashtagRepository = repository.NewHashtagRepository(cfg)
 	hashtagRepository = repository.NewHashtagRepositoryMwLogger(hashtagRepository)
 
+	var repostRepository repository.RepostRepository
+	repostRepository = repository.NewRepostRepository(cfg)
+	repostRepository = repository.NewRepostRepositoryMwLogger(repostRepository)
+
 	return &Repositories{
 		UserRepository:         userRepository,
 		NotificationRepository: notificationRepository,
@@ -164,6 +169,7 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 		StoryRepository:        storyRepository,
 		StoryViewRepository:    storyViewRepository,
 		SavedRepository:        savedRepository,
+		RepostRepository:       repostRepository,
 		HashtagRepository:      hashtagRepository,
 	}
 }

@@ -184,7 +184,7 @@ const docTemplate = `{
                         "SimpleApiKeyAuth": []
                     }
                 ],
-                "description": "Get posts from users the current user follows, newest first (cursor paginated)",
+                "description": "Get posts from users the current user follows, including their reposts, newest activity first (cursor paginated)",
                 "produces": [
                     "application/json"
                 ],
@@ -601,6 +601,72 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.UpdateImageRequest"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/images/{imageId}/_repost": {
+            "post": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "Share an image to the current user's profile. Reposting is idempotent; the original post is referenced, never copied.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reposts"
+                ],
+                "summary": "Repost image",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Image ID",
+                        "name": "imageId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-string"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "Remove the current user's repost of an image. Removing a missing repost is a no-op.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reposts"
+                ],
+                "summary": "Remove repost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Image ID",
+                        "name": "imageId",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -1619,7 +1685,7 @@ const docTemplate = `{
                         "SimpleApiKeyAuth": []
                     }
                 ],
-                "description": "Get a user's post grid, newest first (cursor paginated)",
+                "description": "Get a user's post grid, including the posts they reposted, newest activity first (cursor paginated)",
                 "produces": [
                     "application/json"
                 ],
@@ -1653,6 +1719,52 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_UserImagesResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/users/{id}/reposts": {
+            "get": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "A user's reposts, newest first (cursor paginated). Each item is the original image plus reposted_by.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reposts"
+                ],
+                "summary": "List user reposts",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque cursor from the previous page; empty for the first page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_RepostsResponse"
                         }
                     }
                 }
@@ -2023,6 +2135,14 @@ const docTemplate = `{
                 "like_count": {
                     "type": "integer"
                 },
+                "reposted_by": {
+                    "description": "RepostedBy is set only when the item reached the viewer through a repost;\nthe image itself is always the original post, never a copy.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse"
+                        }
+                    ]
+                },
                 "tagged_users": {
                     "type": "array",
                     "items": {
@@ -2275,6 +2395,20 @@ const docTemplate = `{
                 "username": {
                     "type": "string",
                     "maxLength": 100
+                }
+            }
+        },
+        "github_com_Hidayathamir_golang-clean-architecture_internal_dto.RepostsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ImageResponse"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
                 }
             }
         },
@@ -2882,6 +3016,23 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ProfileResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
+        "github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_RepostsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.RepostsResponse"
                 },
                 "error_detail": {
                     "type": "string"
