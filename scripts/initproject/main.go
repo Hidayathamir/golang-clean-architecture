@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -108,7 +109,27 @@ func run(name, module, db string) error {
 	fmt.Printf("   project:  %s\n", name)
 	fmt.Printf("   database: %s\n", db)
 	fmt.Println()
-	fmt.Println("Next: make generate && make swag")
+
+	if swagErr := regenerateSwagger(); swagErr != nil {
+		fmt.Printf("⚠️  Regenerate swagger before committing: make swag (%v)\n", swagErr)
+	}
+	fmt.Println("Next: make setup")
+	return nil
+}
+
+// regenerateSwagger re-runs swag when it is installed. Renaming shortens the
+// definition names, and the YAML emitter switches away from the long-key block
+// style once they fit, so the renamed api/ is valid but differs from a real run.
+func regenerateSwagger() error {
+	if _, err := exec.LookPath("swag"); err != nil {
+		return fmt.Errorf("swag not installed")
+	}
+	cmd := exec.Command("make", "swag")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("make swag: %w\n%s", err, out)
+	}
+	fmt.Println("✅ api/ regenerated with swag")
 	return nil
 }
 
