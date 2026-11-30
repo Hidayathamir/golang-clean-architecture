@@ -47,6 +47,11 @@ func TestImageUsecaseImpl_DeleteImageComment_Success_CommentOwner(t *testing.T) 
 		deleted = true
 		return nil
 	}
+	var deletedRepliesOf int64
+	commentRepository.DeleteRepliesByParentIDFunc = func(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error) {
+		deletedRepliesOf = parentCommentID
+		return 2, nil
+	}
 	var sentEvent *dto.ImageCommentedEvent
 	imageProducer.SendImageCommentedFunc = func(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error {
 		sentEvent = event
@@ -62,7 +67,49 @@ func TestImageUsecaseImpl_DeleteImageComment_Success_CommentOwner(t *testing.T) 
 
 	require.Nil(t, err)
 	require.True(t, deleted)
+	require.Equal(t, int64(50), deletedRepliesOf)
 	require.NotNil(t, sentEvent)
+	require.Equal(t, -3, sentEvent.Count)
+}
+
+func TestImageUsecaseImpl_DeleteImageComment_Success_ReplyOnly(t *testing.T) {
+	u, commentRepository, imageRepository, imageProducer, sqlMockDB := newDeleteImageCommentUsecase(t)
+
+	parentID := int64(50)
+	commentRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
+		*comment = entity.Comment{ID: 60, UserID: 1, ImageID: 100, ParentCommentID: &parentID}
+		return nil
+	}
+	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+		*image = entity.Image{ID: 100, UserID: 2}
+		return nil
+	}
+	var deletedID int64
+	commentRepository.DeleteByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment) error {
+		deletedID = comment.ID
+		return nil
+	}
+	var deleteRepliesCalled bool
+	commentRepository.DeleteRepliesByParentIDFunc = func(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error) {
+		deleteRepliesCalled = true
+		return 0, nil
+	}
+	var sentEvent *dto.ImageCommentedEvent
+	imageProducer.SendImageCommentedFunc = func(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error {
+		sentEvent = event
+		return nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1})
+
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectCommit()
+
+	err := u.DeleteImageComment(ctx, dto.DeleteImageCommentRequest{ImageID: 100, CommentID: 60})
+
+	require.Nil(t, err)
+	require.Equal(t, int64(60), deletedID)
+	require.False(t, deleteRepliesCalled)
 	require.Equal(t, -1, sentEvent.Count)
 }
 
@@ -79,6 +126,9 @@ func TestImageUsecaseImpl_DeleteImageComment_Success_ImageOwner(t *testing.T) {
 	}
 	commentRepository.DeleteByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment) error {
 		return nil
+	}
+	commentRepository.DeleteRepliesByParentIDFunc = func(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error) {
+		return 0, nil
 	}
 	imageProducer.SendImageCommentedFunc = func(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error {
 		return nil

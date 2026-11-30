@@ -36,7 +36,7 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 
 	// fetch one extra row to know whether a further page exists.
 	commentList := entity.CommentList{}
-	err = u.CommentRepository.FindByImageID(ctx, u.DB, &commentList, req.ImageID, cursorCreatedAt, cursorID, limit+1)
+	err = u.CommentRepository.FindTopLevelByImageID(ctx, u.DB, &commentList, req.ImageID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
 		return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
 	}
@@ -48,6 +48,34 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 
 	res := dto.CommentResponseList{}
 	converter.EntityCommentListToDtoCommentResponseList(commentList, &res)
+
+	if len(commentList) > 0 {
+		parentIDs := make([]int64, 0, len(commentList))
+		indexByParentID := make(map[int64]int, len(commentList))
+		for i, comment := range commentList {
+			parentIDs = append(parentIDs, comment.ID)
+			indexByParentID[comment.ID] = i
+		}
+
+		replyList := entity.CommentList{}
+		err = u.CommentRepository.FindRepliesByParentIDs(ctx, u.DB, &replyList, parentIDs)
+		if err != nil {
+			return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
+		}
+
+		for _, reply := range replyList {
+			if reply.ParentCommentID == nil {
+				continue
+			}
+			i, ok := indexByParentID[*reply.ParentCommentID]
+			if !ok {
+				continue
+			}
+			r := dto.CommentReplyResponse{}
+			converter.EntityCommentToDtoCommentReplyResponse(reply, &r)
+			res[i].Replies = append(res[i].Replies, r)
+		}
+	}
 
 	var lastCreatedAt time.Time
 	var lastID int64

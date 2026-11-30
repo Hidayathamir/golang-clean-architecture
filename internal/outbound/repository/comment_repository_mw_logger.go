@@ -76,12 +76,12 @@ func (r *CommentRepositoryMwLogger) DeleteByID(ctx context.Context, db *gorm.DB,
 	return err
 }
 
-func (r *CommentRepositoryMwLogger) FindByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+func (r *CommentRepositoryMwLogger) FindTopLevelByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.DBRetry(ctx, func() error {
-		return r.Next.FindByImageID(ctx, db, commentList, imageID, cursorCreatedAt, cursorID, limit)
+		return r.Next.FindTopLevelByImageID(ctx, db, commentList, imageID, cursorCreatedAt, cursorID, limit)
 	})
 	telemetry.RecordError(span, err)
 
@@ -92,4 +92,40 @@ func (r *CommentRepositoryMwLogger) FindByImageID(ctx context.Context, db *gorm.
 	logkit.LogMw(ctx, fields, err)
 
 	return err
+}
+
+func (r *CommentRepositoryMwLogger) FindRepliesByParentIDs(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindRepliesByParentIDs(ctx, db, commentList, parentIDs)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"commentList": commentList,
+		"parentIDs":   parentIDs,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *CommentRepositoryMwLogger) DeleteRepliesByParentID(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	affected, err := retrykit.DBRetryWithData(ctx, func() (int64, error) {
+		return r.Next.DeleteRepliesByParentID(ctx, db, parentCommentID)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"parentCommentID": parentCommentID,
+		"affected":        affected,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return affected, err
 }

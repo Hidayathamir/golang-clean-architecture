@@ -28,11 +28,17 @@ var _ repository.CommentRepository = &CommentRepositoryMock{}
 //			DeleteByIDFunc: func(ctx context.Context, db *gorm.DB, comment *entity.Comment) error {
 //				panic("mock out the DeleteByID method")
 //			},
+//			DeleteRepliesByParentIDFunc: func(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error) {
+//				panic("mock out the DeleteRepliesByParentID method")
+//			},
 //			FindByIDFunc: func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 //				panic("mock out the FindByID method")
 //			},
-//			FindByImageIDFunc: func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-//				panic("mock out the FindByImageID method")
+//			FindRepliesByParentIDsFunc: func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+//				panic("mock out the FindRepliesByParentIDs method")
+//			},
+//			FindTopLevelByImageIDFunc: func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+//				panic("mock out the FindTopLevelByImageID method")
 //			},
 //		}
 //
@@ -47,11 +53,17 @@ type CommentRepositoryMock struct {
 	// DeleteByIDFunc mocks the DeleteByID method.
 	DeleteByIDFunc func(ctx context.Context, db *gorm.DB, comment *entity.Comment) error
 
+	// DeleteRepliesByParentIDFunc mocks the DeleteRepliesByParentID method.
+	DeleteRepliesByParentIDFunc func(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error)
+
 	// FindByIDFunc mocks the FindByID method.
 	FindByIDFunc func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error
 
-	// FindByImageIDFunc mocks the FindByImageID method.
-	FindByImageIDFunc func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
+	// FindRepliesByParentIDsFunc mocks the FindRepliesByParentIDs method.
+	FindRepliesByParentIDsFunc func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error
+
+	// FindTopLevelByImageIDFunc mocks the FindTopLevelByImageID method.
+	FindTopLevelByImageIDFunc func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -73,6 +85,15 @@ type CommentRepositoryMock struct {
 			// Comment is the comment argument value.
 			Comment *entity.Comment
 		}
+		// DeleteRepliesByParentID holds details about calls to the DeleteRepliesByParentID method.
+		DeleteRepliesByParentID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// ParentCommentID is the parentCommentID argument value.
+			ParentCommentID int64
+		}
 		// FindByID holds details about calls to the FindByID method.
 		FindByID []struct {
 			// Ctx is the ctx argument value.
@@ -84,8 +105,19 @@ type CommentRepositoryMock struct {
 			// ID is the id argument value.
 			ID int64
 		}
-		// FindByImageID holds details about calls to the FindByImageID method.
-		FindByImageID []struct {
+		// FindRepliesByParentIDs holds details about calls to the FindRepliesByParentIDs method.
+		FindRepliesByParentIDs []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// CommentList is the commentList argument value.
+			CommentList *entity.CommentList
+			// ParentIDs is the parentIDs argument value.
+			ParentIDs []int64
+		}
+		// FindTopLevelByImageID holds details about calls to the FindTopLevelByImageID method.
+		FindTopLevelByImageID []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// Db is the db argument value.
@@ -102,10 +134,12 @@ type CommentRepositoryMock struct {
 			Limit int
 		}
 	}
-	lockCreate        sync.RWMutex
-	lockDeleteByID    sync.RWMutex
-	lockFindByID      sync.RWMutex
-	lockFindByImageID sync.RWMutex
+	lockCreate                  sync.RWMutex
+	lockDeleteByID              sync.RWMutex
+	lockDeleteRepliesByParentID sync.RWMutex
+	lockFindByID                sync.RWMutex
+	lockFindRepliesByParentIDs  sync.RWMutex
+	lockFindTopLevelByImageID   sync.RWMutex
 }
 
 // Create calls CreateFunc.
@@ -188,6 +222,46 @@ func (mock *CommentRepositoryMock) DeleteByIDCalls() []struct {
 	return calls
 }
 
+// DeleteRepliesByParentID calls DeleteRepliesByParentIDFunc.
+func (mock *CommentRepositoryMock) DeleteRepliesByParentID(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error) {
+	if mock.DeleteRepliesByParentIDFunc == nil {
+		panic("CommentRepositoryMock.DeleteRepliesByParentIDFunc: method is nil but CommentRepository.DeleteRepliesByParentID was just called")
+	}
+	callInfo := struct {
+		Ctx             context.Context
+		Db              *gorm.DB
+		ParentCommentID int64
+	}{
+		Ctx:             ctx,
+		Db:              db,
+		ParentCommentID: parentCommentID,
+	}
+	mock.lockDeleteRepliesByParentID.Lock()
+	mock.calls.DeleteRepliesByParentID = append(mock.calls.DeleteRepliesByParentID, callInfo)
+	mock.lockDeleteRepliesByParentID.Unlock()
+	return mock.DeleteRepliesByParentIDFunc(ctx, db, parentCommentID)
+}
+
+// DeleteRepliesByParentIDCalls gets all the calls that were made to DeleteRepliesByParentID.
+// Check the length with:
+//
+//	len(mockedCommentRepository.DeleteRepliesByParentIDCalls())
+func (mock *CommentRepositoryMock) DeleteRepliesByParentIDCalls() []struct {
+	Ctx             context.Context
+	Db              *gorm.DB
+	ParentCommentID int64
+} {
+	var calls []struct {
+		Ctx             context.Context
+		Db              *gorm.DB
+		ParentCommentID int64
+	}
+	mock.lockDeleteRepliesByParentID.RLock()
+	calls = mock.calls.DeleteRepliesByParentID
+	mock.lockDeleteRepliesByParentID.RUnlock()
+	return calls
+}
+
 // FindByID calls FindByIDFunc.
 func (mock *CommentRepositoryMock) FindByID(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 	if mock.FindByIDFunc == nil {
@@ -232,10 +306,54 @@ func (mock *CommentRepositoryMock) FindByIDCalls() []struct {
 	return calls
 }
 
-// FindByImageID calls FindByImageIDFunc.
-func (mock *CommentRepositoryMock) FindByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-	if mock.FindByImageIDFunc == nil {
-		panic("CommentRepositoryMock.FindByImageIDFunc: method is nil but CommentRepository.FindByImageID was just called")
+// FindRepliesByParentIDs calls FindRepliesByParentIDsFunc.
+func (mock *CommentRepositoryMock) FindRepliesByParentIDs(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	if mock.FindRepliesByParentIDsFunc == nil {
+		panic("CommentRepositoryMock.FindRepliesByParentIDsFunc: method is nil but CommentRepository.FindRepliesByParentIDs was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		CommentList *entity.CommentList
+		ParentIDs   []int64
+	}{
+		Ctx:         ctx,
+		Db:          db,
+		CommentList: commentList,
+		ParentIDs:   parentIDs,
+	}
+	mock.lockFindRepliesByParentIDs.Lock()
+	mock.calls.FindRepliesByParentIDs = append(mock.calls.FindRepliesByParentIDs, callInfo)
+	mock.lockFindRepliesByParentIDs.Unlock()
+	return mock.FindRepliesByParentIDsFunc(ctx, db, commentList, parentIDs)
+}
+
+// FindRepliesByParentIDsCalls gets all the calls that were made to FindRepliesByParentIDs.
+// Check the length with:
+//
+//	len(mockedCommentRepository.FindRepliesByParentIDsCalls())
+func (mock *CommentRepositoryMock) FindRepliesByParentIDsCalls() []struct {
+	Ctx         context.Context
+	Db          *gorm.DB
+	CommentList *entity.CommentList
+	ParentIDs   []int64
+} {
+	var calls []struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		CommentList *entity.CommentList
+		ParentIDs   []int64
+	}
+	mock.lockFindRepliesByParentIDs.RLock()
+	calls = mock.calls.FindRepliesByParentIDs
+	mock.lockFindRepliesByParentIDs.RUnlock()
+	return calls
+}
+
+// FindTopLevelByImageID calls FindTopLevelByImageIDFunc.
+func (mock *CommentRepositoryMock) FindTopLevelByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	if mock.FindTopLevelByImageIDFunc == nil {
+		panic("CommentRepositoryMock.FindTopLevelByImageIDFunc: method is nil but CommentRepository.FindTopLevelByImageID was just called")
 	}
 	callInfo := struct {
 		Ctx             context.Context
@@ -254,17 +372,17 @@ func (mock *CommentRepositoryMock) FindByImageID(ctx context.Context, db *gorm.D
 		CursorID:        cursorID,
 		Limit:           limit,
 	}
-	mock.lockFindByImageID.Lock()
-	mock.calls.FindByImageID = append(mock.calls.FindByImageID, callInfo)
-	mock.lockFindByImageID.Unlock()
-	return mock.FindByImageIDFunc(ctx, db, commentList, imageID, cursorCreatedAt, cursorID, limit)
+	mock.lockFindTopLevelByImageID.Lock()
+	mock.calls.FindTopLevelByImageID = append(mock.calls.FindTopLevelByImageID, callInfo)
+	mock.lockFindTopLevelByImageID.Unlock()
+	return mock.FindTopLevelByImageIDFunc(ctx, db, commentList, imageID, cursorCreatedAt, cursorID, limit)
 }
 
-// FindByImageIDCalls gets all the calls that were made to FindByImageID.
+// FindTopLevelByImageIDCalls gets all the calls that were made to FindTopLevelByImageID.
 // Check the length with:
 //
-//	len(mockedCommentRepository.FindByImageIDCalls())
-func (mock *CommentRepositoryMock) FindByImageIDCalls() []struct {
+//	len(mockedCommentRepository.FindTopLevelByImageIDCalls())
+func (mock *CommentRepositoryMock) FindTopLevelByImageIDCalls() []struct {
 	Ctx             context.Context
 	Db              *gorm.DB
 	CommentList     *entity.CommentList
@@ -282,8 +400,8 @@ func (mock *CommentRepositoryMock) FindByImageIDCalls() []struct {
 		CursorID        int64
 		Limit           int
 	}
-	mock.lockFindByImageID.RLock()
-	calls = mock.calls.FindByImageID
-	mock.lockFindByImageID.RUnlock()
+	mock.lockFindTopLevelByImageID.RLock()
+	calls = mock.calls.FindTopLevelByImageID
+	mock.lockFindTopLevelByImageID.RUnlock()
 	return calls
 }

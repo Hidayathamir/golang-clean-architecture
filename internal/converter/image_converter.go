@@ -61,6 +61,7 @@ func DtoCommentImageRequestToEntityComment(ctx context.Context, req dto.CommentI
 	userAuth := ctxuserauth.Get(ctx)
 	comment.UserID = userAuth.ID
 	comment.ImageID = req.ImageID
+	comment.ParentCommentID = req.ParentCommentID
 	comment.Comment = req.Comment
 }
 
@@ -116,16 +117,39 @@ func EntityCommentToDtoCommentResponse(comment entity.Comment, res *dto.CommentR
 	res.ID = comment.ID
 	res.UserID = comment.UserID
 	res.ImageID = comment.ImageID
+	res.ParentCommentID = comment.ParentCommentID
 	res.Comment = comment.Comment
 	res.CreatedAt = comment.CreatedAt
 	res.UpdatedAt = comment.UpdatedAt
 	res.DeletedAt = comment.DeletedAt
+	if res.Replies == nil {
+		res.Replies = dto.CommentReplyResponseList{}
+	}
 }
 
 func EntityCommentListToDtoCommentResponseList(commentList entity.CommentList, res *dto.CommentResponseList) {
 	for _, comment := range commentList {
 		r := dto.CommentResponse{}
 		EntityCommentToDtoCommentResponse(comment, &r)
+		*res = append(*res, r)
+	}
+}
+
+func EntityCommentToDtoCommentReplyResponse(comment entity.Comment, res *dto.CommentReplyResponse) {
+	res.ID = comment.ID
+	res.UserID = comment.UserID
+	res.ImageID = comment.ImageID
+	res.ParentCommentID = comment.ParentCommentID
+	res.Comment = comment.Comment
+	res.CreatedAt = comment.CreatedAt
+	res.UpdatedAt = comment.UpdatedAt
+	res.DeletedAt = comment.DeletedAt
+}
+
+func EntityCommentListToDtoCommentReplyResponseList(commentList entity.CommentList, res *dto.CommentReplyResponseList) {
+	for _, comment := range commentList {
+		r := dto.CommentReplyResponse{}
+		EntityCommentToDtoCommentReplyResponse(comment, &r)
 		*res = append(*res, r)
 	}
 }

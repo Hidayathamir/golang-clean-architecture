@@ -17,8 +17,10 @@ import (
 type CommentRepository interface {
 	Create(ctx context.Context, db *gorm.DB, comment *entity.Comment) error
 	FindByID(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error
-	FindByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
+	FindTopLevelByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
+	FindRepliesByParentIDs(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error
 	DeleteByID(ctx context.Context, db *gorm.DB, comment *entity.Comment) error
+	DeleteRepliesByParentID(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error)
 }
 
 var _ CommentRepository = &CommentRepositoryImpl{}
@@ -50,9 +52,10 @@ func (r *CommentRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, comme
 	return nil
 }
 
-func (r *CommentRepositoryImpl) FindByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+func (r *CommentRepositoryImpl) FindTopLevelByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	query := db.WithContext(ctx).
 		Where(column.ImageID.Eq(imageID)).
+		Where(column.ParentCommentID.IsNull()).
 		Order(column.CreatedAt.Desc()).
 		Order(column.ID.Desc()).
 		Limit(limit)
@@ -64,7 +67,25 @@ func (r *CommentRepositoryImpl) FindByImageID(ctx context.Context, db *gorm.DB, 
 
 	err := query.Find(commentList).Error
 	if err != nil {
-		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).FindByImageID")
+		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).FindTopLevelByImageID")
+	}
+	return nil
+}
+
+func (r *CommentRepositoryImpl) FindRepliesByParentIDs(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	if len(parentIDs) == 0 {
+		return nil
+	}
+
+	whereParentIDs, argParentIDs := column.ParentCommentID.In(parentIDs)
+
+	err := db.WithContext(ctx).
+		Where(whereParentIDs, argParentIDs).
+		Order(column.CreatedAt.Str()).
+		Order(column.ID.Str()).
+		Find(commentList).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).FindRepliesByParentIDs")
 	}
 	return nil
 }
@@ -75,4 +96,16 @@ func (r *CommentRepositoryImpl) DeleteByID(ctx context.Context, db *gorm.DB, com
 		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).DeleteByID")
 	}
 	return nil
+}
+
+func (r *CommentRepositoryImpl) DeleteRepliesByParentID(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error) {
+	whereParentCommentID, argParentCommentID := column.ParentCommentID.Eq(parentCommentID)
+
+	res := db.WithContext(ctx).
+		Where(whereParentCommentID, argParentCommentID).
+		Delete(&entity.Comment{})
+	if res.Error != nil {
+		return 0, errkit.AddFuncName(res.Error, "repository.(*CommentRepositoryImpl).DeleteRepliesByParentID")
+	}
+	return res.RowsAffected, nil
 }

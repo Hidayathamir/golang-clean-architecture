@@ -48,6 +48,7 @@ const (
 	ID                Column = "id"
 	UserID            Column = "user_id"
 	ImageID           Column = "image_id"
+	ParentCommentID   Column = "parent_comment_id"
 	Comment           Column = "comment"
 	CreatedAt         Column = "created_at"
 	UpdatedAt         Column = "updated_at"

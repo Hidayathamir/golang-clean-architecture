@@ -20,9 +20,30 @@ definitions:
         type: string
       image_id:
         type: integer
+      parent_comment_id:
+        type: integer
     required:
     - comment
     - image_id
+    type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse:
+    properties:
+      comment:
+        type: string
+      created_at:
+        type: string
+      deleted_at:
+        $ref: '#/definitions/gorm.DeletedAt'
+      id:
+        type: integer
+      image_id:
+        type: integer
+      parent_comment_id:
+        type: integer
+      updated_at:
+        type: string
+      user_id:
+        type: integer
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentResponse:
     properties:
@@ -36,6 +57,12 @@ definitions:
         type: integer
       image_id:
         type: integer
+      parent_comment_id:
+        type: integer
+      replies:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse'
+        type: array
       updated_at:
         type: string
       user_id:
@@ -982,7 +1009,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Comment an image
+      description: Comment an image, or reply to a top-level comment via parent_comment_id
+        (one level only)
       parameters:
       - description: Comment Image Request
         in: body
@@ -1176,7 +1204,8 @@ paths:
       - images
   /api/images/{imageId}/comments:
     get:
-      description: Get list of comments for an image (cursor paginated)
+      description: Get top-level comments for an image, each with its one-level replies
+        (cursor paginated)
       parameters:
       - description: Image ID
         in: path

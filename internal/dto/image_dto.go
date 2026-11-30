@@ -63,8 +63,9 @@ type DeleteImageCommentRequest struct {
 }
 
 type CommentImageRequest struct {
-	ImageID int64  `json:"image_id" validate:"required"`
-	Comment string `json:"comment"  validate:"required"`
+	ImageID         int64  `json:"image_id"          validate:"required"`
+	Comment         string `json:"comment"           validate:"required"`
+	ParentCommentID *int64 `json:"parent_comment_id" validate:"omitempty,gt=0"`
 }
 
 type GetImageRequest struct {
@@ -104,16 +105,33 @@ type LikeResponseList []LikeResponse
 type LikesResponse = CursorPage[LikeResponseList]
 
 type CommentResponse struct {
-	ID        int64          `json:"id"`
-	UserID    int64          `json:"user_id"`
-	ImageID   int64          `json:"image_id"`
-	Comment   string         `json:"comment"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `json:"deleted_at"`
+	ID              int64                    `json:"id"`
+	UserID          int64                    `json:"user_id"`
+	ImageID         int64                    `json:"image_id"`
+	ParentCommentID *int64                   `json:"parent_comment_id"`
+	Comment         string                   `json:"comment"`
+	CreatedAt       time.Time                `json:"created_at"`
+	UpdatedAt       time.Time                `json:"updated_at"`
+	DeletedAt       gorm.DeletedAt           `json:"deleted_at"`
+	Replies         CommentReplyResponseList `json:"replies"`
 }
 
 type CommentResponseList []CommentResponse
+
+// CommentReplyResponse is a one-level reply nested under its top-level comment;
+// it intentionally carries no Replies field so nesting cannot go deeper.
+type CommentReplyResponse struct {
+	ID              int64          `json:"id"`
+	UserID          int64          `json:"user_id"`
+	ImageID         int64          `json:"image_id"`
+	ParentCommentID *int64         `json:"parent_comment_id"`
+	Comment         string         `json:"comment"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	DeletedAt       gorm.DeletedAt `json:"deleted_at"`
+}
+
+type CommentReplyResponseList []CommentReplyResponse
 
 // CommentsResponse is a page of an image's comments, newest first.
 type CommentsResponse = CursorPage[CommentResponseList]

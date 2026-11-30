@@ -308,7 +308,7 @@ const docTemplate = `{
                         "SimpleApiKeyAuth": []
                     }
                 ],
-                "description": "Comment an image",
+                "description": "Comment an image, or reply to a top-level comment via parent_comment_id (one level only)",
                 "consumes": [
                     "application/json"
                 ],
@@ -620,7 +620,7 @@ const docTemplate = `{
                         "SimpleApiKeyAuth": []
                     }
                 ],
-                "description": "Get list of comments for an image (cursor paginated)",
+                "description": "Get top-level comments for an image, each with its one-level replies (cursor paginated)",
                 "produces": [
                     "application/json"
                 ],
@@ -1484,6 +1484,38 @@ const docTemplate = `{
                 },
                 "image_id": {
                     "type": "integer"
+                },
+                "parent_comment_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "$ref": "#/definitions/gorm.DeletedAt"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "image_id": {
+                    "type": "integer"
+                },
+                "parent_comment_id": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
                 }
             }
         },
@@ -1504,6 +1536,15 @@ const docTemplate = `{
                 },
                 "image_id": {
                     "type": "integer"
+                },
+                "parent_comment_id": {
+                    "type": "integer"
+                },
+                "replies": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse"
+                    }
                 },
                 "updated_at": {
                     "type": "string"

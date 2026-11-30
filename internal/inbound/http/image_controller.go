@@ -125,7 +125,7 @@ func (c *ImageController) Like(ctx *fiber.Ctx) error {
 // Comment godoc
 //
 //	@Summary		Comment image
-//	@Description	Comment an image
+//	@Description	Comment an image, or reply to a top-level comment via parent_comment_id (one level only)
 //	@Tags			images
 //	@Accept			json
 //	@Produce		json
@@ -546,7 +546,7 @@ func (c *ImageController) GetLike(ctx *fiber.Ctx) error {
 // GetComment godoc
 //
 //	@Summary		Get image comments
-//	@Description	Get list of comments for an image (cursor paginated)
+//	@Description	Get top-level comments for an image, each with its one-level replies (cursor paginated)
 //	@Tags			images
 //	@Produce		json
 //	@Param			imageId	path	int		true	"Image ID"

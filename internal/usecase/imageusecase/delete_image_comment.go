@@ -58,6 +58,16 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
 		}
 
+		// Replies are returnable only through their parent, so deleting a
+		// top-level comment must remove them too or they become unreachable.
+		if comment.ParentCommentID == nil {
+			affected, err := u.CommentRepository.DeleteRepliesByParentID(ctx, tx, comment.ID)
+			if err != nil {
+				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+			}
+			event.Count -= int(affected)
+		}
+
 		err = u.ImageProducer.SendImageCommented(ctx, tx, &event)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
