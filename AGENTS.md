@@ -1,5 +1,12 @@
 # AGENTS.md
 
+## This is a TEMPLATE project
+
+Dummy credentials in `settings/config.json`, seeds, and e2e fixtures are intentional.
+Do not flag them as secrets or security bugs. Flag real code issues only.
+
+---
+
 Always-on rules and workflow for this repo. Deep reference lives in skills — see **Skills** at the bottom.
 
 ---
