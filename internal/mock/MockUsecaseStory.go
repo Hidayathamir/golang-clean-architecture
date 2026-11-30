@@ -29,8 +29,14 @@ var _ storyusecase.StoryUsecase = &StoryUsecaseMock{}
 //			GetByUserIDFunc: func(ctx context.Context, req dto.GetUserStoriesRequest) (dto.UserStoriesResponse, error) {
 //				panic("mock out the GetByUserID method")
 //			},
+//			GetViewersFunc: func(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error) {
+//				panic("mock out the GetViewers method")
+//			},
 //			ListFunc: func(ctx context.Context) (dto.StoriesResponse, error) {
 //				panic("mock out the List method")
+//			},
+//			MarkSeenFunc: func(ctx context.Context, req dto.MarkStorySeenRequest) error {
+//				panic("mock out the MarkSeen method")
 //			},
 //		}
 //
@@ -48,8 +54,14 @@ type StoryUsecaseMock struct {
 	// GetByUserIDFunc mocks the GetByUserID method.
 	GetByUserIDFunc func(ctx context.Context, req dto.GetUserStoriesRequest) (dto.UserStoriesResponse, error)
 
+	// GetViewersFunc mocks the GetViewers method.
+	GetViewersFunc func(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error)
+
 	// ListFunc mocks the List method.
 	ListFunc func(ctx context.Context) (dto.StoriesResponse, error)
+
+	// MarkSeenFunc mocks the MarkSeen method.
+	MarkSeenFunc func(ctx context.Context, req dto.MarkStorySeenRequest) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -74,16 +86,32 @@ type StoryUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.GetUserStoriesRequest
 		}
+		// GetViewers holds details about calls to the GetViewers method.
+		GetViewers []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.StoryViewersRequest
+		}
 		// List holds details about calls to the List method.
 		List []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 		}
+		// MarkSeen holds details about calls to the MarkSeen method.
+		MarkSeen []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.MarkStorySeenRequest
+		}
 	}
 	lockCreate      sync.RWMutex
 	lockDelete      sync.RWMutex
 	lockGetByUserID sync.RWMutex
+	lockGetViewers  sync.RWMutex
 	lockList        sync.RWMutex
+	lockMarkSeen    sync.RWMutex
 }
 
 // Create calls CreateFunc.
@@ -194,6 +222,42 @@ func (mock *StoryUsecaseMock) GetByUserIDCalls() []struct {
 	return calls
 }
 
+// GetViewers calls GetViewersFunc.
+func (mock *StoryUsecaseMock) GetViewers(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error) {
+	if mock.GetViewersFunc == nil {
+		panic("StoryUsecaseMock.GetViewersFunc: method is nil but StoryUsecase.GetViewers was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.StoryViewersRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockGetViewers.Lock()
+	mock.calls.GetViewers = append(mock.calls.GetViewers, callInfo)
+	mock.lockGetViewers.Unlock()
+	return mock.GetViewersFunc(ctx, req)
+}
+
+// GetViewersCalls gets all the calls that were made to GetViewers.
+// Check the length with:
+//
+//	len(mockedStoryUsecase.GetViewersCalls())
+func (mock *StoryUsecaseMock) GetViewersCalls() []struct {
+	Ctx context.Context
+	Req dto.StoryViewersRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.StoryViewersRequest
+	}
+	mock.lockGetViewers.RLock()
+	calls = mock.calls.GetViewers
+	mock.lockGetViewers.RUnlock()
+	return calls
+}
+
 // List calls ListFunc.
 func (mock *StoryUsecaseMock) List(ctx context.Context) (dto.StoriesResponse, error) {
 	if mock.ListFunc == nil {
@@ -223,5 +287,41 @@ func (mock *StoryUsecaseMock) ListCalls() []struct {
 	mock.lockList.RLock()
 	calls = mock.calls.List
 	mock.lockList.RUnlock()
+	return calls
+}
+
+// MarkSeen calls MarkSeenFunc.
+func (mock *StoryUsecaseMock) MarkSeen(ctx context.Context, req dto.MarkStorySeenRequest) error {
+	if mock.MarkSeenFunc == nil {
+		panic("StoryUsecaseMock.MarkSeenFunc: method is nil but StoryUsecase.MarkSeen was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.MarkStorySeenRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockMarkSeen.Lock()
+	mock.calls.MarkSeen = append(mock.calls.MarkSeen, callInfo)
+	mock.lockMarkSeen.Unlock()
+	return mock.MarkSeenFunc(ctx, req)
+}
+
+// MarkSeenCalls gets all the calls that were made to MarkSeen.
+// Check the length with:
+//
+//	len(mockedStoryUsecase.MarkSeenCalls())
+func (mock *StoryUsecaseMock) MarkSeenCalls() []struct {
+	Ctx context.Context
+	Req dto.MarkStorySeenRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.MarkStorySeenRequest
+	}
+	mock.lockMarkSeen.RLock()
+	calls = mock.calls.MarkSeen
+	mock.lockMarkSeen.RUnlock()
 	return calls
 }

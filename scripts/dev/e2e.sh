@@ -65,11 +65,32 @@ log "waiting for the API"
 wait_http "${BASE}/swagger/index.html" "webserver" 180
 
 # run-all reports success once the sessions start, even if one of them panics a
-# moment later, so confirm all four are still alive before running the suite.
-if [[ $(tuistory sessions 2>/dev/null | grep -c 'alive') -lt 4 ]]; then
-	log "a server died during startup; restarting once"
+# moment later. The startup collector probe logs a success line only after the
+# worker got past it, so that line is the real "worker is consuming" signal.
+wait_startup_probe() {
+	local logfile=$1 name=$2 tries=${3:-150}
+	for ((i = 1; i <= tries; i++)); do
+		if grep -q 'Successfully sent manual trace' "$logfile" 2>/dev/null; then
+			echo "    ${name} ready"
+			return 0
+		fi
+		if grep -q 'ValidateAbleToExportSpan' "$logfile" 2>/dev/null; then
+			echo "    ${name} panicked during startup" >&2
+			return 1
+		fi
+		sleep 1
+	done
+	echo "    ${name} did not finish startup" >&2
+	return 1
+}
+
+if ! wait_startup_probe logs/workerconsumer_log.jsonl workerconsumer \
+	|| ! wait_startup_probe logs/workerproducer_log.jsonl workerproducer; then
+	log "a worker died during startup; restarting once"
 	make run-all
 	wait_http "${BASE}/swagger/index.html" "webserver" 180
+	wait_startup_probe logs/workerconsumer_log.jsonl workerconsumer
+	wait_startup_probe logs/workerproducer_log.jsonl workerproducer
 fi
 
 # A webserver left over from an older run keeps its own copy of the config (and

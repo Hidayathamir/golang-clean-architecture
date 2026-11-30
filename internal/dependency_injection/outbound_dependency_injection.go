@@ -79,6 +79,7 @@ type Repositories struct {
 	IdempotencyRepository  repository.IdempotencyRepository
 	ChatRepository         repository.ChatRepository
 	StoryRepository        repository.StoryRepository
+	StoryViewRepository    repository.StoryViewRepository
 	SavedRepository        repository.SavedRepository
 	HashtagRepository      repository.HashtagRepository
 }
@@ -135,6 +136,9 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 	var storyRepository repository.StoryRepository
 	storyRepository = repository.NewStoryRepository(cfg)
 	storyRepository = repository.NewStoryRepositoryMwLogger(storyRepository)
+	var storyViewRepository repository.StoryViewRepository
+	storyViewRepository = repository.NewStoryViewRepository(cfg)
+	storyViewRepository = repository.NewStoryViewRepositoryMwLogger(storyViewRepository)
 
 	var savedRepository repository.SavedRepository
 	savedRepository = repository.NewSavedRepository(cfg)
@@ -158,6 +162,7 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 		IdempotencyRepository:  idempotencyRepository,
 		ChatRepository:         chatRepository,
 		StoryRepository:        storyRepository,
+		StoryViewRepository:    storyViewRepository,
 		SavedRepository:        savedRepository,
 		HashtagRepository:      hashtagRepository,
 	}

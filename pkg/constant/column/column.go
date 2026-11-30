@@ -93,4 +93,6 @@ const (
 	TaggedUserID      Column = "tagged_user_id"
 	X                 Column = "x"
 	Y                 Column = "y"
+	StoryID           Column = "story_id"
+	ViewerUserID      Column = "viewer_user_id"
 )

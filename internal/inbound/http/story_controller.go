@@ -114,6 +114,79 @@ func (c *StoryController) GetByUserID(ctx *fiber.Ctx) error {
 	return response.Data(ctx, http.StatusOK, res)
 }
 
+// MarkSeen godoc
+//
+//	@Summary		Mark a story seen
+//	@Description	Records the caller as a viewer of the story. Idempotent — repeating it changes nothing. A no-op for the story's author, and only active stories can be marked.
+//	@Tags			stories
+//	@Produce		json
+//	@Param			id	path	int	true	"Story ID"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[string]
+//	@Router			/api/stories/{id}/_seen [post]
+func (c *StoryController) MarkSeen(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	storyID, err := strconv.ParseInt(ctx.Params("id"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*StoryController).MarkSeen")
+	}
+
+	req := dto.MarkStorySeenRequest{
+		ID: storyID,
+	}
+	err = c.Usecase.MarkSeen(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*StoryController).MarkSeen")
+	}
+	return response.Data(ctx, http.StatusOK, "ok")
+}
+
+// GetViewers godoc
+//
+//	@Summary		List story viewers
+//	@Description	Who has seen the story, newest view first. Only the story's author may read it.
+//	@Tags			stories
+//	@Produce		json
+//	@Param			id		path	int		true	"Story ID"
+//	@Param			limit	query	int		false	"Page size (default 20, max 100)"
+//	@Param			cursor	query	string	false	"Opaque cursor from the previous page; empty for the first page"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.StoryViewerResponseList]
+//	@Router			/api/stories/{id}/viewers [get]
+func (c *StoryController) GetViewers(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	storyID, err := strconv.ParseInt(ctx.Params("id"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*StoryController).GetViewers")
+	}
+
+	req := dto.StoryViewersRequest{
+		StoryID: storyID,
+	}
+	err = ctx.QueryParser(&req.Page)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*StoryController).GetViewers")
+	}
+
+	res, err := c.Usecase.GetViewers(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*StoryController).GetViewers")
+	}
+	return response.Data(ctx, http.StatusOK, res)
+}
+
 // Delete godoc
 //
 //	@Summary		Delete story

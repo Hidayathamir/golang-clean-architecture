@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/storyusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -63,4 +64,33 @@ func TestStoryUsecaseImpl_GetByUserID_Fail_Repository(t *testing.T) {
 	_, err := u.GetByUserID(context.Background(), dto.GetUserStoriesRequest{UserID: 3})
 
 	require.NotNil(t, err)
+}
+
+func TestStoryUsecaseImpl_GetByUserID_Success_SeenFlag(t *testing.T) {
+	storyRepository := &mock.StoryRepositoryMock{}
+	storyViewRepository := &mock.StoryViewRepositoryMock{}
+	u := &storyusecase.StoryUsecaseImpl{
+		StoryRepository:     storyRepository,
+		StoryViewRepository: storyViewRepository,
+	}
+
+	now := time.Now()
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time) error {
+		*storyList = entity.StoryList{
+			{ID: 2, UserID: 3, ImageURL: "url-2", ExpiresAt: now.Add(time.Hour)},
+			{ID: 1, UserID: 3, ImageURL: "url-1", ExpiresAt: now.Add(time.Hour)},
+		}
+		return nil
+	}
+	storyViewRepository.FindSeenStoryIDsByViewerIDFunc = func(ctx context.Context, db *gorm.DB, storyIDs []int64, viewerID int64) ([]int64, error) {
+		require.Equal(t, int64(7), viewerID)
+		return []int64{1}, nil
+	}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
+	res, err := u.GetByUserID(ctx, dto.GetUserStoriesRequest{UserID: 3})
+	require.Nil(t, err)
+	require.Len(t, res.Stories, 2)
+	require.False(t, res.Stories[0].Seen)
+	require.True(t, res.Stories[1].Seen)
 }
