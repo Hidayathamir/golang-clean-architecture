@@ -20,3 +20,15 @@ func EntityStoryListToDtoStoryResponseList(storyList entity.StoryList, res *dto.
 		*res = append(*res, storyRes)
 	}
 }
+
+func EntityStoryViewerListToDtoStoryViewerResponseList(storyViewerList entity.StoryViewerList, res *dto.StoryViewerResponseList) {
+	for _, viewer := range storyViewerList {
+		*res = append(*res, dto.StoryViewerResponse{
+			UserID:    viewer.UserID,
+			Username:  viewer.Username,
+			Name:      viewer.Name,
+			AvatarURL: viewer.AvatarURL,
+			SeenAt:    viewer.SeenAt,
+		})
+	}
+}

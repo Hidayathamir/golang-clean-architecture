@@ -90,4 +90,6 @@ const (
 	EmailVerifiedAt   Column = "email_verified_at"
 	VerificationToken Column = "verification_token"
 	HashtagID         Column = "hashtag_id"
+	StoryID           Column = "story_id"
+	ViewerUserID      Column = "viewer_user_id"
 )

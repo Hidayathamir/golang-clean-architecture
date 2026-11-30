@@ -63,6 +63,34 @@ func (u *StoryUsecaseMwLogger) GetByUserID(ctx context.Context, req dto.GetUserS
 	return res, err
 }
 
+func (u *StoryUsecaseMwLogger) MarkSeen(ctx context.Context, req dto.MarkStorySeenRequest) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := u.Next.MarkSeen(ctx, req)
+
+	telemetry.RecordError(span, err)
+	fields := logrus.Fields{
+		"req": req,
+	}
+	logkit.LogMw(ctx, fields, err)
+	return err
+}
+
+func (u *StoryUsecaseMwLogger) GetViewers(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.GetViewers(ctx, req)
+
+	telemetry.RecordError(span, err)
+	fields := logrus.Fields{
+		"req": req,
+	}
+	logkit.LogMw(ctx, fields, err)
+	return res, err
+}
+
 func (u *StoryUsecaseMwLogger) Delete(ctx context.Context, req dto.DeleteStoryRequest) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

@@ -8,6 +8,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 )
@@ -27,6 +28,14 @@ func (u *StoryUsecaseImpl) GetByUserID(ctx context.Context, req dto.GetUserStori
 
 	res := dto.StoryResponseList{}
 	converter.EntityStoryListToDtoStoryResponseList(storyList, &res)
+
+	seen, err := u.seenStoryIDs(ctx, ctxuserauth.Get(ctx), storyList)
+	if err != nil {
+		return dto.UserStoriesResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).GetByUserID")
+	}
+	for i := range res {
+		_, res[i].Seen = seen[res[i].ID]
+	}
 
 	return dto.UserStoriesResponse{Stories: res}, nil
 }
