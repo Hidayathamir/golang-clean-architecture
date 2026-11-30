@@ -104,4 +104,12 @@ func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Contr
 		chats.Get("/_unread_count", controllers.ChatController.UnreadCount)
 		chats.Get("/:userId", controllers.ChatController.GetThread)
 	}
+
+	stories := router.Group("/stories")
+	{
+		stories.Post("", controllers.StoryController.Create)
+		stories.Get("", controllers.StoryController.List)
+		stories.Get("/:userId", controllers.StoryController.GetByUserID)
+		stories.Delete("/:id", controllers.StoryController.Delete)
+	}
 }

@@ -235,6 +235,7 @@ func requireNil(t *testing.T, f func() error) {
 
 func ClearAll() {
 	WaitForAsyncEventsToDrain()
+	ClearStories()
 	ClearComments()
 	ClearLikes()
 	ClearImages()
@@ -320,6 +321,13 @@ func ClearImages() {
 	err := db.Unscoped().Where("id is not null").Delete(&entity.Image{}).Error
 	if err != nil {
 		logkit.Logger.Panicf("Failed clear image data : %+v", err)
+	}
+}
+
+func ClearStories() {
+	err := db.Unscoped().Where("id is not null").Delete(&entity.Story{}).Error
+	if err != nil {
+		logkit.Logger.Panicf("Failed clear story data : %+v", err)
 	}
 }
 

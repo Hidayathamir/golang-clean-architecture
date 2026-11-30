@@ -76,7 +76,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	}
 
 	userAuth := ctxuserauth.Get(ctx)
-	if userAuth == nil || userAuth.Username == "" || !isUploadKeyOwnedBy(req.Key, userAuth.Username) {
+	if userAuth == nil || userAuth.Username == "" || !s3key.OwnedBy(req.Key, userAuth.Username) {
 		err := errors.New("upload key does not belong to the authenticated user")
 		err = errkit.SetCode(err, http.StatusForbidden)
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
@@ -152,27 +152,4 @@ func (u *ImageUsecaseImpl) confirmedImageByURL(ctx context.Context, url string, 
 	converter.EntityImageToDtoImageResponse(existing, &res)
 
 	return res, nil
-}
-
-// isUploadKeyOwnedBy reports whether an object key sits directly under the
-// caller's own namespace. The first path segment is compared for equality
-// rather than by string prefix, so a username that is a prefix of another
-// ("vic" and "victim") cannot authorise a key that belongs to someone else.
-// Dot and empty segments are refused as well: a key such as
-// "victim/../other/x.png" passes a first-segment test yet resolves elsewhere
-// once an HTTP client normalises it.
-func isUploadKeyOwnedBy(key string, username string) bool {
-	segments := strings.Split(key, "/")
-	if len(segments) < 2 {
-		return false
-	}
-	if segments[0] != username {
-		return false
-	}
-	for _, segment := range segments {
-		if segment == "" || segment == "." || segment == ".." {
-			return false
-		}
-	}
-	return true
 }

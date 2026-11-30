@@ -17,6 +17,7 @@ type Controllers struct {
 	NotificationHandler    *websocket.NotificationHandler
 	NotificationSubscriber *websocket.NotificationSubscriber
 	ChatController         *http.ChatController
+	StoryController        *http.StoryController
 }
 
 type Hubs struct {
@@ -36,6 +37,7 @@ func SetupControllers(cfg *config.Config, redisClient *redis.Client, hubs *Hubs,
 	notificationHandler := websocket.NewNotificationHandler(hubs.NotificationHub, usecases.UserUsecase)
 	notificationSubscriber := websocket.NewNotificationSubscriber(redisClient, hubs.NotificationHub)
 	chatController := http.NewChatController(cfg, usecases.ChatUsecase)
+	storyController := http.NewStoryController(cfg, usecases.StoryUsecase)
 	return &Controllers{
 		UserController:         userController,
 		ImageController:        imageController,
@@ -43,6 +45,7 @@ func SetupControllers(cfg *config.Config, redisClient *redis.Client, hubs *Hubs,
 		NotificationHandler:    notificationHandler,
 		NotificationSubscriber: notificationSubscriber,
 		ChatController:         chatController,
+		StoryController:        storyController,
 	}
 }
 

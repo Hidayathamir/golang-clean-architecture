@@ -11,4 +11,5 @@ const (
 	MessageIdempotency = "message_idempotency"
 	Notification       = "notifications"
 	Chat               = "chats"
+	Story              = "stories"
 )

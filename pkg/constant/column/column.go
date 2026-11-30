@@ -24,6 +24,11 @@ func (c Column) InSubquery(subquery any) (string, any) {
 	return string(c) + " IN (?)", subquery
 }
 
+// Gt returns a "<column> > ?" predicate.
+func (c Column) Gt(value any) (string, any) {
+	return string(c) + " > ?", value
+}
+
 // IsNull returns a "<column> IS NULL" predicate.
 func (c Column) IsNull() string {
 	return string(c) + " IS NULL"
@@ -50,6 +55,8 @@ const (
 	FollowerID        Column = "follower_id"
 	FollowingID       Column = "following_id"
 	URL               Column = "url"
+	ImageURL          Column = "image_url"
+	ExpiresAt         Column = "expires_at"
 	Caption           Column = "caption"
 	LikeCount         Column = "like_count"
 	CommentCount      Column = "comment_count"

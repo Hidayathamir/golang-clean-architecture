@@ -1,0 +1,66 @@
+package storyusecase_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/storyusecase"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+)
+
+var errDB = errors.New("db failed")
+
+func TestStoryUsecaseImpl_GetByUserID_Success(t *testing.T) {
+	storyRepository := &mock.StoryRepositoryMock{}
+
+	u := &storyusecase.StoryUsecaseImpl{
+		StoryRepository: storyRepository,
+	}
+
+	now := time.Now()
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time) error {
+		require.Equal(t, int64(3), userID)
+		require.WithinDuration(t, now, nowArg, time.Minute)
+		*storyList = entity.StoryList{
+			{ID: 2, UserID: 3, ImageURL: "url-2", ExpiresAt: now.Add(time.Hour)},
+			{ID: 1, UserID: 3, ImageURL: "url-1", ExpiresAt: now.Add(time.Hour)},
+		}
+		return nil
+	}
+
+	res, err := u.GetByUserID(context.Background(), dto.GetUserStoriesRequest{UserID: 3})
+
+	require.Nil(t, err)
+	require.Len(t, res.Stories, 2)
+	require.Equal(t, int64(2), res.Stories[0].ID)
+	require.Equal(t, "url-1", res.Stories[1].ImageURL)
+}
+
+func TestStoryUsecaseImpl_GetByUserID_Fail_ValidateStruct(t *testing.T) {
+	u := &storyusecase.StoryUsecaseImpl{}
+
+	_, err := u.GetByUserID(context.Background(), dto.GetUserStoriesRequest{})
+
+	require.NotNil(t, err)
+}
+
+func TestStoryUsecaseImpl_GetByUserID_Fail_Repository(t *testing.T) {
+	storyRepository := &mock.StoryRepositoryMock{}
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time) error {
+		return errDB
+	}
+
+	u := &storyusecase.StoryUsecaseImpl{
+		StoryRepository: storyRepository,
+	}
+
+	_, err := u.GetByUserID(context.Background(), dto.GetUserStoriesRequest{UserID: 3})
+
+	require.NotNil(t, err)
+}
