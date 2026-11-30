@@ -15,9 +15,36 @@ type StoryResponse struct {
 	ImageURL  string    `json:"image_url"`
 	CreatedAt time.Time `json:"created_at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Seen      bool      `json:"seen"`
 }
 
 type StoryResponseList []StoryResponse
+
+// MarkStorySeenRequest is the input for POST /api/stories/:id/_seen. The caller
+// comes from the auth context.
+type MarkStorySeenRequest struct {
+	ID int64 `json:"-" validate:"required"`
+}
+
+// StoryViewersRequest is the input for GET /api/stories/:id/viewers. The story
+// comes from the path; Page carries the cursor pagination input.
+type StoryViewersRequest struct {
+	StoryID int64 `validate:"required"`
+	Page    PageRequest
+}
+
+// StoryViewerResponse is one viewer of a story and when they saw it.
+type StoryViewerResponse struct {
+	UserID    int64     `json:"user_id"`
+	Username  string    `json:"username"`
+	Name      string    `json:"name"`
+	AvatarURL string    `json:"avatar_url"`
+	SeenAt    time.Time `json:"seen_at"`
+}
+
+type StoryViewerResponseList []StoryViewerResponse
+
+type StoryViewersResponse = CursorPage[StoryViewerResponseList]
 
 // StoryGroup is one author's active stories, newest first.
 type StoryGroup struct {

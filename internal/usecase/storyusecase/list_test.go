@@ -16,11 +16,13 @@ import (
 
 func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
+	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
-		StoryRepository: storyRepository,
-		UserRepository:  userRepository,
+		StoryRepository:     storyRepository,
+		StoryViewRepository: storyViewRepository,
+		UserRepository:      userRepository,
 	}
 
 	now := time.Now()
@@ -33,6 +35,11 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 			{ID: 1, UserID: 9, ImageURL: "url-1", ExpiresAt: now.Add(time.Hour)},
 		}
 		return nil
+	}
+	storyViewRepository.FindSeenStoryIDsByViewerIDFunc = func(ctx context.Context, db *gorm.DB, storyIDs []int64, viewerID int64) ([]int64, error) {
+		require.Equal(t, int64(7), viewerID)
+		require.ElementsMatch(t, []int64{3, 2, 1}, storyIDs)
+		return []int64{3}, nil
 	}
 
 	var requestedIDs []int64
@@ -62,6 +69,10 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 	require.Equal(t, int64(9), res.Groups[1].UserID)
 	require.Equal(t, "nine", res.Groups[1].Username)
 	require.Len(t, res.Groups[1].Stories, 1)
+
+	require.True(t, res.Groups[0].Stories[0].Seen)
+	require.False(t, res.Groups[0].Stories[1].Seen)
+	require.False(t, res.Groups[1].Stories[0].Seen)
 }
 
 func TestStoryUsecaseImpl_List_Success_NoStories(t *testing.T) {

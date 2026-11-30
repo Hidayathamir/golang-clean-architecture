@@ -13,6 +13,7 @@ const (
 	Notification       = "notifications"
 	Chat               = "chats"
 	Story              = "stories"
+	StoryView          = "story_views"
 	SavedPost          = "saved_posts"
 	Hashtag            = "hashtags"
 	ImageHashtag       = "image_hashtags"

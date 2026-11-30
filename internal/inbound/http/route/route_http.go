@@ -115,6 +115,8 @@ func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Contr
 	{
 		stories.Post("", controllers.StoryController.Create)
 		stories.Get("", controllers.StoryController.List)
+		stories.Post("/:id/_seen", controllers.StoryController.MarkSeen)
+		stories.Get("/:id/viewers", controllers.StoryController.GetViewers)
 		stories.Get("/:userId", controllers.StoryController.GetByUserID)
 		stories.Delete("/:id", controllers.StoryController.Delete)
 	}

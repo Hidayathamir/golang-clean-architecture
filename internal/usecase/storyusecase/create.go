@@ -66,6 +66,9 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 
 	res := dto.StoryResponse{}
 	converter.EntityStoryToDtoStoryResponse(story, &res)
+	// The author never gets a view row for their own story, so it is seen by
+	// definition — otherwise their just-posted story would look unwatched.
+	res.Seen = true
 
 	return res, nil
 }

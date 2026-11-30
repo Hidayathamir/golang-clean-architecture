@@ -35,6 +35,11 @@ func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.Sto
 		return res, nil
 	}
 
+	seen, err := u.seenStoryIDs(ctx, ctxuserauth.Get(ctx), storyList)
+	if err != nil {
+		return dto.StoriesResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).groupByUser")
+	}
+
 	userIDs := []int64{}
 	seenUserID := map[int64]struct{}{}
 	for _, story := range storyList {
@@ -46,7 +51,7 @@ func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.Sto
 	}
 
 	userList := entity.UserList{}
-	err := u.UserRepository.FindByIDs(ctx, u.DB, &userList, userIDs)
+	err = u.UserRepository.FindByIDs(ctx, u.DB, &userList, userIDs)
 	if err != nil {
 		return dto.StoriesResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).groupByUser")
 	}
@@ -70,6 +75,7 @@ func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.Sto
 
 		storyRes := dto.StoryResponse{}
 		converter.EntityStoryToDtoStoryResponse(story, &storyRes)
+		_, storyRes.Seen = seen[story.ID]
 		res.Groups[groupIndex].Stories = append(res.Groups[groupIndex].Stories, storyRes)
 	}
 
