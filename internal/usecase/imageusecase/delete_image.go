@@ -51,6 +51,11 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 		}
 
+		err = u.ImageTagRepository.DeleteByImageID(ctx, tx, image.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
+		}
+
 		removeReq := dto.RemoveImageHashtagsRequest{ImageID: image.ID}
 		err = u.HashtagUsecase.RemoveImageHashtags(ctx, tx, removeReq)
 		if err != nil {
@@ -72,6 +77,11 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	err = u.syncTagNotifications(ctx, image.ID, userAuth.ID, nil)
 	if err != nil {
 		return err
 	}

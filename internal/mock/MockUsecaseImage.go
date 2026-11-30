@@ -56,6 +56,9 @@ var _ imageusecase.ImageUsecase = &ImageUsecaseMock{}
 //			GetLikeFunc: func(ctx context.Context, req dto.GetLikeRequest) (dto.LikesResponse, error) {
 //				panic("mock out the GetLike method")
 //			},
+//			GetTaggedImagesFunc: func(ctx context.Context, req dto.TaggedImagesRequest) (dto.TaggedImagesResponse, error) {
+//				panic("mock out the GetTaggedImages method")
+//			},
 //			GetUserImagesFunc: func(ctx context.Context, req dto.UserImagesRequest) (dto.UserImagesResponse, error) {
 //				panic("mock out the GetUserImages method")
 //			},
@@ -140,6 +143,9 @@ type ImageUsecaseMock struct {
 
 	// GetLikeFunc mocks the GetLike method.
 	GetLikeFunc func(ctx context.Context, req dto.GetLikeRequest) (dto.LikesResponse, error)
+
+	// GetTaggedImagesFunc mocks the GetTaggedImages method.
+	GetTaggedImagesFunc func(ctx context.Context, req dto.TaggedImagesRequest) (dto.TaggedImagesResponse, error)
 
 	// GetUserImagesFunc mocks the GetUserImages method.
 	GetUserImagesFunc func(ctx context.Context, req dto.UserImagesRequest) (dto.UserImagesResponse, error)
@@ -269,6 +275,13 @@ type ImageUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.GetLikeRequest
 		}
+		// GetTaggedImages holds details about calls to the GetTaggedImages method.
+		GetTaggedImages []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.TaggedImagesRequest
+		}
 		// GetUserImages holds details about calls to the GetUserImages method.
 		GetUserImages []struct {
 			// Ctx is the ctx argument value.
@@ -380,6 +393,7 @@ type ImageUsecaseMock struct {
 	lockGetFeed                      sync.RWMutex
 	lockGetImage                     sync.RWMutex
 	lockGetLike                      sync.RWMutex
+	lockGetTaggedImages              sync.RWMutex
 	lockGetUserImages                sync.RWMutex
 	lockLike                         sync.RWMutex
 	lockLikeComment                  sync.RWMutex
@@ -825,6 +839,42 @@ func (mock *ImageUsecaseMock) GetLikeCalls() []struct {
 	mock.lockGetLike.RLock()
 	calls = mock.calls.GetLike
 	mock.lockGetLike.RUnlock()
+	return calls
+}
+
+// GetTaggedImages calls GetTaggedImagesFunc.
+func (mock *ImageUsecaseMock) GetTaggedImages(ctx context.Context, req dto.TaggedImagesRequest) (dto.TaggedImagesResponse, error) {
+	if mock.GetTaggedImagesFunc == nil {
+		panic("ImageUsecaseMock.GetTaggedImagesFunc: method is nil but ImageUsecase.GetTaggedImages was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.TaggedImagesRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockGetTaggedImages.Lock()
+	mock.calls.GetTaggedImages = append(mock.calls.GetTaggedImages, callInfo)
+	mock.lockGetTaggedImages.Unlock()
+	return mock.GetTaggedImagesFunc(ctx, req)
+}
+
+// GetTaggedImagesCalls gets all the calls that were made to GetTaggedImages.
+// Check the length with:
+//
+//	len(mockedImageUsecase.GetTaggedImagesCalls())
+func (mock *ImageUsecaseMock) GetTaggedImagesCalls() []struct {
+	Ctx context.Context
+	Req dto.TaggedImagesRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.TaggedImagesRequest
+	}
+	mock.lockGetTaggedImages.RLock()
+	calls = mock.calls.GetTaggedImages
+	mock.lockGetTaggedImages.RUnlock()
 	return calls
 }
 

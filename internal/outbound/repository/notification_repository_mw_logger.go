@@ -163,3 +163,57 @@ func (r *NotificationRepositoryMwLogger) DeleteMentionsExceptUsers(ctx context.C
 	logkit.LogMw(ctx, fields, err)
 	return err
 }
+
+func (r *NotificationRepositoryMwLogger) FindTaggedUserIDsByImageID(ctx context.Context, db *gorm.DB, imageID int64) ([]int64, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	userIDs, err := retrykit.DBRetryWithData(ctx, func() ([]int64, error) {
+		return r.Next.FindTaggedUserIDsByImageID(ctx, db, imageID)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"image":    imageID,
+		"user_ids": userIDs,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return userIDs, err
+}
+
+func (r *NotificationRepositoryMwLogger) CreateTagIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	inserted, err := retrykit.DBRetryWithData(ctx, func() (bool, error) {
+		return r.Next.CreateTagIfAbsent(ctx, db, notification)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"notification": notification,
+		"inserted":     inserted,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return inserted, err
+}
+
+func (r *NotificationRepositoryMwLogger) DeleteTagsExceptUsers(ctx context.Context, db *gorm.DB, imageID int64, keepUserIDs []int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.DeleteTagsExceptUsers(ctx, db, imageID, keepUserIDs)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"image":         imageID,
+		"keep_user_ids": keepUserIDs,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}

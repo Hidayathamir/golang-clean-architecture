@@ -27,5 +27,10 @@ func (u *ImageUsecaseImpl) GetImage(ctx context.Context, req dto.GetImageRequest
 	res := dto.ImageResponse{}
 	converter.EntityImageToDtoImageResponse(image, &res)
 
+	res.TaggedUsers, err = u.findTaggedUsers(ctx, image.ID)
+	if err != nil {
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetImage")
+	}
+
 	return res, nil
 }

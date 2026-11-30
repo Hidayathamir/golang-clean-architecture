@@ -246,3 +246,28 @@ func KGoRecordListToDtoBatchUpdateImageLikeCountRequest(ctx context.Context, rec
 		req.ImageIncreaseLikeCountList = append(req.ImageIncreaseLikeCountList, object)
 	}
 }
+
+// EntityImageTagListAndUserListToDtoTaggedUserResponseList maps tags in tag
+// order, joining each to its user. Tags whose user is missing are skipped.
+func EntityImageTagListAndUserListToDtoTaggedUserResponseList(tagList entity.ImageTagList, userList entity.UserList, res *dto.TaggedUserResponseList) {
+	usersByID := make(map[int64]entity.User, len(userList))
+	for _, user := range userList {
+		usersByID[user.ID] = user
+	}
+
+	*res = make(dto.TaggedUserResponseList, 0, len(tagList))
+	for _, tag := range tagList {
+		user, ok := usersByID[tag.TaggedUserID]
+		if !ok {
+			continue
+		}
+		*res = append(*res, dto.TaggedUserResponse{
+			UserID:    user.ID,
+			Username:  user.Username,
+			Name:      user.Name,
+			AvatarURL: user.AvatarURL,
+			X:         tag.X,
+			Y:         tag.Y,
+		})
+	}
+}

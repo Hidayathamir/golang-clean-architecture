@@ -7,16 +7,40 @@ import (
 )
 
 type ImageResponse struct {
-	ID           int64          `json:"id"`
-	UserID       int64          `json:"user_id"`
-	Caption      string         `json:"caption"`
-	URL          string         `json:"url"`
-	LikeCount    int            `json:"like_count"`
-	CommentCount int            `json:"comment_count"`
-	CreatedAt    time.Time      `json:"created_at"`
-	UpdatedAt    time.Time      `json:"updated_at"`
-	DeletedAt    gorm.DeletedAt `json:"deleted_at"`
+	ID           int64                  `json:"id"`
+	UserID       int64                  `json:"user_id"`
+	Caption      string                 `json:"caption"`
+	URL          string                 `json:"url"`
+	LikeCount    int                    `json:"like_count"`
+	CommentCount int                    `json:"comment_count"`
+	TaggedUsers  TaggedUserResponseList `json:"tagged_users"`
+	CreatedAt    time.Time              `json:"created_at"`
+	UpdatedAt    time.Time              `json:"updated_at"`
+	DeletedAt    gorm.DeletedAt         `json:"deleted_at"`
 }
+
+// TaggedUserResponse is one user tagged in an image, with the optional
+// normalized position of the tag marker.
+type TaggedUserResponse struct {
+	UserID    int64    `json:"user_id"`
+	Username  string   `json:"username"`
+	Name      string   `json:"name"`
+	AvatarURL string   `json:"avatar_url"`
+	X         *float64 `json:"x"`
+	Y         *float64 `json:"y"`
+}
+
+type TaggedUserResponseList []TaggedUserResponse
+
+// ImageTagInput is one tagged user in a create/update request. Coordinates are
+// optional and normalized to 0..1 of the image bounds.
+type ImageTagInput struct {
+	UserID int64    `json:"user_id" validate:"required,gt=0"`
+	X      *float64 `json:"x"       validate:"omitempty,min=0,max=1"`
+	Y      *float64 `json:"y"       validate:"omitempty,min=0,max=1"`
+}
+
+type ImageTagInputList []ImageTagInput
 
 // PresignUploadImageRequest is the JSON body for POST /api/images. It starts a
 // client-side upload: the server returns a short-lived presigned S3 PUT URL
@@ -40,8 +64,10 @@ type PresignUploadImageResponse struct {
 // ConfirmUploadImageRequest finalizes a client-side upload after the bytes have
 // landed in S3. The key is the one returned by the presign step.
 type ConfirmUploadImageRequest struct {
-	Key     string `json:"key"     validate:"required,max=1024"`
-	Caption string `json:"caption" validate:"omitempty,max=2200"`
+	Key           string            `json:"key"             validate:"required,max=1024"`
+	Caption       string            `json:"caption"         validate:"omitempty,max=2200"`
+	TaggedUserIDs []int64           `json:"tagged_user_ids" validate:"omitempty,max=50,dive,gt=0"`
+	Tags          ImageTagInputList `json:"tags"            validate:"omitempty,max=50,dive"`
 }
 
 type LikeImageRequest struct {
@@ -110,8 +136,10 @@ type DeleteImageRequest struct {
 // UpdateImageRequest is the input for PATCH /api/images/:imageId. The caller
 // (owner check) comes from the auth context.
 type UpdateImageRequest struct {
-	ID      int64  `json:"-"       validate:"required"`
-	Caption string `json:"caption" validate:"required,max=2200"`
+	ID            int64             `json:"-"               validate:"required"`
+	Caption       string            `json:"caption"         validate:"required,max=2200"`
+	TaggedUserIDs []int64           `json:"tagged_user_ids" validate:"omitempty,max=50,dive,gt=0"`
+	Tags          ImageTagInputList `json:"tags"            validate:"omitempty,max=50,dive"`
 }
 
 type CleanupDeletedImageStorageRequest struct {
@@ -189,6 +217,16 @@ type UserImagesRequest struct {
 
 // UserImagesResponse is the user's post grid page, newest first.
 type UserImagesResponse = CursorPage[ImageResponseList]
+
+// TaggedImagesRequest is the input for GET /api/users/:id/tagged. The target
+// user comes from the path; Page carries the cursor pagination input.
+type TaggedImagesRequest struct {
+	UserID int64 `validate:"required"`
+	Page   PageRequest
+}
+
+// TaggedImagesResponse is the photos the user is tagged in, newest first.
+type TaggedImagesResponse = CursorPage[ImageResponseList]
 
 // ExploreRequest is the input for GET /api/explore. Page carries the cursor
 // pagination input; discovery order is newest first.

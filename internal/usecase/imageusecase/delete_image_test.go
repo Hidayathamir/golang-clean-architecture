@@ -19,20 +19,34 @@ import (
 func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
+	imageTagRepository := &mock.ImageTagRepositoryMock{}
 	imageProducer := &mock.ImageProducerMock{}
 	imageSearch := &imageSearchFake{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:              gormDB,
-		ImageRepository: imageRepository,
-		ImageProducer:   imageProducer,
-		ImageSearch:     imageSearch,
+		DB:                 gormDB,
+		ImageRepository:    imageRepository,
+		ImageTagRepository: imageTagRepository,
+		ImageProducer:      imageProducer,
+		ImageSearch:        imageSearch,
+		NotifUsecase: &mock.NotifUsecaseMock{
+			SyncTagsFunc: func(ctx context.Context, req dto.SyncNotificationTagsRequest) error {
+				require.Equal(t, int64(5), req.ImageID)
+				require.Empty(t, req.UserIDs)
+				return nil
+			},
+		},
 		HashtagUsecase: &mock.HashtagUsecaseMock{
 			RemoveImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.RemoveImageHashtagsRequest) error {
 				require.Equal(t, int64(5), req.ImageID)
 				return nil
 			},
 		},
+	}
+
+	imageTagRepository.DeleteByImageIDFunc = func(ctx context.Context, db *gorm.DB, imageID int64) error {
+		require.Equal(t, int64(5), imageID)
+		return nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})

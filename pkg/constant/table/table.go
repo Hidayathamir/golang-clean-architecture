@@ -16,4 +16,5 @@ const (
 	SavedPost          = "saved_posts"
 	Hashtag            = "hashtags"
 	ImageHashtag       = "image_hashtags"
+	ImageTag           = "image_tags"
 )

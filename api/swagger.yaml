@@ -100,6 +100,16 @@ definitions:
       key:
         maxLength: 1024
         type: string
+      tagged_user_ids:
+        items:
+          type: integer
+        maxItems: 50
+        type: array
+      tags:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ImageTagInput'
+        maxItems: 50
+        type: array
     required:
     - key
     type: object
@@ -197,12 +207,31 @@ definitions:
         type: integer
       like_count:
         type: integer
+      tagged_users:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.TaggedUserResponse'
+        type: array
       updated_at:
         type: string
       url:
         type: string
       user_id:
         type: integer
+    type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.ImageTagInput:
+    properties:
+      user_id:
+        type: integer
+      x:
+        maximum: 1
+        minimum: 0
+        type: number
+      "y":
+        maximum: 1
+        minimum: 0
+        type: number
+    required:
+    - user_id
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.LikeImageRequest:
     properties:
@@ -416,6 +445,30 @@ definitions:
       user_id:
         type: integer
     type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.TaggedImagesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ImageResponse'
+        type: array
+      next_cursor:
+        type: string
+    type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.TaggedUserResponse:
+    properties:
+      avatar_url:
+        type: string
+      name:
+        type: string
+      user_id:
+        type: integer
+      username:
+        type: string
+      x:
+        type: number
+      "y":
+        type: number
+    type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.ThreadResponse:
     properties:
       data:
@@ -448,6 +501,16 @@ definitions:
       caption:
         maxLength: 2200
         type: string
+      tagged_user_ids:
+        items:
+          type: integer
+        maxItems: 50
+        type: array
+      tags:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ImageTagInput'
+        maxItems: 50
+        type: array
     required:
     - caption
     type: object
@@ -750,6 +813,17 @@ definitions:
   : properties:
       data:
         $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryResponse'
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.PageMetadata'
+    type: object
+  ? github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_TaggedImagesResponse
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.TaggedImagesResponse'
       error_detail:
         type: string
       error_message:
@@ -1849,6 +1923,35 @@ paths:
       security:
       - SimpleApiKeyAuth: []
       summary: Get user images
+      tags:
+      - images
+  /api/users/{id}/tagged:
+    get:
+      description: Get images the given user is tagged in, newest first (cursor paginated)
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque cursor from the previous page; empty for the first page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_TaggedImagesResponse'
+      security:
+      - SimpleApiKeyAuth: []
+      summary: Get user tagged photos
       tags:
       - images
 securityDefinitions:

@@ -24,6 +24,9 @@ type NotificationRepository interface {
 	FindMentionedUserIDsBySource(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64) ([]int64, error)
 	CreateMentionIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error)
 	DeleteMentionsExceptUsers(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64, keepUserIDs []int64) error
+	FindTaggedUserIDsByImageID(ctx context.Context, db *gorm.DB, imageID int64) ([]int64, error)
+	CreateTagIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error)
+	DeleteTagsExceptUsers(ctx context.Context, db *gorm.DB, imageID int64, keepUserIDs []int64) error
 }
 
 var _ NotificationRepository = &NotificationRepositoryImpl{}
@@ -160,6 +163,51 @@ func (r *NotificationRepositoryImpl) DeleteMentionsExceptUsers(ctx context.Conte
 	err := query.Delete(&entity.Notification{}).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*NotificationRepositoryImpl).DeleteMentionsExceptUsers")
+	}
+	return nil
+}
+
+func (r *NotificationRepositoryImpl) FindTaggedUserIDsByImageID(ctx context.Context, db *gorm.DB, imageID int64) ([]int64, error) {
+	whereType, argType := column.Type.Eq(entity.NotificationTypeTag)
+	whereImage, argImage := column.ImageID.Eq(imageID)
+
+	var userIDs []int64
+	err := db.WithContext(ctx).
+		Model(&entity.Notification{}).
+		Where(whereType, argType).
+		Where(whereImage, argImage).
+		Pluck(column.UserID.Str(), &userIDs).Error
+	if err != nil {
+		return nil, errkit.AddFuncName(err, "repository.(*NotificationRepositoryImpl).FindTaggedUserIDsByImageID")
+	}
+	return userIDs, nil
+}
+
+func (r *NotificationRepositoryImpl) CreateTagIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error) {
+	res := db.WithContext(ctx).
+		Clauses(clause.OnConflict{DoNothing: true}).
+		Create(notification)
+	if res.Error != nil {
+		return false, errkit.AddFuncName(res.Error, "repository.(*NotificationRepositoryImpl).CreateTagIfAbsent")
+	}
+	return res.RowsAffected > 0, nil
+}
+
+func (r *NotificationRepositoryImpl) DeleteTagsExceptUsers(ctx context.Context, db *gorm.DB, imageID int64, keepUserIDs []int64) error {
+	whereType, argType := column.Type.Eq(entity.NotificationTypeTag)
+	whereImage, argImage := column.ImageID.Eq(imageID)
+
+	query := db.WithContext(ctx).
+		Where(whereType, argType).
+		Where(whereImage, argImage)
+	if len(keepUserIDs) > 0 {
+		whereUser, argUser := column.UserID.NotIn(keepUserIDs)
+		query = query.Where(whereUser, argUser)
+	}
+
+	err := query.Delete(&entity.Notification{}).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*NotificationRepositoryImpl).DeleteTagsExceptUsers")
 	}
 	return nil
 }

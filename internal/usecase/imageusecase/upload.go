@@ -102,10 +102,20 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 		URL:     s3key.ImageURL(u.Cfg.GetAWSBaseEndpoint(), req.Key),
 	}
 
+	tags := imageTagsFromRequest(req.TaggedUserIDs, req.Tags)
+	taggedUserIDs := []int64{}
+
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.ImageRepository.Create(ctx, tx, &image)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+		}
+
+		if len(tags) > 0 {
+			taggedUserIDs, err = u.replaceImageTags(ctx, tx, image.ID, tags)
+			if err != nil {
+				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+			}
 		}
 
 		syncReq := dto.SyncImageHashtagsRequest{ImageID: image.ID, Caption: image.Caption}
@@ -139,6 +149,13 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 			return u.confirmedImageByURL(ctx, image.URL, dupErr)
 		}
 		return dto.ImageResponse{}, errkit.AddFuncName(dupErr, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+	}
+
+	if len(taggedUserIDs) > 0 {
+		err = u.syncTagNotifications(ctx, image.ID, userAuth.ID, taggedUserIDs)
+		if err != nil {
+			return dto.ImageResponse{}, err
+		}
 	}
 
 	res := dto.ImageResponse{}

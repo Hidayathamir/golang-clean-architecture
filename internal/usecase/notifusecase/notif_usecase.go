@@ -14,6 +14,7 @@ import (
 type NotifUsecase interface {
 	Notify(ctx context.Context, req dto.NotifyRequest) error
 	SyncMentions(ctx context.Context, req dto.SyncNotificationMentionsRequest) error
+	SyncTags(ctx context.Context, req dto.SyncNotificationTagsRequest) error
 	List(ctx context.Context, req dto.NotificationsRequest) (dto.NotificationsResponse, error)
 	MarkRead(ctx context.Context, req dto.MarkNotificationReadRequest) error
 	MarkAllRead(ctx context.Context) error

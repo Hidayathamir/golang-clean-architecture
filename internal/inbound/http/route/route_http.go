@@ -64,6 +64,7 @@ func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Contr
 		users.Post("/_follow", controllers.UserController.Follow)
 		users.Delete("/:id/follow", controllers.UserController.Unfollow)
 		users.Get("/:id/images", controllers.ImageController.GetUserImages)
+		users.Get("/:id/tagged", controllers.ImageController.GetTaggedImages)
 		users.Get("/:id/followers", controllers.UserController.GetFollowers)
 		users.Get("/:id/following", controllers.UserController.GetFollowings)
 		users.Get("/:id", controllers.UserController.GetProfile)

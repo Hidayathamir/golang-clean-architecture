@@ -18,10 +18,12 @@ import (
 func TestImageUsecaseImpl_GetImage_Success(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	ImageRepository := &mock.ImageRepositoryMock{}
+	ImageTagRepository := &mock.ImageTagRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:              gormDB,
-		ImageRepository: ImageRepository,
+		DB:                 gormDB,
+		ImageRepository:    ImageRepository,
+		ImageTagRepository: ImageTagRepository,
 	}
 
 	req := &dto.GetImageRequest{
@@ -34,15 +36,19 @@ func TestImageUsecaseImpl_GetImage_Success(t *testing.T) {
 		entityMoqParam.URL = "url"
 		return nil
 	}
+	ImageTagRepository.FindByImageIDFunc = func(ctx context.Context, db *gorm.DB, tagList *entity.ImageTagList, imageID int64) error {
+		return nil
+	}
 
 	res, err := u.GetImage(context.Background(), *req)
 
 	expected := dto.ImageResponse{
-		ID:        100,
-		UserID:    1,
-		URL:       "url",
-		CreatedAt: time.Time{},
-		UpdatedAt: time.Time{},
+		ID:          100,
+		UserID:      1,
+		URL:         "url",
+		TaggedUsers: dto.TaggedUserResponseList{},
+		CreatedAt:   time.Time{},
+		UpdatedAt:   time.Time{},
 	}
 
 	require.Equal(t, expected, res)

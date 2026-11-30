@@ -31,8 +31,14 @@ var _ repository.NotificationRepository = &NotificationRepositoryMock{}
 //			CreateMentionIfAbsentFunc: func(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error) {
 //				panic("mock out the CreateMentionIfAbsent method")
 //			},
+//			CreateTagIfAbsentFunc: func(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error) {
+//				panic("mock out the CreateTagIfAbsent method")
+//			},
 //			DeleteMentionsExceptUsersFunc: func(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64, keepUserIDs []int64) error {
 //				panic("mock out the DeleteMentionsExceptUsers method")
+//			},
+//			DeleteTagsExceptUsersFunc: func(ctx context.Context, db *gorm.DB, imageID int64, keepUserIDs []int64) error {
+//				panic("mock out the DeleteTagsExceptUsers method")
 //			},
 //			FindByIDFunc: func(ctx context.Context, db *gorm.DB, notification *entity.Notification, id int64) error {
 //				panic("mock out the FindByID method")
@@ -42,6 +48,9 @@ var _ repository.NotificationRepository = &NotificationRepositoryMock{}
 //			},
 //			FindMentionedUserIDsBySourceFunc: func(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64) ([]int64, error) {
 //				panic("mock out the FindMentionedUserIDsBySource method")
+//			},
+//			FindTaggedUserIDsByImageIDFunc: func(ctx context.Context, db *gorm.DB, imageID int64) ([]int64, error) {
+//				panic("mock out the FindTaggedUserIDsByImageID method")
 //			},
 //			MarkAllReadByUserIDFunc: func(ctx context.Context, db *gorm.DB, userID int64) (int64, error) {
 //				panic("mock out the MarkAllReadByUserID method")
@@ -65,8 +74,14 @@ type NotificationRepositoryMock struct {
 	// CreateMentionIfAbsentFunc mocks the CreateMentionIfAbsent method.
 	CreateMentionIfAbsentFunc func(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error)
 
+	// CreateTagIfAbsentFunc mocks the CreateTagIfAbsent method.
+	CreateTagIfAbsentFunc func(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error)
+
 	// DeleteMentionsExceptUsersFunc mocks the DeleteMentionsExceptUsers method.
 	DeleteMentionsExceptUsersFunc func(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64, keepUserIDs []int64) error
+
+	// DeleteTagsExceptUsersFunc mocks the DeleteTagsExceptUsers method.
+	DeleteTagsExceptUsersFunc func(ctx context.Context, db *gorm.DB, imageID int64, keepUserIDs []int64) error
 
 	// FindByIDFunc mocks the FindByID method.
 	FindByIDFunc func(ctx context.Context, db *gorm.DB, notification *entity.Notification, id int64) error
@@ -76,6 +91,9 @@ type NotificationRepositoryMock struct {
 
 	// FindMentionedUserIDsBySourceFunc mocks the FindMentionedUserIDsBySource method.
 	FindMentionedUserIDsBySourceFunc func(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64) ([]int64, error)
+
+	// FindTaggedUserIDsByImageIDFunc mocks the FindTaggedUserIDsByImageID method.
+	FindTaggedUserIDsByImageIDFunc func(ctx context.Context, db *gorm.DB, imageID int64) ([]int64, error)
 
 	// MarkAllReadByUserIDFunc mocks the MarkAllReadByUserID method.
 	MarkAllReadByUserIDFunc func(ctx context.Context, db *gorm.DB, userID int64) (int64, error)
@@ -112,6 +130,15 @@ type NotificationRepositoryMock struct {
 			// Notification is the notification argument value.
 			Notification *entity.Notification
 		}
+		// CreateTagIfAbsent holds details about calls to the CreateTagIfAbsent method.
+		CreateTagIfAbsent []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Notification is the notification argument value.
+			Notification *entity.Notification
+		}
 		// DeleteMentionsExceptUsers holds details about calls to the DeleteMentionsExceptUsers method.
 		DeleteMentionsExceptUsers []struct {
 			// Ctx is the ctx argument value.
@@ -122,6 +149,17 @@ type NotificationRepositoryMock struct {
 			SourceType string
 			// SourceID is the sourceID argument value.
 			SourceID int64
+			// KeepUserIDs is the keepUserIDs argument value.
+			KeepUserIDs []int64
+		}
+		// DeleteTagsExceptUsers holds details about calls to the DeleteTagsExceptUsers method.
+		DeleteTagsExceptUsers []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// ImageID is the imageID argument value.
+			ImageID int64
 			// KeepUserIDs is the keepUserIDs argument value.
 			KeepUserIDs []int64
 		}
@@ -164,6 +202,15 @@ type NotificationRepositoryMock struct {
 			// SourceID is the sourceID argument value.
 			SourceID int64
 		}
+		// FindTaggedUserIDsByImageID holds details about calls to the FindTaggedUserIDsByImageID method.
+		FindTaggedUserIDsByImageID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// ImageID is the imageID argument value.
+			ImageID int64
+		}
 		// MarkAllReadByUserID holds details about calls to the MarkAllReadByUserID method.
 		MarkAllReadByUserID []struct {
 			// Ctx is the ctx argument value.
@@ -188,10 +235,13 @@ type NotificationRepositoryMock struct {
 	lockCountUnreadByUserID          sync.RWMutex
 	lockCreate                       sync.RWMutex
 	lockCreateMentionIfAbsent        sync.RWMutex
+	lockCreateTagIfAbsent            sync.RWMutex
 	lockDeleteMentionsExceptUsers    sync.RWMutex
+	lockDeleteTagsExceptUsers        sync.RWMutex
 	lockFindByID                     sync.RWMutex
 	lockFindByUserID                 sync.RWMutex
 	lockFindMentionedUserIDsBySource sync.RWMutex
+	lockFindTaggedUserIDsByImageID   sync.RWMutex
 	lockMarkAllReadByUserID          sync.RWMutex
 	lockMarkReadByID                 sync.RWMutex
 }
@@ -316,6 +366,46 @@ func (mock *NotificationRepositoryMock) CreateMentionIfAbsentCalls() []struct {
 	return calls
 }
 
+// CreateTagIfAbsent calls CreateTagIfAbsentFunc.
+func (mock *NotificationRepositoryMock) CreateTagIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error) {
+	if mock.CreateTagIfAbsentFunc == nil {
+		panic("NotificationRepositoryMock.CreateTagIfAbsentFunc: method is nil but NotificationRepository.CreateTagIfAbsent was just called")
+	}
+	callInfo := struct {
+		Ctx          context.Context
+		Db           *gorm.DB
+		Notification *entity.Notification
+	}{
+		Ctx:          ctx,
+		Db:           db,
+		Notification: notification,
+	}
+	mock.lockCreateTagIfAbsent.Lock()
+	mock.calls.CreateTagIfAbsent = append(mock.calls.CreateTagIfAbsent, callInfo)
+	mock.lockCreateTagIfAbsent.Unlock()
+	return mock.CreateTagIfAbsentFunc(ctx, db, notification)
+}
+
+// CreateTagIfAbsentCalls gets all the calls that were made to CreateTagIfAbsent.
+// Check the length with:
+//
+//	len(mockedNotificationRepository.CreateTagIfAbsentCalls())
+func (mock *NotificationRepositoryMock) CreateTagIfAbsentCalls() []struct {
+	Ctx          context.Context
+	Db           *gorm.DB
+	Notification *entity.Notification
+} {
+	var calls []struct {
+		Ctx          context.Context
+		Db           *gorm.DB
+		Notification *entity.Notification
+	}
+	mock.lockCreateTagIfAbsent.RLock()
+	calls = mock.calls.CreateTagIfAbsent
+	mock.lockCreateTagIfAbsent.RUnlock()
+	return calls
+}
+
 // DeleteMentionsExceptUsers calls DeleteMentionsExceptUsersFunc.
 func (mock *NotificationRepositoryMock) DeleteMentionsExceptUsers(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64, keepUserIDs []int64) error {
 	if mock.DeleteMentionsExceptUsersFunc == nil {
@@ -361,6 +451,50 @@ func (mock *NotificationRepositoryMock) DeleteMentionsExceptUsersCalls() []struc
 	mock.lockDeleteMentionsExceptUsers.RLock()
 	calls = mock.calls.DeleteMentionsExceptUsers
 	mock.lockDeleteMentionsExceptUsers.RUnlock()
+	return calls
+}
+
+// DeleteTagsExceptUsers calls DeleteTagsExceptUsersFunc.
+func (mock *NotificationRepositoryMock) DeleteTagsExceptUsers(ctx context.Context, db *gorm.DB, imageID int64, keepUserIDs []int64) error {
+	if mock.DeleteTagsExceptUsersFunc == nil {
+		panic("NotificationRepositoryMock.DeleteTagsExceptUsersFunc: method is nil but NotificationRepository.DeleteTagsExceptUsers was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		ImageID     int64
+		KeepUserIDs []int64
+	}{
+		Ctx:         ctx,
+		Db:          db,
+		ImageID:     imageID,
+		KeepUserIDs: keepUserIDs,
+	}
+	mock.lockDeleteTagsExceptUsers.Lock()
+	mock.calls.DeleteTagsExceptUsers = append(mock.calls.DeleteTagsExceptUsers, callInfo)
+	mock.lockDeleteTagsExceptUsers.Unlock()
+	return mock.DeleteTagsExceptUsersFunc(ctx, db, imageID, keepUserIDs)
+}
+
+// DeleteTagsExceptUsersCalls gets all the calls that were made to DeleteTagsExceptUsers.
+// Check the length with:
+//
+//	len(mockedNotificationRepository.DeleteTagsExceptUsersCalls())
+func (mock *NotificationRepositoryMock) DeleteTagsExceptUsersCalls() []struct {
+	Ctx         context.Context
+	Db          *gorm.DB
+	ImageID     int64
+	KeepUserIDs []int64
+} {
+	var calls []struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		ImageID     int64
+		KeepUserIDs []int64
+	}
+	mock.lockDeleteTagsExceptUsers.RLock()
+	calls = mock.calls.DeleteTagsExceptUsers
+	mock.lockDeleteTagsExceptUsers.RUnlock()
 	return calls
 }
 
@@ -505,6 +639,46 @@ func (mock *NotificationRepositoryMock) FindMentionedUserIDsBySourceCalls() []st
 	mock.lockFindMentionedUserIDsBySource.RLock()
 	calls = mock.calls.FindMentionedUserIDsBySource
 	mock.lockFindMentionedUserIDsBySource.RUnlock()
+	return calls
+}
+
+// FindTaggedUserIDsByImageID calls FindTaggedUserIDsByImageIDFunc.
+func (mock *NotificationRepositoryMock) FindTaggedUserIDsByImageID(ctx context.Context, db *gorm.DB, imageID int64) ([]int64, error) {
+	if mock.FindTaggedUserIDsByImageIDFunc == nil {
+		panic("NotificationRepositoryMock.FindTaggedUserIDsByImageIDFunc: method is nil but NotificationRepository.FindTaggedUserIDsByImageID was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		Db      *gorm.DB
+		ImageID int64
+	}{
+		Ctx:     ctx,
+		Db:      db,
+		ImageID: imageID,
+	}
+	mock.lockFindTaggedUserIDsByImageID.Lock()
+	mock.calls.FindTaggedUserIDsByImageID = append(mock.calls.FindTaggedUserIDsByImageID, callInfo)
+	mock.lockFindTaggedUserIDsByImageID.Unlock()
+	return mock.FindTaggedUserIDsByImageIDFunc(ctx, db, imageID)
+}
+
+// FindTaggedUserIDsByImageIDCalls gets all the calls that were made to FindTaggedUserIDsByImageID.
+// Check the length with:
+//
+//	len(mockedNotificationRepository.FindTaggedUserIDsByImageIDCalls())
+func (mock *NotificationRepositoryMock) FindTaggedUserIDsByImageIDCalls() []struct {
+	Ctx     context.Context
+	Db      *gorm.DB
+	ImageID int64
+} {
+	var calls []struct {
+		Ctx     context.Context
+		Db      *gorm.DB
+		ImageID int64
+	}
+	mock.lockFindTaggedUserIDsByImageID.RLock()
+	calls = mock.calls.FindTaggedUserIDsByImageID
+	mock.lockFindTaggedUserIDsByImageID.RUnlock()
 	return calls
 }
 

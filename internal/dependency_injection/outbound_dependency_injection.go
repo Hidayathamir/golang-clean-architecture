@@ -70,6 +70,7 @@ type Repositories struct {
 	NotificationRepository repository.NotificationRepository
 	UserStatRepository     repository.UserStatRepository
 	ImageRepository        repository.ImageRepository
+	ImageTagRepository     repository.ImageTagRepository
 	LikeRepository         repository.LikeRepository
 	CommentRepository      repository.CommentRepository
 	CommentLikeRepository  repository.CommentLikeRepository
@@ -98,6 +99,10 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 	var imageRepository repository.ImageRepository
 	imageRepository = repository.NewImageRepository(cfg)
 	imageRepository = repository.NewImageRepositoryMwLogger(imageRepository)
+
+	var imageTagRepository repository.ImageTagRepository
+	imageTagRepository = repository.NewImageTagRepository(cfg)
+	imageTagRepository = repository.NewImageTagRepositoryMwLogger(imageTagRepository)
 
 	var likeRepository repository.LikeRepository
 	likeRepository = repository.NewLikeRepository(cfg)
@@ -144,6 +149,7 @@ func SetupRepositories(cfg *config.Config) *Repositories {
 		NotificationRepository: notificationRepository,
 		UserStatRepository:     userStatRepository,
 		ImageRepository:        imageRepository,
+		ImageTagRepository:     imageTagRepository,
 		LikeRepository:         likeRepository,
 		CommentRepository:      commentRepository,
 		CommentLikeRepository:  commentLikeRepository,

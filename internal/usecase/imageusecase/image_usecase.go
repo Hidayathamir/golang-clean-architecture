@@ -26,6 +26,7 @@ type ImageUsecase interface {
 	GetImage(ctx context.Context, req dto.GetImageRequest) (dto.ImageResponse, error)
 	GetFeed(ctx context.Context, req dto.FeedRequest) (dto.FeedResponse, error)
 	GetUserImages(ctx context.Context, req dto.UserImagesRequest) (dto.UserImagesResponse, error)
+	GetTaggedImages(ctx context.Context, req dto.TaggedImagesRequest) (dto.TaggedImagesResponse, error)
 	Explore(ctx context.Context, req dto.ExploreRequest) (dto.ExploreResponse, error)
 	SearchImages(ctx context.Context, req dto.SearchImagesRequest) (dto.SearchImagesResponse, error)
 	DeleteImage(ctx context.Context, req dto.DeleteImageRequest) error
@@ -53,6 +54,7 @@ type ImageUsecaseImpl struct {
 
 	// repository
 	ImageRepository       repository.ImageRepository
+	ImageTagRepository    repository.ImageTagRepository
 	LikeRepository        repository.LikeRepository
 	CommentRepository     repository.CommentRepository
 	CommentLikeRepository repository.CommentLikeRepository
@@ -80,6 +82,7 @@ func NewImageUsecase(
 
 	// repository
 	ImageRepository repository.ImageRepository,
+	ImageTagRepository repository.ImageTagRepository,
 	LikeRepository repository.LikeRepository,
 	CommentRepository repository.CommentRepository,
 	CommentLikeRepository repository.CommentLikeRepository,
@@ -106,6 +109,7 @@ func NewImageUsecase(
 
 		// repository
 		ImageRepository:       ImageRepository,
+		ImageTagRepository:    ImageTagRepository,
 		LikeRepository:        LikeRepository,
 		CommentRepository:     CommentRepository,
 		CommentLikeRepository: CommentLikeRepository,

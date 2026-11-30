@@ -13,6 +13,7 @@ const (
 	NotificationTypeComment = "comment"
 	NotificationTypeNewPost = "new_post"
 	NotificationTypeMention = "mention"
+	NotificationTypeTag     = "tag"
 )
 
 // Notification source types identify what a mention refers to. They are stored
@@ -41,7 +42,7 @@ type NotificationList []Notification
 
 func (n *Notification) IsValid() bool {
 	switch n.Type {
-	case NotificationTypeFollow, NotificationTypeLike, NotificationTypeComment, NotificationTypeNewPost, NotificationTypeMention:
+	case NotificationTypeFollow, NotificationTypeLike, NotificationTypeComment, NotificationTypeNewPost, NotificationTypeMention, NotificationTypeTag:
 		return true
 	default:
 		return false

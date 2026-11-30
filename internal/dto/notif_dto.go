@@ -37,3 +37,11 @@ type SyncNotificationMentionsRequest struct {
 	ImageID    int64
 	UserIDs    []int64
 }
+
+// SyncNotificationTagsRequest is the resolved tag set for an image. An empty
+// UserIDs clears every tag notification for the image.
+type SyncNotificationTagsRequest struct {
+	ImageID int64
+	ActorID int64
+	UserIDs []int64
+}
