@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -151,6 +152,9 @@ func rewriteTree(module, name, db string) (int, error) {
 		for _, r := range replacements(module, name, db) {
 			next = strings.ReplaceAll(next, r.old, r.new)
 		}
+		for _, r := range regexReplacements(name) {
+			next = r.re.ReplaceAllString(next, r.new)
+		}
 		if next == original {
 			return nil
 		}
@@ -182,6 +186,20 @@ func replacements(module, name, db string) []replacement {
 		{templateTitle, titleCase(name)},
 		// The swagger @title is the bare name, without the "Template" suffix.
 		{templateTitleBare, titleCase(name)},
+	}
+}
+
+type regexReplacement struct {
+	re  *regexp.Regexp
+	new string
+}
+
+// regexReplacements handles identity fragments that only appear as a suffix,
+// such as docker container names (`elasticsearch-clean-arch`). The word
+// boundary keeps prose like "clean architecture" intact.
+func regexReplacements(name string) []regexReplacement {
+	return []regexReplacement{
+		{regexp.MustCompile(`-clean-arch\b`), "-" + name},
 	}
 }
 
