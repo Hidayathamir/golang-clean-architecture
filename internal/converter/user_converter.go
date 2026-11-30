@@ -30,6 +30,10 @@ func DtoUpdateUserRequestToEntityUser(req dto.UpdateUserRequest, user *entity.Us
 	if req.AvatarURL != nil {
 		user.AvatarURL = *req.AvatarURL
 	}
+
+	if req.Bio != nil {
+		user.Bio = *req.Bio
+	}
 }
 
 func EntityUserToDtoUserResponse(user entity.User, res *dto.UserResponse) {
@@ -37,6 +41,7 @@ func EntityUserToDtoUserResponse(user entity.User, res *dto.UserResponse) {
 	res.Username = user.Username
 	res.Name = user.Name
 	res.AvatarURL = user.AvatarURL
+	res.Bio = user.Bio
 	res.Email = user.Email
 	res.EmailVerifiedAt = user.EmailVerifiedAt
 	res.CreatedAt = user.CreatedAt
@@ -48,6 +53,7 @@ func DtoUserAuthToDtoUserResponse(userAuth dto.UserAuth, res *dto.UserResponse) 
 	res.Username = userAuth.Username
 	res.Name = userAuth.Name
 	res.AvatarURL = userAuth.AvatarURL
+	res.Bio = userAuth.Bio
 	res.Email = userAuth.Email
 	res.EmailVerifiedAt = userAuth.EmailVerifiedAt
 	res.CreatedAt = userAuth.CreatedAt
@@ -68,6 +74,7 @@ func EntityUserAndUserStatToDtoProfileResponse(user entity.User, userStat entity
 	res.Username = user.Username
 	res.Name = user.Name
 	res.AvatarURL = user.AvatarURL
+	res.Bio = user.Bio
 	res.FollowerCount = userStat.FollowerCount
 	res.FollowingCount = userStat.FollowingCount
 }
@@ -105,6 +112,7 @@ func EntityUserToDtoUserAuth(user entity.User, userAuth *dto.UserAuth) {
 	userAuth.Username = user.Username
 	userAuth.Name = user.Name
 	userAuth.AvatarURL = user.AvatarURL
+	userAuth.Bio = user.Bio
 	userAuth.Email = user.Email
 	userAuth.EmailVerifiedAt = user.EmailVerifiedAt
 	userAuth.TokenVersion = user.TokenVersion

@@ -1788,6 +1788,9 @@ const docTemplate = `{
                 "avatar_url": {
                     "type": "string"
                 },
+                "bio": {
+                    "type": "string"
+                },
                 "follower_count": {
                     "type": "integer"
                 },
@@ -2003,6 +2006,11 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 2048
                 },
+                "bio": {
+                    "description": "Bio is the profile bio. Omit it to keep the current bio; send an empty\nstring to clear it. Instagram-style limit.",
+                    "type": "string",
+                    "maxLength": 150
+                },
                 "current_password": {
                     "description": "CurrentPassword is the caller's existing password, required whenever\nPassword is set: without it a stolen bearer token permanently takes over\nthe account, since there is no password-reset flow to recover from it.",
                     "type": "string",
@@ -2063,6 +2071,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "avatar_url": {
+                    "type": "string"
+                },
+                "bio": {
                     "type": "string"
                 },
                 "created_at": {

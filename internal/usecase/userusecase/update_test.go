@@ -3,6 +3,7 @@ package userusecase_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
@@ -355,4 +356,92 @@ func TestUserUsecaseImpl_Update_Fail_InvalidAvatarURL(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
 	assert.False(t, updateCalled, "an invalid avatar URL must not touch the row")
+}
+
+func TestUserUsecaseImpl_Update_SetsBio(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		return nil
+	}
+
+	var saved entity.User
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		saved = *user
+		return nil
+	}
+
+	bio := "building things on the internet"
+	res, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Bio: &bio})
+
+	require.NoError(t, err)
+	assert.Equal(t, bio, saved.Bio)
+	assert.Equal(t, bio, res.Bio)
+}
+
+func TestUserUsecaseImpl_Update_ClearsBioWithEmptyString(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.Bio = "old bio"
+		return nil
+	}
+
+	var saved entity.User
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		saved = *user
+		return nil
+	}
+
+	empty := ""
+	res, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Bio: &empty})
+
+	require.NoError(t, err)
+	assert.Empty(t, saved.Bio)
+	assert.Empty(t, res.Bio)
+}
+
+func TestUserUsecaseImpl_Update_OmittedBioIsUnchanged(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		user.Bio = "keep this bio"
+		return nil
+	}
+
+	var saved entity.User
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		saved = *user
+		return nil
+	}
+
+	_, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Name: "new name"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "keep this bio", saved.Bio)
+}
+
+func TestUserUsecaseImpl_Update_Fail_BioTooLong(t *testing.T) {
+	u, repo := newUpdateUsecase(t)
+
+	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		user.ID = id
+		return nil
+	}
+
+	updateCalled := false
+	repo.UpdateFunc = func(ctx context.Context, db *gorm.DB, user *entity.User) error {
+		updateCalled = true
+		return nil
+	}
+
+	bio := strings.Repeat("a", 151)
+	_, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Bio: &bio})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+	assert.False(t, updateCalled, "an over-long bio must not touch the row")
 }

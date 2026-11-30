@@ -119,6 +119,34 @@ func TestUserUsecaseImpl_Current_Fail_FindByID(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 }
 
+func TestUserUsecaseImpl_Current_Success_BioFromCache(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	UserRepository := &mock.UserRepositoryMock{}
+	u := &userusecase.UserUsecaseImpl{
+		DB:             gormDB,
+		UserRepository: UserRepository,
+		UserCache: &mock.UserCacheMock{
+			GetFunc: func(ctx context.Context, id int64) (*dto.UserAuth, error) {
+				return &dto.UserAuth{ID: id, Username: "user1", Bio: "cached bio"}, nil
+			},
+		},
+	}
+
+	req := &dto.GetUserRequest{ID: 1}
+
+	findCalled := false
+	UserRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.User, id int64) error {
+		findCalled = true
+		return nil
+	}
+
+	res, err := u.Current(context.Background(), *req)
+
+	require.NoError(t, err)
+	require.Equal(t, "cached bio", res.Bio)
+	require.False(t, findCalled, "a cache hit must not hit the database")
+}
+
 func TestUserUsecaseImpl_Current_Success_AvatarFromCache(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	UserRepository := &mock.UserRepositoryMock{}

@@ -630,6 +630,67 @@ func TestUpdateUserAvatarURLRejectsNonHTTPURL(t *testing.T) {
 	require.Empty(t, user.AvatarURL)
 }
 
+func TestUpdateUserBio(t *testing.T) {
+	ClearAll()
+
+	token := registerAndLoginDefaultUser(t)
+
+	user := &entity.User{}
+	err := db.Where("username = ?", "khannedy").First(user).Error
+	require.Nil(t, err)
+
+	bio := "building things on the internet"
+	updated := patchCurrentUser(t, token, dto.UpdateUserRequest{Bio: &bio})
+	require.Equal(t, bio, updated.Bio)
+
+	user = &entity.User{}
+	err = db.Where("username = ?", "khannedy").First(user).Error
+	require.Nil(t, err)
+	require.Equal(t, bio, user.Bio)
+
+	current := getCurrentUser(t, token)
+	require.Equal(t, bio, current.Bio)
+
+	profile := getUserProfile(t, token, user.ID)
+	require.Equal(t, bio, profile.Bio)
+
+	empty := ""
+	cleared := patchCurrentUser(t, token, dto.UpdateUserRequest{Bio: &empty})
+	require.Empty(t, cleared.Bio)
+
+	user = &entity.User{}
+	err = db.Where("username = ?", "khannedy").First(user).Error
+	require.Nil(t, err)
+	require.Empty(t, user.Bio)
+}
+
+func TestUpdateUserBioTooLong(t *testing.T) {
+	ClearAll()
+
+	token := registerAndLoginDefaultUser(t)
+
+	bio := strings.Repeat("a", 151)
+	bodyJson, err := json.Marshal(dto.UpdateUserRequest{Bio: &bio})
+	require.Nil(t, err)
+
+	req, err := http.NewRequest(http.MethodPatch, "http://127.0.0.1:3000/api/users/_current", strings.NewReader(string(bodyJson)))
+	require.Nil(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", bearerToken(token))
+
+	res, err := http.DefaultClient.Do(req)
+	require.Nil(t, err)
+	defer requireNil(t, res.Body.Close)
+
+	require.Equal(t, http.StatusBadRequest, res.StatusCode)
+
+	user := &entity.User{}
+	err = db.Where("username = ?", "khannedy").First(user).Error
+	require.Nil(t, err)
+	require.Empty(t, user.Bio)
+}
+
 func patchCurrentUser(t *testing.T, token string, payload dto.UpdateUserRequest) dto.UserResponse {
 	t.Helper()
 

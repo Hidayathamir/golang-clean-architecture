@@ -12,6 +12,7 @@ type UserResponse struct {
 	Username        string     `json:"username"`
 	Name            string     `json:"name"`
 	AvatarURL       string     `json:"avatar_url"`
+	Bio             string     `json:"bio"`
 	Email           string     `json:"email"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	CreatedAt       time.Time  `json:"created_at"`
@@ -57,6 +58,9 @@ type UpdateUserRequest struct {
 	// flow (POST /api/images), so the bytes upload straight to S3 and no image
 	// post is created.
 	AvatarURL *string `json:"avatar_url" validate:"omitempty,max=2048"`
+	// Bio is the profile bio. Omit it to keep the current bio; send an empty
+	// string to clear it. Instagram-style limit.
+	Bio *string `json:"bio" validate:"omitempty,max=150"`
 }
 
 type LoginUserRequest struct {
@@ -88,6 +92,7 @@ type ProfileResponse struct {
 	Username       string `json:"username"`
 	Name           string `json:"name"`
 	AvatarURL      string `json:"avatar_url"`
+	Bio            string `json:"bio"`
 	FollowerCount  int    `json:"follower_count"`
 	FollowingCount int    `json:"following_count"`
 }

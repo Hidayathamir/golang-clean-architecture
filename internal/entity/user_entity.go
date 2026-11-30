@@ -19,6 +19,7 @@ type User struct {
 	VerificationToken          string         `gorm:"column:verification_token"`
 	VerificationTokenExpiresAt *time.Time     `gorm:"column:verification_token_expires_at"`
 	AvatarURL                  string         `gorm:"column:avatar_url"`
+	Bio                        string         `gorm:"column:bio"`
 	TokenVersion               int64          `gorm:"column:token_version"`
 	CreatedAt                  time.Time      `gorm:"column:created_at;autoCreateTime"`
 	UpdatedAt                  time.Time      `gorm:"column:updated_at;autoUpdateTime"`
