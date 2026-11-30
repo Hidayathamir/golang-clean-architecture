@@ -35,6 +35,9 @@ log "waiting for infrastructure"
 wait_http "http://127.0.0.1:9100/minio/health/live" "minio" 180
 wait_http "http://127.0.0.1:9200" "elasticsearch" 180
 wait_http "http://127.0.0.1:8025/api/v1/messages" "mailpit" 120
+# The servers probe the collector at startup and panic (killing the process)
+# when it is not accepting spans yet, which happens on a cold compose up.
+wait_http "http://127.0.0.1:4318/" "otel collector" 180
 
 # Postgres has no HTTP endpoint; pg_isready runs inside the container.
 for ((i = 1; i <= 120; i++)); do
@@ -60,6 +63,14 @@ make run-all
 
 log "waiting for the API"
 wait_http "${BASE}/swagger/index.html" "webserver" 180
+
+# run-all reports success once the sessions start, even if one of them panics a
+# moment later, so confirm all four are still alive before running the suite.
+if [[ $(tuistory sessions 2>/dev/null | grep -c 'alive') -lt 4 ]]; then
+	log "a server died during startup; restarting once"
+	make run-all
+	wait_http "${BASE}/swagger/index.html" "webserver" 180
+fi
 
 # A webserver left over from an older run keeps its own copy of the config (and
 # its own JWT secret), and it would answer on the same port with a stale secret,
