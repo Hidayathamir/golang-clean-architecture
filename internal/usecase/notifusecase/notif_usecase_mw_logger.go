@@ -36,6 +36,21 @@ func (u *NotifUsecaseMwLogger) Notify(ctx context.Context, req dto.NotifyRequest
 	return err
 }
 
+func (u *NotifUsecaseMwLogger) SyncMentions(ctx context.Context, req dto.SyncNotificationMentionsRequest) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := u.Next.SyncMentions(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
 func (u *NotifUsecaseMwLogger) List(ctx context.Context, req dto.NotificationsRequest) (dto.NotificationsResponse, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

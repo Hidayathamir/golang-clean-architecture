@@ -18,11 +18,16 @@ import (
 func TestImageUsecaseImpl_UpdateImage_Success(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
+	imageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:              gormDB,
 		ImageRepository: imageRepository,
+		ImageProducer:   imageProducer,
 		HashtagUsecase:  &mock.HashtagUsecaseMock{},
+	}
+	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
+		return nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})

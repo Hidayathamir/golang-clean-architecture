@@ -115,3 +115,51 @@ func (r *NotificationRepositoryMwLogger) CountUnreadByUserID(ctx context.Context
 	logkit.LogMw(ctx, fields, err)
 	return count, err
 }
+
+func (r *NotificationRepositoryMwLogger) FindMentionedUserIDsBySource(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64) ([]int64, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	userIDs, err := retrykit.DBRetryWithData(ctx, func() ([]int64, error) {
+		return r.Next.FindMentionedUserIDsBySource(ctx, db, sourceType, sourceID)
+	})
+	telemetry.RecordError(span, err)
+	fields := logrus.Fields{
+		"source_type": sourceType,
+		"source_id":   sourceID,
+	}
+	logkit.LogMw(ctx, fields, err)
+	return userIDs, err
+}
+
+func (r *NotificationRepositoryMwLogger) CreateMentionIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	inserted, err := retrykit.DBRetryWithData(ctx, func() (bool, error) {
+		return r.Next.CreateMentionIfAbsent(ctx, db, notification)
+	})
+	telemetry.RecordError(span, err)
+	fields := logrus.Fields{
+		"notification": notification,
+	}
+	logkit.LogMw(ctx, fields, err)
+	return inserted, err
+}
+
+func (r *NotificationRepositoryMwLogger) DeleteMentionsExceptUsers(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64, keepUserIDs []int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.DeleteMentionsExceptUsers(ctx, db, sourceType, sourceID, keepUserIDs)
+	})
+	telemetry.RecordError(span, err)
+	fields := logrus.Fields{
+		"source_type": sourceType,
+		"source_id":   sourceID,
+		"keep_users":  keepUserIDs,
+	}
+	logkit.LogMw(ctx, fields, err)
+	return err
+}

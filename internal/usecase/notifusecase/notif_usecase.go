@@ -13,6 +13,7 @@ import (
 //go:generate moq -out=../../mock/MockUsecaseNotif.go -pkg=mock . NotifUsecase
 type NotifUsecase interface {
 	Notify(ctx context.Context, req dto.NotifyRequest) error
+	SyncMentions(ctx context.Context, req dto.SyncNotificationMentionsRequest) error
 	List(ctx context.Context, req dto.NotificationsRequest) (dto.NotificationsResponse, error)
 	MarkRead(ctx context.Context, req dto.MarkNotificationReadRequest) error
 	MarkAllRead(ctx context.Context) error

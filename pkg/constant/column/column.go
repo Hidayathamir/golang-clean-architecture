@@ -14,6 +14,11 @@ func (c Column) In(value any) (string, any) {
 	return string(c) + " IN ?", value
 }
 
+// NotIn returns a "<column> NOT IN ?" predicate.
+func (c Column) NotIn(value any) (string, any) {
+	return string(c) + " NOT IN ?", value
+}
+
 // Desc returns the column qualified for a descending ORDER BY.
 func (c Column) Desc() string {
 	return string(c) + " DESC"
@@ -72,6 +77,8 @@ const (
 	Status            Column = "status"
 	ActorID           Column = "actor_id"
 	Type              Column = "type"
+	SourceType        Column = "source_type"
+	SourceID          Column = "source_id"
 	IsRead            Column = "is_read"
 	RecipientID       Column = "recipient_id"
 	SenderID          Column = "sender_id"

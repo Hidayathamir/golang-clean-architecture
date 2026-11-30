@@ -129,3 +129,21 @@ func (r *CommentRepositoryMwLogger) DeleteRepliesByParentID(ctx context.Context,
 
 	return affected, err
 }
+
+func (r *CommentRepositoryMwLogger) UpdateCommentByID(ctx context.Context, db *gorm.DB, id int64, text string) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.UpdateCommentByID(ctx, db, id, text)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"id":   id,
+		"text": text,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}

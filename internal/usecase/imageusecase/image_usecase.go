@@ -32,6 +32,7 @@ type ImageUsecase interface {
 	UpdateImage(ctx context.Context, req dto.UpdateImageRequest) error
 	Unlike(ctx context.Context, req dto.UnlikeImageRequest) error
 	DeleteImageComment(ctx context.Context, req dto.DeleteImageCommentRequest) error
+	UpdateImageComment(ctx context.Context, req dto.UpdateImageCommentRequest) error
 	GetLike(ctx context.Context, req dto.GetLikeRequest) (dto.LikesResponse, error)
 	GetComment(ctx context.Context, req dto.GetCommentRequest) (dto.CommentsResponse, error)
 	NotifyFollowerOnUpload(ctx context.Context, req dto.NotifyFollowerOnUploadRequest) error
@@ -41,6 +42,7 @@ type ImageUsecase interface {
 	NotifyUserImageLiked(ctx context.Context, req dto.NotifyUserImageLikedRequest) error
 	BatchUpdateImageLikeCount(ctx context.Context, req dto.BatchUpdateImageLikeCountRequest) error
 	CleanupDeletedImageStorage(ctx context.Context, req dto.CleanupDeletedImageStorageRequest) error
+	SyncMentions(ctx context.Context, req dto.SyncMentionsRequest) error
 }
 
 var _ ImageUsecase = &ImageUsecaseImpl{}

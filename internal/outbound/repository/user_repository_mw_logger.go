@@ -146,6 +146,24 @@ func (r *UserRepositoryMwLogger) FindByIDs(ctx context.Context, db *gorm.DB, use
 	return err
 }
 
+func (r *UserRepositoryMwLogger) FindByUsernames(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindByUsernames(ctx, db, userList, usernames)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"usernames": usernames,
+		"userList":  userList,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
 // userForLog copies the entity without credentials: log lines must never carry
 // password hashes or live verification tokens.
 func userForLog(user *entity.User) *entity.User {

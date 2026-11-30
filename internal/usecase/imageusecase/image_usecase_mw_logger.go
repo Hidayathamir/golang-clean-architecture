@@ -255,6 +255,21 @@ func (u *ImageUsecaseMwLogger) DeleteImageComment(ctx context.Context, req dto.D
 	return err
 }
 
+func (u *ImageUsecaseMwLogger) UpdateImageComment(ctx context.Context, req dto.UpdateImageCommentRequest) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := u.Next.UpdateImageComment(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
 func (u *ImageUsecaseMwLogger) GetComment(ctx context.Context, req dto.GetCommentRequest) (dto.CommentsResponse, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
@@ -382,6 +397,21 @@ func (u *ImageUsecaseMwLogger) CleanupDeletedImageStorage(ctx context.Context, r
 	defer span.End()
 
 	err := u.Next.CleanupDeletedImageStorage(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (u *ImageUsecaseMwLogger) SyncMentions(ctx context.Context, req dto.SyncMentionsRequest) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := u.Next.SyncMentions(ctx, req)
 	telemetry.RecordError(span, err)
 
 	fields := logrus.Fields{

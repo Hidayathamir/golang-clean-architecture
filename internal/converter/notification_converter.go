@@ -28,3 +28,8 @@ func DtoNotifyRequestToEntityNotification(req dto.NotifyRequest, notification *e
 	notification.Type = req.Type
 	notification.ImageID = req.ImageID
 }
+
+func DtoMentionSyncEventToDtoSyncMentionsRequest(event dto.MentionSyncEvent, req *dto.SyncMentionsRequest) {
+	req.SourceType = event.SourceType
+	req.SourceID = event.SourceID
+}

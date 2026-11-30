@@ -35,6 +35,9 @@ var _ notifusecase.NotifUsecase = &NotifUsecaseMock{}
 //			NotifyFunc: func(ctx context.Context, req dto.NotifyRequest) error {
 //				panic("mock out the Notify method")
 //			},
+//			SyncMentionsFunc: func(ctx context.Context, req dto.SyncNotificationMentionsRequest) error {
+//				panic("mock out the SyncMentions method")
+//			},
 //		}
 //
 //		// use mockedNotifUsecase in code that requires notifusecase.NotifUsecase
@@ -56,6 +59,9 @@ type NotifUsecaseMock struct {
 
 	// NotifyFunc mocks the Notify method.
 	NotifyFunc func(ctx context.Context, req dto.NotifyRequest) error
+
+	// SyncMentionsFunc mocks the SyncMentions method.
+	SyncMentionsFunc func(ctx context.Context, req dto.SyncNotificationMentionsRequest) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -90,12 +96,20 @@ type NotifUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.NotifyRequest
 		}
+		// SyncMentions holds details about calls to the SyncMentions method.
+		SyncMentions []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.SyncNotificationMentionsRequest
+		}
 	}
-	lockCountUnread sync.RWMutex
-	lockList        sync.RWMutex
-	lockMarkAllRead sync.RWMutex
-	lockMarkRead    sync.RWMutex
-	lockNotify      sync.RWMutex
+	lockCountUnread  sync.RWMutex
+	lockList         sync.RWMutex
+	lockMarkAllRead  sync.RWMutex
+	lockMarkRead     sync.RWMutex
+	lockNotify       sync.RWMutex
+	lockSyncMentions sync.RWMutex
 }
 
 // CountUnread calls CountUnreadFunc.
@@ -267,5 +281,41 @@ func (mock *NotifUsecaseMock) NotifyCalls() []struct {
 	mock.lockNotify.RLock()
 	calls = mock.calls.Notify
 	mock.lockNotify.RUnlock()
+	return calls
+}
+
+// SyncMentions calls SyncMentionsFunc.
+func (mock *NotifUsecaseMock) SyncMentions(ctx context.Context, req dto.SyncNotificationMentionsRequest) error {
+	if mock.SyncMentionsFunc == nil {
+		panic("NotifUsecaseMock.SyncMentionsFunc: method is nil but NotifUsecase.SyncMentions was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.SyncNotificationMentionsRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockSyncMentions.Lock()
+	mock.calls.SyncMentions = append(mock.calls.SyncMentions, callInfo)
+	mock.lockSyncMentions.Unlock()
+	return mock.SyncMentionsFunc(ctx, req)
+}
+
+// SyncMentionsCalls gets all the calls that were made to SyncMentions.
+// Check the length with:
+//
+//	len(mockedNotifUsecase.SyncMentionsCalls())
+func (mock *NotifUsecaseMock) SyncMentionsCalls() []struct {
+	Ctx context.Context
+	Req dto.SyncNotificationMentionsRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.SyncNotificationMentionsRequest
+	}
+	mock.lockSyncMentions.RLock()
+	calls = mock.calls.SyncMentions
+	mock.lockSyncMentions.RUnlock()
 	return calls
 }

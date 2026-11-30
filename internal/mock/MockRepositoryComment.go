@@ -40,6 +40,9 @@ var _ repository.CommentRepository = &CommentRepositoryMock{}
 //			FindTopLevelByImageIDFunc: func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 //				panic("mock out the FindTopLevelByImageID method")
 //			},
+//			UpdateCommentByIDFunc: func(ctx context.Context, db *gorm.DB, id int64, text string) error {
+//				panic("mock out the UpdateCommentByID method")
+//			},
 //		}
 //
 //		// use mockedCommentRepository in code that requires repository.CommentRepository
@@ -64,6 +67,9 @@ type CommentRepositoryMock struct {
 
 	// FindTopLevelByImageIDFunc mocks the FindTopLevelByImageID method.
 	FindTopLevelByImageIDFunc func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
+
+	// UpdateCommentByIDFunc mocks the UpdateCommentByID method.
+	UpdateCommentByIDFunc func(ctx context.Context, db *gorm.DB, id int64, text string) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -133,6 +139,17 @@ type CommentRepositoryMock struct {
 			// Limit is the limit argument value.
 			Limit int
 		}
+		// UpdateCommentByID holds details about calls to the UpdateCommentByID method.
+		UpdateCommentByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// ID is the id argument value.
+			ID int64
+			// Text is the text argument value.
+			Text string
+		}
 	}
 	lockCreate                  sync.RWMutex
 	lockDeleteByID              sync.RWMutex
@@ -140,6 +157,7 @@ type CommentRepositoryMock struct {
 	lockFindByID                sync.RWMutex
 	lockFindRepliesByParentIDs  sync.RWMutex
 	lockFindTopLevelByImageID   sync.RWMutex
+	lockUpdateCommentByID       sync.RWMutex
 }
 
 // Create calls CreateFunc.
@@ -403,5 +421,49 @@ func (mock *CommentRepositoryMock) FindTopLevelByImageIDCalls() []struct {
 	mock.lockFindTopLevelByImageID.RLock()
 	calls = mock.calls.FindTopLevelByImageID
 	mock.lockFindTopLevelByImageID.RUnlock()
+	return calls
+}
+
+// UpdateCommentByID calls UpdateCommentByIDFunc.
+func (mock *CommentRepositoryMock) UpdateCommentByID(ctx context.Context, db *gorm.DB, id int64, text string) error {
+	if mock.UpdateCommentByIDFunc == nil {
+		panic("CommentRepositoryMock.UpdateCommentByIDFunc: method is nil but CommentRepository.UpdateCommentByID was just called")
+	}
+	callInfo := struct {
+		Ctx  context.Context
+		Db   *gorm.DB
+		ID   int64
+		Text string
+	}{
+		Ctx:  ctx,
+		Db:   db,
+		ID:   id,
+		Text: text,
+	}
+	mock.lockUpdateCommentByID.Lock()
+	mock.calls.UpdateCommentByID = append(mock.calls.UpdateCommentByID, callInfo)
+	mock.lockUpdateCommentByID.Unlock()
+	return mock.UpdateCommentByIDFunc(ctx, db, id, text)
+}
+
+// UpdateCommentByIDCalls gets all the calls that were made to UpdateCommentByID.
+// Check the length with:
+//
+//	len(mockedCommentRepository.UpdateCommentByIDCalls())
+func (mock *CommentRepositoryMock) UpdateCommentByIDCalls() []struct {
+	Ctx  context.Context
+	Db   *gorm.DB
+	ID   int64
+	Text string
+} {
+	var calls []struct {
+		Ctx  context.Context
+		Db   *gorm.DB
+		ID   int64
+		Text string
+	}
+	mock.lockUpdateCommentByID.RLock()
+	calls = mock.calls.UpdateCommentByID
+	mock.lockUpdateCommentByID.RUnlock()
 	return calls
 }

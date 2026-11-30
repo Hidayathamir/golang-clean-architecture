@@ -20,4 +20,5 @@ var (
 	UserFollowed      = Topic{Primary: "user.followed"}
 	Notif             = Topic{Primary: "notif"}
 	EmailVerification = Topic{Primary: "email.verification"}
+	Mention           = Topic{Primary: "mention.sync"}
 )

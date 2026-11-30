@@ -83,6 +83,9 @@ var _ imageusecase.ImageUsecase = &ImageUsecaseMock{}
 //			SyncImageToElasticsearchFunc: func(ctx context.Context, req dto.SyncImageToElasticsearchRequest) error {
 //				panic("mock out the SyncImageToElasticsearch method")
 //			},
+//			SyncMentionsFunc: func(ctx context.Context, req dto.SyncMentionsRequest) error {
+//				panic("mock out the SyncMentions method")
+//			},
 //			UnlikeFunc: func(ctx context.Context, req dto.UnlikeImageRequest) error {
 //				panic("mock out the Unlike method")
 //			},
@@ -91,6 +94,9 @@ var _ imageusecase.ImageUsecase = &ImageUsecaseMock{}
 //			},
 //			UpdateImageFunc: func(ctx context.Context, req dto.UpdateImageRequest) error {
 //				panic("mock out the UpdateImage method")
+//			},
+//			UpdateImageCommentFunc: func(ctx context.Context, req dto.UpdateImageCommentRequest) error {
+//				panic("mock out the UpdateImageComment method")
 //			},
 //		}
 //
@@ -162,6 +168,9 @@ type ImageUsecaseMock struct {
 	// SyncImageToElasticsearchFunc mocks the SyncImageToElasticsearch method.
 	SyncImageToElasticsearchFunc func(ctx context.Context, req dto.SyncImageToElasticsearchRequest) error
 
+	// SyncMentionsFunc mocks the SyncMentions method.
+	SyncMentionsFunc func(ctx context.Context, req dto.SyncMentionsRequest) error
+
 	// UnlikeFunc mocks the Unlike method.
 	UnlikeFunc func(ctx context.Context, req dto.UnlikeImageRequest) error
 
@@ -170,6 +179,9 @@ type ImageUsecaseMock struct {
 
 	// UpdateImageFunc mocks the UpdateImage method.
 	UpdateImageFunc func(ctx context.Context, req dto.UpdateImageRequest) error
+
+	// UpdateImageCommentFunc mocks the UpdateImageComment method.
+	UpdateImageCommentFunc func(ctx context.Context, req dto.UpdateImageCommentRequest) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -320,6 +332,13 @@ type ImageUsecaseMock struct {
 			// Req is the req argument value.
 			Req dto.SyncImageToElasticsearchRequest
 		}
+		// SyncMentions holds details about calls to the SyncMentions method.
+		SyncMentions []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.SyncMentionsRequest
+		}
 		// Unlike holds details about calls to the Unlike method.
 		Unlike []struct {
 			// Ctx is the ctx argument value.
@@ -340,6 +359,13 @@ type ImageUsecaseMock struct {
 			Ctx context.Context
 			// Req is the req argument value.
 			Req dto.UpdateImageRequest
+		}
+		// UpdateImageComment holds details about calls to the UpdateImageComment method.
+		UpdateImageComment []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.UpdateImageCommentRequest
 		}
 	}
 	lockBatchUpdateImageCommentCount sync.RWMutex
@@ -363,9 +389,11 @@ type ImageUsecaseMock struct {
 	lockPresignUpload                sync.RWMutex
 	lockSearchImages                 sync.RWMutex
 	lockSyncImageToElasticsearch     sync.RWMutex
+	lockSyncMentions                 sync.RWMutex
 	lockUnlike                       sync.RWMutex
 	lockUnlikeComment                sync.RWMutex
 	lockUpdateImage                  sync.RWMutex
+	lockUpdateImageComment           sync.RWMutex
 }
 
 // BatchUpdateImageCommentCount calls BatchUpdateImageCommentCountFunc.
@@ -1124,6 +1152,42 @@ func (mock *ImageUsecaseMock) SyncImageToElasticsearchCalls() []struct {
 	return calls
 }
 
+// SyncMentions calls SyncMentionsFunc.
+func (mock *ImageUsecaseMock) SyncMentions(ctx context.Context, req dto.SyncMentionsRequest) error {
+	if mock.SyncMentionsFunc == nil {
+		panic("ImageUsecaseMock.SyncMentionsFunc: method is nil but ImageUsecase.SyncMentions was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.SyncMentionsRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockSyncMentions.Lock()
+	mock.calls.SyncMentions = append(mock.calls.SyncMentions, callInfo)
+	mock.lockSyncMentions.Unlock()
+	return mock.SyncMentionsFunc(ctx, req)
+}
+
+// SyncMentionsCalls gets all the calls that were made to SyncMentions.
+// Check the length with:
+//
+//	len(mockedImageUsecase.SyncMentionsCalls())
+func (mock *ImageUsecaseMock) SyncMentionsCalls() []struct {
+	Ctx context.Context
+	Req dto.SyncMentionsRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.SyncMentionsRequest
+	}
+	mock.lockSyncMentions.RLock()
+	calls = mock.calls.SyncMentions
+	mock.lockSyncMentions.RUnlock()
+	return calls
+}
+
 // Unlike calls UnlikeFunc.
 func (mock *ImageUsecaseMock) Unlike(ctx context.Context, req dto.UnlikeImageRequest) error {
 	if mock.UnlikeFunc == nil {
@@ -1229,5 +1293,41 @@ func (mock *ImageUsecaseMock) UpdateImageCalls() []struct {
 	mock.lockUpdateImage.RLock()
 	calls = mock.calls.UpdateImage
 	mock.lockUpdateImage.RUnlock()
+	return calls
+}
+
+// UpdateImageComment calls UpdateImageCommentFunc.
+func (mock *ImageUsecaseMock) UpdateImageComment(ctx context.Context, req dto.UpdateImageCommentRequest) error {
+	if mock.UpdateImageCommentFunc == nil {
+		panic("ImageUsecaseMock.UpdateImageCommentFunc: method is nil but ImageUsecase.UpdateImageComment was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.UpdateImageCommentRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockUpdateImageComment.Lock()
+	mock.calls.UpdateImageComment = append(mock.calls.UpdateImageComment, callInfo)
+	mock.lockUpdateImageComment.Unlock()
+	return mock.UpdateImageCommentFunc(ctx, req)
+}
+
+// UpdateImageCommentCalls gets all the calls that were made to UpdateImageComment.
+// Check the length with:
+//
+//	len(mockedImageUsecase.UpdateImageCommentCalls())
+func (mock *ImageUsecaseMock) UpdateImageCommentCalls() []struct {
+	Ctx context.Context
+	Req dto.UpdateImageCommentRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.UpdateImageCommentRequest
+	}
+	mock.lockUpdateImageComment.RLock()
+	calls = mock.calls.UpdateImageComment
+	mock.lockUpdateImageComment.RUnlock()
 	return calls
 }

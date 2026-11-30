@@ -22,11 +22,17 @@ func newDeleteImageCommentUsecase(t *testing.T) (*imageusecase.ImageUsecaseImpl,
 	commentRepository := &mock.CommentRepositoryMock{}
 	imageRepository := &mock.ImageRepositoryMock{}
 	imageProducer := &mock.ImageProducerMock{}
+	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
+		return nil
+	}
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 		ImageRepository:   imageRepository,
 		ImageProducer:     imageProducer,
+	}
+	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+		return nil
 	}
 	return u, commentRepository, imageRepository, imageProducer, sqlMockDB
 }

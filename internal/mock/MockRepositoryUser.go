@@ -36,6 +36,9 @@ var _ repository.UserRepository = &UserRepositoryMock{}
 //			FindByUsernameFunc: func(ctx context.Context, db *gorm.DB, user *entity.User, username string) error {
 //				panic("mock out the FindByUsername method")
 //			},
+//			FindByUsernamesFunc: func(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error {
+//				panic("mock out the FindByUsernames method")
+//			},
 //			FindByVerificationTokenFunc: func(ctx context.Context, db *gorm.DB, user *entity.User, token string) error {
 //				panic("mock out the FindByVerificationToken method")
 //			},
@@ -63,6 +66,9 @@ type UserRepositoryMock struct {
 
 	// FindByUsernameFunc mocks the FindByUsername method.
 	FindByUsernameFunc func(ctx context.Context, db *gorm.DB, user *entity.User, username string) error
+
+	// FindByUsernamesFunc mocks the FindByUsernames method.
+	FindByUsernamesFunc func(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error
 
 	// FindByVerificationTokenFunc mocks the FindByVerificationToken method.
 	FindByVerificationTokenFunc func(ctx context.Context, db *gorm.DB, user *entity.User, token string) error
@@ -123,6 +129,17 @@ type UserRepositoryMock struct {
 			// Username is the username argument value.
 			Username string
 		}
+		// FindByUsernames holds details about calls to the FindByUsernames method.
+		FindByUsernames []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// UserList is the userList argument value.
+			UserList *entity.UserList
+			// Usernames is the usernames argument value.
+			Usernames []string
+		}
 		// FindByVerificationToken holds details about calls to the FindByVerificationToken method.
 		FindByVerificationToken []struct {
 			// Ctx is the ctx argument value.
@@ -149,6 +166,7 @@ type UserRepositoryMock struct {
 	lockFindByID                sync.RWMutex
 	lockFindByIDs               sync.RWMutex
 	lockFindByUsername          sync.RWMutex
+	lockFindByUsernames         sync.RWMutex
 	lockFindByVerificationToken sync.RWMutex
 	lockUpdate                  sync.RWMutex
 }
@@ -362,6 +380,50 @@ func (mock *UserRepositoryMock) FindByUsernameCalls() []struct {
 	mock.lockFindByUsername.RLock()
 	calls = mock.calls.FindByUsername
 	mock.lockFindByUsername.RUnlock()
+	return calls
+}
+
+// FindByUsernames calls FindByUsernamesFunc.
+func (mock *UserRepositoryMock) FindByUsernames(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error {
+	if mock.FindByUsernamesFunc == nil {
+		panic("UserRepositoryMock.FindByUsernamesFunc: method is nil but UserRepository.FindByUsernames was just called")
+	}
+	callInfo := struct {
+		Ctx       context.Context
+		Db        *gorm.DB
+		UserList  *entity.UserList
+		Usernames []string
+	}{
+		Ctx:       ctx,
+		Db:        db,
+		UserList:  userList,
+		Usernames: usernames,
+	}
+	mock.lockFindByUsernames.Lock()
+	mock.calls.FindByUsernames = append(mock.calls.FindByUsernames, callInfo)
+	mock.lockFindByUsernames.Unlock()
+	return mock.FindByUsernamesFunc(ctx, db, userList, usernames)
+}
+
+// FindByUsernamesCalls gets all the calls that were made to FindByUsernames.
+// Check the length with:
+//
+//	len(mockedUserRepository.FindByUsernamesCalls())
+func (mock *UserRepositoryMock) FindByUsernamesCalls() []struct {
+	Ctx       context.Context
+	Db        *gorm.DB
+	UserList  *entity.UserList
+	Usernames []string
+} {
+	var calls []struct {
+		Ctx       context.Context
+		Db        *gorm.DB
+		UserList  *entity.UserList
+		Usernames []string
+	}
+	mock.lockFindByUsernames.RLock()
+	calls = mock.calls.FindByUsernames
+	mock.lockFindByUsernames.RUnlock()
 	return calls
 }
 

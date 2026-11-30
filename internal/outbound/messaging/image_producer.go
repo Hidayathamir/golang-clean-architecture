@@ -22,6 +22,7 @@ type ImageProducer interface {
 	SendImageLiked(ctx context.Context, db *gorm.DB, event *dto.ImageLikedEvent) error
 	SendImageCommented(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error
 	SendImageDeleted(ctx context.Context, db *gorm.DB, event *dto.ImageDeletedEvent) error
+	SendMentionSync(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error
 }
 
 var _ ImageProducer = &ImageProducerImpl{}
@@ -66,6 +67,14 @@ func (p *ImageProducerImpl) SendImageDeleted(ctx context.Context, db *gorm.DB, e
 	err := p.send(ctx, db, topic.ImageDeleted, event)
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*ImageProducerImpl).SendImageDeleted")
+	}
+	return nil
+}
+
+func (p *ImageProducerImpl) SendMentionSync(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
+	err := p.send(ctx, db, topic.Mention, event)
+	if err != nil {
+		return errkit.AddFuncName(err, "messaging.(*ImageProducerImpl).SendMentionSync")
 	}
 	return nil
 }

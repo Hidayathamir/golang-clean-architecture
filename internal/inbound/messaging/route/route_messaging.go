@@ -58,6 +58,13 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	})
 
 	wg.Go(func() {
+		consumerGroup := consumergroup.MentionSyncNotify
+		_topic := topic.Mention
+		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.SyncMentions)
+		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
+	})
+
+	wg.Go(func() {
 		consumerGroup := consumergroup.NotifLog
 		_topic := topic.Notif
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.NotifConsumer.Notify)
@@ -135,6 +142,13 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageDeletedCleanupStorageRetry
 		_topic := topic.ImageDeleted
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.CleanupDeletedImageStorage)
+		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
+	})
+
+	wg.Go(func() {
+		consumerGroup := consumergroup.MentionSyncNotifyRetry
+		_topic := topic.Mention
+		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.SyncMentions)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 

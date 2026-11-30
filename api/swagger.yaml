@@ -435,6 +435,14 @@ definitions:
       unread_count:
         type: integer
     type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.UpdateImageCommentRequest:
+    properties:
+      comment:
+        maxLength: 2200
+        type: string
+    required:
+    - comment
+    type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UpdateImageRequest:
     properties:
       caption:
@@ -1282,6 +1290,40 @@ paths:
       security:
       - SimpleApiKeyAuth: []
       summary: Delete image comment
+      tags:
+      - images
+    patch:
+      consumes:
+      - application/json
+      description: Edit a comment or reply (only the comment owner may edit). Mentions
+        are re-parsed from the new text.
+      parameters:
+      - description: Image ID
+        in: path
+        name: imageId
+        required: true
+        type: integer
+      - description: Comment ID
+        in: path
+        name: commentId
+        required: true
+        type: integer
+      - description: Update Comment Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.UpdateImageCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-string'
+      security:
+      - SimpleApiKeyAuth: []
+      summary: Update image comment
       tags:
       - images
   /api/images/{imageId}/comments/{commentId}/like:

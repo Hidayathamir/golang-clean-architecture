@@ -122,6 +122,11 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 		}
 
+		err = u.sendMentionSync(ctx, tx, entity.NotificationSourceImage, image.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+		}
+
 		return nil
 	})
 	if err != nil {

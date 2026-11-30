@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 //go:generate moq -out=../../mock/MockRepositoryNotification.go -pkg=mock . NotificationRepository
@@ -20,6 +21,9 @@ type NotificationRepository interface {
 	MarkReadByID(ctx context.Context, db *gorm.DB, userID int64, notificationID int64) (int64, error)
 	MarkAllReadByUserID(ctx context.Context, db *gorm.DB, userID int64) (int64, error)
 	CountUnreadByUserID(ctx context.Context, db *gorm.DB, userID int64) (int64, error)
+	FindMentionedUserIDsBySource(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64) ([]int64, error)
+	CreateMentionIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error)
+	DeleteMentionsExceptUsers(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64, keepUserIDs []int64) error
 }
 
 var _ NotificationRepository = &NotificationRepositoryImpl{}
@@ -109,4 +113,53 @@ func (r *NotificationRepositoryImpl) CountUnreadByUserID(ctx context.Context, db
 		return 0, errkit.AddFuncName(err, "repository.(*NotificationRepositoryImpl).CountUnreadByUserID")
 	}
 	return total, nil
+}
+
+func (r *NotificationRepositoryImpl) FindMentionedUserIDsBySource(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64) ([]int64, error) {
+	whereType, argType := column.Type.Eq(entity.NotificationTypeMention)
+	whereSourceType, argSourceType := column.SourceType.Eq(sourceType)
+	whereSourceID, argSourceID := column.SourceID.Eq(sourceID)
+
+	var userIDs []int64
+	err := db.WithContext(ctx).
+		Model(&entity.Notification{}).
+		Where(whereType, argType).
+		Where(whereSourceType, argSourceType).
+		Where(whereSourceID, argSourceID).
+		Pluck(column.UserID.Str(), &userIDs).Error
+	if err != nil {
+		return nil, errkit.AddFuncName(err, "repository.(*NotificationRepositoryImpl).FindMentionedUserIDsBySource")
+	}
+	return userIDs, nil
+}
+
+func (r *NotificationRepositoryImpl) CreateMentionIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error) {
+	res := db.WithContext(ctx).
+		Clauses(clause.OnConflict{DoNothing: true}).
+		Create(notification)
+	if res.Error != nil {
+		return false, errkit.AddFuncName(res.Error, "repository.(*NotificationRepositoryImpl).CreateMentionIfAbsent")
+	}
+	return res.RowsAffected > 0, nil
+}
+
+func (r *NotificationRepositoryImpl) DeleteMentionsExceptUsers(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64, keepUserIDs []int64) error {
+	whereType, argType := column.Type.Eq(entity.NotificationTypeMention)
+	whereSourceType, argSourceType := column.SourceType.Eq(sourceType)
+	whereSourceID, argSourceID := column.SourceID.Eq(sourceID)
+
+	query := db.WithContext(ctx).
+		Where(whereType, argType).
+		Where(whereSourceType, argSourceType).
+		Where(whereSourceID, argSourceID)
+	if len(keepUserIDs) > 0 {
+		whereUser, argUser := column.UserID.NotIn(keepUserIDs)
+		query = query.Where(whereUser, argUser)
+	}
+
+	err := query.Delete(&entity.Notification{}).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*NotificationRepositoryImpl).DeleteMentionsExceptUsers")
+	}
+	return nil
 }

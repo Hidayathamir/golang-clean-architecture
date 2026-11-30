@@ -44,6 +44,11 @@ func (u *ImageUsecaseImpl) Comment(ctx context.Context, req dto.CommentImageRequ
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Comment")
 		}
 
+		err = u.sendMentionSync(ctx, tx, entity.NotificationSourceComment, comment.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Comment")
+		}
+
 		return nil
 	})
 	if err != nil {

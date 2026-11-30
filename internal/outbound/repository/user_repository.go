@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -22,6 +23,7 @@ type UserRepository interface {
 	FindByUsername(ctx context.Context, db *gorm.DB, user *entity.User, username string) error
 	FindByVerificationToken(ctx context.Context, db *gorm.DB, user *entity.User, token string) error
 	FindByIDs(ctx context.Context, db *gorm.DB, userList *entity.UserList, ids []int64) error
+	FindByUsernames(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error
 }
 
 var _ UserRepository = &UserRepositoryImpl{}
@@ -104,6 +106,26 @@ func (r *UserRepositoryImpl) FindByIDs(ctx context.Context, db *gorm.DB, userLis
 	err := db.WithContext(ctx).Where(whereIn, argsIn).Find(userList).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByIDs")
+	}
+	return nil
+}
+
+// FindByUsernames matches case-insensitively so an @Alice handle resolves to
+// the row stored as "alice".
+func (r *UserRepositoryImpl) FindByUsernames(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error {
+	if len(usernames) == 0 {
+		return nil
+	}
+
+	lowered := make([]string, 0, len(usernames))
+	for _, username := range usernames {
+		lowered = append(lowered, strings.ToLower(username))
+	}
+
+	whereIn := "LOWER(" + column.Username.Str() + ") IN ?"
+	err := db.WithContext(ctx).Where(whereIn, lowered).Find(userList).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByUsernames")
 	}
 	return nil
 }

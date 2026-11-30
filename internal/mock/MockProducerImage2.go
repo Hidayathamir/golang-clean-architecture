@@ -33,6 +33,9 @@ var _ messaging.ImageProducer = &ImageProducerMock{}
 //			SendImageUploadedFunc: func(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error {
 //				panic("mock out the SendImageUploaded method")
 //			},
+//			SendMentionSyncFunc: func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
+//				panic("mock out the SendMentionSync method")
+//			},
 //		}
 //
 //		// use mockedImageProducer in code that requires messaging.ImageProducer
@@ -51,6 +54,9 @@ type ImageProducerMock struct {
 
 	// SendImageUploadedFunc mocks the SendImageUploaded method.
 	SendImageUploadedFunc func(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error
+
+	// SendMentionSyncFunc mocks the SendMentionSync method.
+	SendMentionSyncFunc func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -90,11 +96,21 @@ type ImageProducerMock struct {
 			// Event is the event argument value.
 			Event *dto.ImageUploadedEvent
 		}
+		// SendMentionSync holds details about calls to the SendMentionSync method.
+		SendMentionSync []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Event is the event argument value.
+			Event *dto.MentionSyncEvent
+		}
 	}
 	lockSendImageCommented sync.RWMutex
 	lockSendImageDeleted   sync.RWMutex
 	lockSendImageLiked     sync.RWMutex
 	lockSendImageUploaded  sync.RWMutex
+	lockSendMentionSync    sync.RWMutex
 }
 
 // SendImageCommented calls SendImageCommentedFunc.
@@ -254,5 +270,45 @@ func (mock *ImageProducerMock) SendImageUploadedCalls() []struct {
 	mock.lockSendImageUploaded.RLock()
 	calls = mock.calls.SendImageUploaded
 	mock.lockSendImageUploaded.RUnlock()
+	return calls
+}
+
+// SendMentionSync calls SendMentionSyncFunc.
+func (mock *ImageProducerMock) SendMentionSync(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
+	if mock.SendMentionSyncFunc == nil {
+		panic("ImageProducerMock.SendMentionSyncFunc: method is nil but ImageProducer.SendMentionSync was just called")
+	}
+	callInfo := struct {
+		Ctx   context.Context
+		Db    *gorm.DB
+		Event *dto.MentionSyncEvent
+	}{
+		Ctx:   ctx,
+		Db:    db,
+		Event: event,
+	}
+	mock.lockSendMentionSync.Lock()
+	mock.calls.SendMentionSync = append(mock.calls.SendMentionSync, callInfo)
+	mock.lockSendMentionSync.Unlock()
+	return mock.SendMentionSyncFunc(ctx, db, event)
+}
+
+// SendMentionSyncCalls gets all the calls that were made to SendMentionSync.
+// Check the length with:
+//
+//	len(mockedImageProducer.SendMentionSyncCalls())
+func (mock *ImageProducerMock) SendMentionSyncCalls() []struct {
+	Ctx   context.Context
+	Db    *gorm.DB
+	Event *dto.MentionSyncEvent
+} {
+	var calls []struct {
+		Ctx   context.Context
+		Db    *gorm.DB
+		Event *dto.MentionSyncEvent
+	}
+	mock.lockSendMentionSync.RLock()
+	calls = mock.calls.SendMentionSync
+	mock.lockSendMentionSync.RUnlock()
 	return calls
 }

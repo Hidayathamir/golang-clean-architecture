@@ -48,6 +48,11 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 		}
 
+		err = u.sendMentionSync(ctx, tx, entity.NotificationSourceImage, req.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		}
+
 		return nil
 	})
 	if err != nil {

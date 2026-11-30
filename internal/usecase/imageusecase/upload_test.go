@@ -143,6 +143,9 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 	ImageProducer.SendImageUploadedFunc = func(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error {
 		return nil
 	}
+	ImageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
+		return nil
+	}
 
 	// ------------------------------------------------------- //
 

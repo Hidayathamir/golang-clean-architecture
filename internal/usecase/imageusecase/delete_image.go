@@ -65,6 +65,11 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 		}
 
+		err = u.sendMentionSync(ctx, tx, entity.NotificationSourceImage, image.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
+		}
+
 		return nil
 	})
 	if err != nil {

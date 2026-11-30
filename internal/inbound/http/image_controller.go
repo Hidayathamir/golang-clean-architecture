@@ -497,6 +497,56 @@ func (c *ImageController) DeleteImageComment(ctx *fiber.Ctx) error {
 	return response.Data(ctx, http.StatusOK, "ok")
 }
 
+// UpdateImageComment godoc
+//
+//	@Summary		Update image comment
+//	@Description	Edit a comment or reply (only the comment owner may edit). Mentions are re-parsed from the new text.
+//	@Tags			images
+//	@Accept			json
+//	@Produce		json
+//	@Param			imageId		path	int								true	"Image ID"
+//	@Param			commentId	path	int								true	"Comment ID"
+//	@Param			request		body	dto.UpdateImageCommentRequest	true	"Update Comment Request"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[string]
+//	@Router			/api/images/{imageId}/comments/{commentId} [patch]
+func (c *ImageController) UpdateImageComment(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	imageID, err := strconv.ParseInt(ctx.Params("imageId"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).UpdateImageComment")
+	}
+
+	commentID, err := strconv.ParseInt(ctx.Params("commentId"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).UpdateImageComment")
+	}
+
+	req := dto.UpdateImageCommentRequest{}
+	err = ctx.BodyParser(&req)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).UpdateImageComment")
+	}
+	req.ImageID = imageID
+	req.CommentID = commentID
+
+	err = c.Usecase.UpdateImageComment(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).UpdateImageComment")
+	}
+
+	return response.Data(ctx, http.StatusOK, "ok")
+}
+
 // LikeComment godoc
 //
 //	@Summary		Like a comment

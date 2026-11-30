@@ -52,6 +52,9 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 		producedURL = event.URL
 		return nil
 	}
+	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
+		return nil
+	}
 
 	mockDB.ExpectBegin()
 	mockDB.ExpectCommit()

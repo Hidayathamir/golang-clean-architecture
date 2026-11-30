@@ -39,6 +39,9 @@ func TestImageUsecaseImpl_Comment_Success(t *testing.T) {
 	ImageProducer.SendImageCommentedFunc = func(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error {
 		return nil
 	}
+	ImageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
+		return nil
+	}
 
 	ctx := context.Background()
 	ctx = ctxuserauth.Set(ctx, &dto.UserAuth{ID: 1})
@@ -80,6 +83,9 @@ func TestImageUsecaseImpl_Comment_Success_Reply(t *testing.T) {
 		return nil
 	}
 	ImageProducer.SendImageCommentedFunc = func(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error {
+		return nil
+	}
+	ImageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
 	}
 

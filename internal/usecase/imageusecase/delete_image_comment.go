@@ -53,6 +53,18 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		var replyIDs []int64
+		if comment.ParentCommentID == nil {
+			replies := entity.CommentList{}
+			err := u.CommentRepository.FindRepliesByParentIDs(ctx, tx, &replies, []int64{comment.ID})
+			if err != nil {
+				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+			}
+			for i := range replies {
+				replyIDs = append(replyIDs, replies[i].ID)
+			}
+		}
+
 		err := u.CommentRepository.DeleteByID(ctx, tx, &comment)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
@@ -71,6 +83,17 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 		err = u.ImageProducer.SendImageCommented(ctx, tx, &event)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
+
+		err = u.sendMentionSync(ctx, tx, entity.NotificationSourceComment, comment.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
+		for _, replyID := range replyIDs {
+			err = u.sendMentionSync(ctx, tx, entity.NotificationSourceComment, replyID)
+			if err != nil {
+				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+			}
 		}
 
 		return nil

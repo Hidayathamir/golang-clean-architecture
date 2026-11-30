@@ -21,6 +21,7 @@ type CommentRepository interface {
 	FindRepliesByParentIDs(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error
 	DeleteByID(ctx context.Context, db *gorm.DB, comment *entity.Comment) error
 	DeleteRepliesByParentID(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error)
+	UpdateCommentByID(ctx context.Context, db *gorm.DB, id int64, text string) error
 }
 
 var _ CommentRepository = &CommentRepositoryImpl{}
@@ -108,4 +109,17 @@ func (r *CommentRepositoryImpl) DeleteRepliesByParentID(ctx context.Context, db 
 		return 0, errkit.AddFuncName(res.Error, "repository.(*CommentRepositoryImpl).DeleteRepliesByParentID")
 	}
 	return res.RowsAffected, nil
+}
+
+func (r *CommentRepositoryImpl) UpdateCommentByID(ctx context.Context, db *gorm.DB, id int64, text string) error {
+	whereID, argID := column.ID.Eq(id)
+
+	res := db.WithContext(ctx).
+		Model(&entity.Comment{}).
+		Where(whereID, argID).
+		Update(column.Comment.Str(), text)
+	if res.Error != nil {
+		return errkit.AddFuncName(res.Error, "repository.(*CommentRepositoryImpl).UpdateCommentByID")
+	}
+	return nil
 }

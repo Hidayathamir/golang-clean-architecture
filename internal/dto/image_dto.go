@@ -88,6 +88,15 @@ type CommentImageRequest struct {
 	ParentCommentID *int64 `json:"parent_comment_id" validate:"omitempty,gt=0"`
 }
 
+// UpdateImageCommentRequest is the input for
+// PATCH /api/images/:imageId/comments/:commentId. Both ids come from the path;
+// the owner check comes from the auth context.
+type UpdateImageCommentRequest struct {
+	ImageID   int64  `json:"-"       validate:"required"`
+	CommentID int64  `json:"-"       validate:"required"`
+	Comment   string `json:"comment" validate:"required,max=2200"`
+}
+
 type GetImageRequest struct {
 	ID int64 `validate:"required"`
 }

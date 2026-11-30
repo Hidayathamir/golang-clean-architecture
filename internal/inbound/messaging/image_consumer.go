@@ -195,3 +195,26 @@ func (c *ImageConsumer) CleanupDeletedImageStorage(ctx context.Context, record *
 
 	return nil
 }
+
+func (c *ImageConsumer) SyncMentions(ctx context.Context, record *kgo.Record) error {
+	ctx, span := telemetry.StartConsumer(ctx, record)
+	defer span.End()
+
+	event := dto.MentionSyncEvent{}
+	err := json.Unmarshal(record.Value, &event)
+	if err != nil {
+		logkit.Logger.WithContext(ctx).WithError(err).Error()
+		return errkit.AddFuncName(errkit.WrapNonRetryable(err), "messaging.(*ImageConsumer).SyncMentions")
+	}
+
+	req := dto.SyncMentionsRequest{}
+	converter.DtoMentionSyncEventToDtoSyncMentionsRequest(event, &req)
+
+	err = c.Usecase.SyncMentions(ctx, req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx).WithError(err).Error()
+		return errkit.AddFuncName(err, "messaging.(*ImageConsumer).SyncMentions")
+	}
+
+	return nil
+}
