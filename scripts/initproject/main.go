@@ -85,6 +85,9 @@ func run(name, module, db string) error {
 	if err := checkGoMod(); err != nil {
 		return err
 	}
+	if err := checkGenerators(); err != nil {
+		return err
+	}
 
 	if db == "" {
 		db = strings.NewReplacer("-", "_", ".", "_").Replace(name)
@@ -110,26 +113,36 @@ func run(name, module, db string) error {
 	fmt.Printf("   database: %s\n", db)
 	fmt.Println()
 
-	if swagErr := regenerateSwagger(); swagErr != nil {
-		fmt.Printf("⚠️  Regenerate swagger before committing: make swag (%v)\n", swagErr)
+	if err := regenerate(); err != nil {
+		return err
 	}
 	fmt.Println("Next: make setup")
 	return nil
 }
 
-// regenerateSwagger re-runs swag when it is installed. Renaming shortens the
-// definition names, and the YAML emitter switches away from the long-key block
-// style once they fit, so the renamed api/ is valid but differs from a real run.
-func regenerateSwagger() error {
-	if _, err := exec.LookPath("swag"); err != nil {
-		return fmt.Errorf("swag not installed")
+// checkGenerators fails before anything is touched: generated code is only
+// correct after it is regenerated, so a half-renamed tree is worse than none.
+func checkGenerators() error {
+	for _, tool := range []string{"swag", "moq"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			return fmt.Errorf("%s not found: install it and re-run (see `make check-tools`)", tool)
+		}
 	}
-	cmd := exec.Command("make", "swag")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("make swag: %w\n%s", err, out)
+	return nil
+}
+
+// regenerate rebuilds the generated trees instead of rewriting them: their
+// contents derive from the module path, so a text substitution cannot produce
+// what the generators would.
+func regenerate() error {
+	for _, target := range []string{"generate", "swag"} {
+		cmd := exec.Command("make", target)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("make %s: %w\n%s", target, err, out)
+		}
+		fmt.Printf("✅ make %s\n", target)
 	}
-	fmt.Println("✅ api/ regenerated with swag")
 	return nil
 }
 
@@ -154,7 +167,7 @@ func rewriteTree(module, name, db string) (int, error) {
 			return err
 		}
 		if d.IsDir() {
-			if path != "." && skipDirs[d.Name()] {
+			if path != "." && (skipDirs[d.Name()] || isGenerated(path)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -200,9 +213,6 @@ type replacement struct{ old, new string }
 
 func replacements(module, name, db string) []replacement {
 	return []replacement{
-		// Swagger flattens the module path into definition names
-		// (github_com_owner_repo), so that form has to go first.
-		{flattenModule(templateModule), flattenModule(module)},
 		{templateModule, module},
 		{templateDB, db},
 		{templateName, name},
@@ -211,11 +221,6 @@ func replacements(module, name, db string) []replacement {
 		// The swagger @title is the bare name, without the "Template" suffix.
 		{templateTitleBare, titleCase(name)},
 	}
-}
-
-// flattenModule mirrors how swag turns an import path into a definition name.
-func flattenModule(module string) string {
-	return strings.NewReplacer(".", "_", "/", "_").Replace(module)
 }
 
 type regexReplacement struct {
@@ -249,6 +254,13 @@ func isTextFile(path string) bool {
 		return true
 	}
 	return textExt[filepath.Ext(path)]
+}
+
+// isGenerated reports whether a directory is produced by a generator. Its files
+// are rebuilt from the renamed sources, so rewriting them would only produce
+// output the generator would never write.
+func isGenerated(path string) bool {
+	return path == "api" || path == "internal/mock"
 }
 
 // stripBootstrap removes the marked section from a file, if present. The section
