@@ -1,5 +1,3 @@
 package bucketname
 
-var (
-	Image = "image"
-)
+var Image = "image"
