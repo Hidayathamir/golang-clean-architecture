@@ -258,8 +258,9 @@ type GetCommentRequest struct {
 }
 
 type NotifyFollowerOnUploadRequest struct {
-	UserID int64
-	URL    string
+	UserID  int64
+	ImageID int64
+	URL     string
 }
 
 type SyncImageToElasticsearchRequest struct {

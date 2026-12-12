@@ -22,6 +22,9 @@ var _ repository.ImageRepository = &ImageRepositoryMock{}
 //
 //		// make and configure a mocked repository.ImageRepository
 //		mockedImageRepository := &ImageRepositoryMock{
+//			CountUnseenCelebrityPostsForFollowerFunc: func(ctx context.Context, db *gorm.DB, followerID int64, threshold int64, since time.Time) (int64, error) {
+//				panic("mock out the CountUnseenCelebrityPostsForFollower method")
+//			},
 //			CreateFunc: func(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 //				panic("mock out the Create method")
 //			},
@@ -33,6 +36,9 @@ var _ repository.ImageRepository = &ImageRepositoryMock{}
 //			},
 //			FindByUserIDFunc: func(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, userID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 //				panic("mock out the FindByUserID method")
+//			},
+//			FindCelebrityPostsForFollowerFunc: func(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+//				panic("mock out the FindCelebrityPostsForFollower method")
 //			},
 //			FindFeedByFollowerIDFunc: func(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 //				panic("mock out the FindFeedByFollowerID method")
@@ -53,6 +59,9 @@ var _ repository.ImageRepository = &ImageRepositoryMock{}
 //
 //	}
 type ImageRepositoryMock struct {
+	// CountUnseenCelebrityPostsForFollowerFunc mocks the CountUnseenCelebrityPostsForFollower method.
+	CountUnseenCelebrityPostsForFollowerFunc func(ctx context.Context, db *gorm.DB, followerID int64, threshold int64, since time.Time) (int64, error)
+
 	// CreateFunc mocks the Create method.
 	CreateFunc func(ctx context.Context, db *gorm.DB, image *entity.Image) error
 
@@ -64,6 +73,9 @@ type ImageRepositoryMock struct {
 
 	// FindByUserIDFunc mocks the FindByUserID method.
 	FindByUserIDFunc func(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, userID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
+
+	// FindCelebrityPostsForFollowerFunc mocks the FindCelebrityPostsForFollower method.
+	FindCelebrityPostsForFollowerFunc func(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error
 
 	// FindFeedByFollowerIDFunc mocks the FindFeedByFollowerID method.
 	FindFeedByFollowerIDFunc func(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
@@ -79,6 +91,19 @@ type ImageRepositoryMock struct {
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// CountUnseenCelebrityPostsForFollower holds details about calls to the CountUnseenCelebrityPostsForFollower method.
+		CountUnseenCelebrityPostsForFollower []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// FollowerID is the followerID argument value.
+			FollowerID int64
+			// Threshold is the threshold argument value.
+			Threshold int64
+			// Since is the since argument value.
+			Since time.Time
+		}
 		// Create holds details about calls to the Create method.
 		Create []struct {
 			// Ctx is the ctx argument value.
@@ -118,6 +143,27 @@ type ImageRepositoryMock struct {
 			ImageList *entity.ImageList
 			// UserID is the userID argument value.
 			UserID int64
+			// CursorCreatedAt is the cursorCreatedAt argument value.
+			CursorCreatedAt time.Time
+			// CursorID is the cursorID argument value.
+			CursorID int64
+			// Limit is the limit argument value.
+			Limit int
+		}
+		// FindCelebrityPostsForFollower holds details about calls to the FindCelebrityPostsForFollower method.
+		FindCelebrityPostsForFollower []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// ImageList is the imageList argument value.
+			ImageList *entity.ImageList
+			// FollowerID is the followerID argument value.
+			FollowerID int64
+			// Threshold is the threshold argument value.
+			Threshold int64
+			// Since is the since argument value.
+			Since time.Time
 			// CursorCreatedAt is the cursorCreatedAt argument value.
 			CursorCreatedAt time.Time
 			// CursorID is the cursorID argument value.
@@ -176,14 +222,64 @@ type ImageRepositoryMock struct {
 			Caption string
 		}
 	}
-	lockCreate                    sync.RWMutex
-	lockDeleteByID                sync.RWMutex
-	lockFindByID                  sync.RWMutex
-	lockFindByUserID              sync.RWMutex
-	lockFindFeedByFollowerID      sync.RWMutex
-	lockIncrementCommentCountByID sync.RWMutex
-	lockIncrementLikeCountByID    sync.RWMutex
-	lockUpdateCaptionByID         sync.RWMutex
+	lockCountUnseenCelebrityPostsForFollower sync.RWMutex
+	lockCreate                               sync.RWMutex
+	lockDeleteByID                           sync.RWMutex
+	lockFindByID                             sync.RWMutex
+	lockFindByUserID                         sync.RWMutex
+	lockFindCelebrityPostsForFollower        sync.RWMutex
+	lockFindFeedByFollowerID                 sync.RWMutex
+	lockIncrementCommentCountByID            sync.RWMutex
+	lockIncrementLikeCountByID               sync.RWMutex
+	lockUpdateCaptionByID                    sync.RWMutex
+}
+
+// CountUnseenCelebrityPostsForFollower calls CountUnseenCelebrityPostsForFollowerFunc.
+func (mock *ImageRepositoryMock) CountUnseenCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, followerID int64, threshold int64, since time.Time) (int64, error) {
+	if mock.CountUnseenCelebrityPostsForFollowerFunc == nil {
+		panic("ImageRepositoryMock.CountUnseenCelebrityPostsForFollowerFunc: method is nil but ImageRepository.CountUnseenCelebrityPostsForFollower was just called")
+	}
+	callInfo := struct {
+		Ctx        context.Context
+		Db         *gorm.DB
+		FollowerID int64
+		Threshold  int64
+		Since      time.Time
+	}{
+		Ctx:        ctx,
+		Db:         db,
+		FollowerID: followerID,
+		Threshold:  threshold,
+		Since:      since,
+	}
+	mock.lockCountUnseenCelebrityPostsForFollower.Lock()
+	mock.calls.CountUnseenCelebrityPostsForFollower = append(mock.calls.CountUnseenCelebrityPostsForFollower, callInfo)
+	mock.lockCountUnseenCelebrityPostsForFollower.Unlock()
+	return mock.CountUnseenCelebrityPostsForFollowerFunc(ctx, db, followerID, threshold, since)
+}
+
+// CountUnseenCelebrityPostsForFollowerCalls gets all the calls that were made to CountUnseenCelebrityPostsForFollower.
+// Check the length with:
+//
+//	len(mockedImageRepository.CountUnseenCelebrityPostsForFollowerCalls())
+func (mock *ImageRepositoryMock) CountUnseenCelebrityPostsForFollowerCalls() []struct {
+	Ctx        context.Context
+	Db         *gorm.DB
+	FollowerID int64
+	Threshold  int64
+	Since      time.Time
+} {
+	var calls []struct {
+		Ctx        context.Context
+		Db         *gorm.DB
+		FollowerID int64
+		Threshold  int64
+		Since      time.Time
+	}
+	mock.lockCountUnseenCelebrityPostsForFollower.RLock()
+	calls = mock.calls.CountUnseenCelebrityPostsForFollower
+	mock.lockCountUnseenCelebrityPostsForFollower.RUnlock()
+	return calls
 }
 
 // Create calls CreateFunc.
@@ -363,6 +459,70 @@ func (mock *ImageRepositoryMock) FindByUserIDCalls() []struct {
 	mock.lockFindByUserID.RLock()
 	calls = mock.calls.FindByUserID
 	mock.lockFindByUserID.RUnlock()
+	return calls
+}
+
+// FindCelebrityPostsForFollower calls FindCelebrityPostsForFollowerFunc.
+func (mock *ImageRepositoryMock) FindCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	if mock.FindCelebrityPostsForFollowerFunc == nil {
+		panic("ImageRepositoryMock.FindCelebrityPostsForFollowerFunc: method is nil but ImageRepository.FindCelebrityPostsForFollower was just called")
+	}
+	callInfo := struct {
+		Ctx             context.Context
+		Db              *gorm.DB
+		ImageList       *entity.ImageList
+		FollowerID      int64
+		Threshold       int64
+		Since           time.Time
+		CursorCreatedAt time.Time
+		CursorID        int64
+		Limit           int
+	}{
+		Ctx:             ctx,
+		Db:              db,
+		ImageList:       imageList,
+		FollowerID:      followerID,
+		Threshold:       threshold,
+		Since:           since,
+		CursorCreatedAt: cursorCreatedAt,
+		CursorID:        cursorID,
+		Limit:           limit,
+	}
+	mock.lockFindCelebrityPostsForFollower.Lock()
+	mock.calls.FindCelebrityPostsForFollower = append(mock.calls.FindCelebrityPostsForFollower, callInfo)
+	mock.lockFindCelebrityPostsForFollower.Unlock()
+	return mock.FindCelebrityPostsForFollowerFunc(ctx, db, imageList, followerID, threshold, since, cursorCreatedAt, cursorID, limit)
+}
+
+// FindCelebrityPostsForFollowerCalls gets all the calls that were made to FindCelebrityPostsForFollower.
+// Check the length with:
+//
+//	len(mockedImageRepository.FindCelebrityPostsForFollowerCalls())
+func (mock *ImageRepositoryMock) FindCelebrityPostsForFollowerCalls() []struct {
+	Ctx             context.Context
+	Db              *gorm.DB
+	ImageList       *entity.ImageList
+	FollowerID      int64
+	Threshold       int64
+	Since           time.Time
+	CursorCreatedAt time.Time
+	CursorID        int64
+	Limit           int
+} {
+	var calls []struct {
+		Ctx             context.Context
+		Db              *gorm.DB
+		ImageList       *entity.ImageList
+		FollowerID      int64
+		Threshold       int64
+		Since           time.Time
+		CursorCreatedAt time.Time
+		CursorID        int64
+		Limit           int
+	}
+	mock.lockFindCelebrityPostsForFollower.RLock()
+	calls = mock.calls.FindCelebrityPostsForFollower
+	mock.lockFindCelebrityPostsForFollower.RUnlock()
 	return calls
 }
 

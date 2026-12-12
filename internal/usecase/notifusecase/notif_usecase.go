@@ -29,6 +29,7 @@ type NotifUsecaseImpl struct {
 	NotificationRepository repository.NotificationRepository
 	UserRepository         repository.UserRepository
 	NotificationPublisher  cache.NotificationPublisher
+	ImageRepository        repository.ImageRepository
 }
 
 func NewNotifUsecase(
@@ -37,6 +38,7 @@ func NewNotifUsecase(
 	notificationRepository repository.NotificationRepository,
 	userRepository repository.UserRepository,
 	notificationPublisher cache.NotificationPublisher,
+	imageRepository repository.ImageRepository,
 ) *NotifUsecaseImpl {
 	return &NotifUsecaseImpl{
 		Config:                 Cfg,
@@ -44,5 +46,6 @@ func NewNotifUsecase(
 		NotificationRepository: notificationRepository,
 		UserRepository:         userRepository,
 		NotificationPublisher:  notificationPublisher,
+		ImageRepository:        imageRepository,
 	}
 }

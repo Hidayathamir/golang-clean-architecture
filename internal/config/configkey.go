@@ -48,6 +48,9 @@ const (
 	OutboxCleanupBatchSize         = "outbox.cleanup_batch_size"
 	OutboxCleanupMaxBatches        = "outbox.cleanup_max_batches"
 
+	NotificationsCelebrityFollowerThreshold = "notifications.celebrity_follower_threshold"
+	NotificationsCelebrityRecentDays        = "notifications.celebrity_recent_days"
+
 	LogLevel = "log.level"
 
 	IdempotencyCleanupIntervalSeconds = "idempotency.cleanup_interval_seconds"

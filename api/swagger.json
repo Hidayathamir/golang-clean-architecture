@@ -2126,12 +2126,7 @@
                     "type": "integer"
                 },
                 "reposted_by": {
-                    "description": "RepostedBy is set only when the item reached the viewer through a repost;\nthe image itself is always the original post, never a copy.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse"
-                        }
-                    ]
+                    "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse"
                 },
                 "tagged_users": {
                     "type": "array",
@@ -2637,17 +2632,14 @@
             "type": "object",
             "properties": {
                 "avatar_url": {
-                    "description": "AvatarURL is the profile photo. Omit it to keep the current photo; send an\nempty string to clear it. It is the URL returned by the presigned upload\nflow (POST /api/images), so the bytes upload straight to S3 and no image\npost is created.",
                     "type": "string",
                     "maxLength": 2048
                 },
                 "bio": {
-                    "description": "Bio is the profile bio. Omit it to keep the current bio; send an empty\nstring to clear it. Instagram-style limit.",
                     "type": "string",
                     "maxLength": 150
                 },
                 "current_password": {
-                    "description": "CurrentPassword is the caller's existing password, required whenever\nPassword is set: without it a stolen bearer token permanently takes over\nthe account, since there is no password-reset flow to recover from it.",
                     "type": "string",
                     "maxLength": 100
                 },

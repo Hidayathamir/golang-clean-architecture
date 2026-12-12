@@ -989,6 +989,15 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
 	}
+	userStat := entity.UserStat{}
+	err = u.UserStatRepository.FindByUserID(ctx, u.DB, &userStat, req.UserID)
+	if err != nil {
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
+	}
+	if int64(userStat.FollowerCount) >= u.Cfg.GetNotificationsCelebrityFollowerThreshold() {
+		logkit.Logger.WithContext(ctx).WithField("author_id", req.UserID).WithField("follower_count", userStat.FollowerCount).Debug("celebrity author: fan-out on read, skipping push fan-out")
+		return nil
+	}
 	followList := entity.FollowList{}
 	err = u.FollowRepository.FindByFollowingID(ctx, u.DB, &followList, req.UserID)
 	if err != nil {
@@ -999,10 +1008,14 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 			UserID:  followList[i].FollowerID,
 			ActorID: req.UserID,
 			Type:    entity.NotificationTypeNewPost,
+			ImageID: req.ImageID,
 		}
 		err = u.NotifUsecase.Notify(ctx, notifReq)
 		if err != nil {
-			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
+			// One follower must not abort the rest: a returned error would
+			// redeliver the whole message and duplicate rows already sent.
+			logkit.Logger.WithContext(ctx).WithError(err).WithField("follower_id", followList[i].FollowerID).Warn("notify follower failed, continuing fan-out")
+			continue
 		}
 	}
 	return nil

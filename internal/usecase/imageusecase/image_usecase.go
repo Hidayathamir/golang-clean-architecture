@@ -59,6 +59,7 @@ type ImageUsecaseImpl struct {
 	CommentLikeRepository repository.CommentLikeRepository
 	FollowRepository      repository.FollowRepository
 	UserRepository        repository.UserRepository
+	UserStatRepository    repository.UserStatRepository
 	RepostRepository      repository.RepostRepository
 
 	ImageProducer messaging.ImageProducer
@@ -83,6 +84,7 @@ func NewImageUsecase(
 	CommentLikeRepository repository.CommentLikeRepository,
 	FollowRepository repository.FollowRepository,
 	UserRepository repository.UserRepository,
+	UserStatRepository repository.UserStatRepository,
 	RepostRepository repository.RepostRepository,
 
 	ImageProducer messaging.ImageProducer,
@@ -106,6 +108,7 @@ func NewImageUsecase(
 		CommentLikeRepository: CommentLikeRepository,
 		FollowRepository:      FollowRepository,
 		UserRepository:        UserRepository,
+		UserStatRepository:    UserStatRepository,
 		RepostRepository:      RepostRepository,
 
 		ImageProducer: ImageProducer,

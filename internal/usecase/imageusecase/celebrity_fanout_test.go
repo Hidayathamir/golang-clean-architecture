@@ -1,0 +1,106 @@
+package imageusecase_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+)
+
+// celebrityStatRepo returns a stat repo reporting followerCount for author 42.
+func celebrityStatRepo(count int) *mock.UserStatRepositoryMock {
+	return &mock.UserStatRepositoryMock{
+		FindByUserIDFunc: func(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
+			// follower count source only; author asserted by callers
+			*userStat = entity.UserStat{UserID: userID, FollowerCount: count}
+			return nil
+		},
+	}
+}
+
+func TestImageUsecaseImpl_NotifyFollowerOnUpload_CelebritySkipsFanOut(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	followRepository := &mock.FollowRepositoryMock{}
+	notifUsecase := &mock.NotifUsecaseMock{}
+	u := &imageusecase.ImageUsecaseImpl{
+		Cfg:                config.NewConfig(),
+		DB:                 gormDB,
+		UserStatRepository: celebrityStatRepo(20000),
+		FollowRepository:   followRepository,
+		NotifUsecase:       notifUsecase,
+	}
+	err := u.NotifyFollowerOnUpload(context.Background(), dto.NotifyFollowerOnUploadRequest{UserID: 42, ImageID: 77, URL: "http://x/77.jpg"})
+	require.NoError(t, err)
+	require.Empty(t, followRepository.FindByFollowingIDCalls(), "celebrity post must not load followers")
+	require.Empty(t, notifUsecase.NotifyCalls(), "celebrity post must create zero notification rows")
+}
+
+func TestImageUsecaseImpl_NotifyFollowerOnUpload_NormalAuthorFansOutWithImageID(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	followRepository := &mock.FollowRepositoryMock{}
+	followRepository.FindByFollowingIDFunc = func(ctx context.Context, db *gorm.DB, followList *entity.FollowList, followingID int64) error {
+		require.Equal(t, int64(42), followingID)
+		*followList = entity.FollowList{{FollowerID: 7, FollowingID: 42}}
+		return nil
+	}
+	var got dto.NotifyRequest
+	notifUsecase := &mock.NotifUsecaseMock{
+		NotifyFunc: func(ctx context.Context, req dto.NotifyRequest) error {
+			got = req
+			return nil
+		},
+	}
+	u := &imageusecase.ImageUsecaseImpl{
+		Cfg:                config.NewConfig(),
+		DB:                 gormDB,
+		UserStatRepository: celebrityStatRepo(5),
+		FollowRepository:   followRepository,
+		NotifUsecase:       notifUsecase,
+	}
+	err := u.NotifyFollowerOnUpload(context.Background(), dto.NotifyFollowerOnUploadRequest{UserID: 42, ImageID: 77, URL: "http://x/77.jpg"})
+	require.NoError(t, err)
+	require.Equal(t, int64(7), got.UserID)
+	require.Equal(t, int64(42), got.ActorID)
+	require.Equal(t, int64(77), got.ImageID)
+	require.Equal(t, entity.NotificationTypeNewPost, got.Type)
+}
+
+func TestImageUsecaseImpl_NotifyFollowerOnUpload_OneFollowerFailureDoesNotAbort(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	followRepository := &mock.FollowRepositoryMock{}
+	followRepository.FindByFollowingIDFunc = func(ctx context.Context, db *gorm.DB, followList *entity.FollowList, followingID int64) error {
+		*followList = entity.FollowList{
+			{FollowerID: 7, FollowingID: 42},
+			{FollowerID: 8, FollowingID: 42},
+			{FollowerID: 9, FollowingID: 42},
+		}
+		return nil
+	}
+	var attempted []int64
+	notifUsecase := &mock.NotifUsecaseMock{
+		NotifyFunc: func(ctx context.Context, req dto.NotifyRequest) error {
+			attempted = append(attempted, req.UserID)
+			if req.UserID == 8 {
+				return errors.New("boom")
+			}
+			return nil
+		},
+	}
+	u := &imageusecase.ImageUsecaseImpl{
+		Cfg:                config.NewConfig(),
+		DB:                 gormDB,
+		UserStatRepository: celebrityStatRepo(5),
+		FollowRepository:   followRepository,
+		NotifUsecase:       notifUsecase,
+	}
+	err := u.NotifyFollowerOnUpload(context.Background(), dto.NotifyFollowerOnUploadRequest{UserID: 42, ImageID: 77, URL: "http://x/77.jpg"})
+	require.NoError(t, err, "one follower failure must not abort the fan-out")
+	require.Equal(t, []int64{7, 8, 9}, attempted)
+}

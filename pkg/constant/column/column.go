@@ -34,6 +34,21 @@ func (c Column) Gt(value any) (string, any) {
 	return string(c) + " > ?", value
 }
 
+// Lt returns a "<column> < ?" predicate.
+func (c Column) Lt(value any) (string, any) {
+	return string(c) + " < ?", value
+}
+
+// Gte returns a "<column> >= ?" predicate.
+func (c Column) Gte(value any) (string, any) {
+	return string(c) + " >= ?", value
+}
+
+// Lte returns a "<column> <= ?" predicate.
+func (c Column) Lte(value any) (string, any) {
+	return string(c) + " <= ?", value
+}
+
 // IsNull returns a "<column> IS NULL" predicate.
 func (c Column) IsNull() string {
 	return string(c) + " IS NULL"
@@ -50,55 +65,56 @@ func (c Column) Plus(value any) (string, any) {
 }
 
 const (
-	ID                Column = "id"
-	UserID            Column = "user_id"
-	ImageID           Column = "image_id"
-	ParentCommentID   Column = "parent_comment_id"
-	CommentID         Column = "comment_id"
-	Comment           Column = "comment"
-	CreatedAt         Column = "created_at"
-	UpdatedAt         Column = "updated_at"
-	DeletedAt         Column = "deleted_at"
-	FollowerID        Column = "follower_id"
-	FollowingID       Column = "following_id"
-	URL               Column = "url"
-	ImageURL          Column = "image_url"
-	ExpiresAt         Column = "expires_at"
-	Caption           Column = "caption"
-	LikeCount         Column = "like_count"
-	CommentCount      Column = "comment_count"
-	Username          Column = "username"
-	Password          Column = "password"
-	Name              Column = "name"
-	FollowerCount     Column = "follower_count"
-	FollowingCount    Column = "following_count"
-	Topic             Column = "topic"
-	Payload           Column = "payload"
-	Status            Column = "status"
-	ActorID           Column = "actor_id"
-	Type              Column = "type"
-	SourceType        Column = "source_type"
-	SourceID          Column = "source_id"
-	IsRead            Column = "is_read"
-	RecipientID       Column = "recipient_id"
-	SenderID          Column = "sender_id"
-	Content           Column = "content"
-	ReadAt            Column = "read_at"
-	Email             Column = "email"
-	AvatarURL         Column = "avatar_url"
-	Bio               Column = "bio"
-	EmailVerifiedAt   Column = "email_verified_at"
-	VerificationToken Column = "verification_token"
-	HashtagID         Column = "hashtag_id"
-	TaggedUserID      Column = "tagged_user_id"
-	X                 Column = "x"
-	Y                 Column = "y"
-	StoryID           Column = "story_id"
-	ViewerUserID      Column = "viewer_user_id"
-	IdempotencyKey    Column = "idempotency_key"
-	ConsumerGroup     Column = "consumer_group"
-	Key               Column = "key"
-	AttemptCount      Column = "attempt_count"
-	NextAttemptAt     Column = "next_attempt_at"
-	LastError         Column = "last_error"
+	ID                     Column = "id"
+	UserID                 Column = "user_id"
+	ImageID                Column = "image_id"
+	ParentCommentID        Column = "parent_comment_id"
+	CommentID              Column = "comment_id"
+	Comment                Column = "comment"
+	CreatedAt              Column = "created_at"
+	UpdatedAt              Column = "updated_at"
+	DeletedAt              Column = "deleted_at"
+	FollowerID             Column = "follower_id"
+	FollowingID            Column = "following_id"
+	URL                    Column = "url"
+	ImageURL               Column = "image_url"
+	ExpiresAt              Column = "expires_at"
+	Caption                Column = "caption"
+	LikeCount              Column = "like_count"
+	CommentCount           Column = "comment_count"
+	Username               Column = "username"
+	Password               Column = "password"
+	Name                   Column = "name"
+	FollowerCount          Column = "follower_count"
+	FollowingCount         Column = "following_count"
+	Topic                  Column = "topic"
+	Payload                Column = "payload"
+	Status                 Column = "status"
+	ActorID                Column = "actor_id"
+	Type                   Column = "type"
+	SourceType             Column = "source_type"
+	SourceID               Column = "source_id"
+	IsRead                 Column = "is_read"
+	RecipientID            Column = "recipient_id"
+	SenderID               Column = "sender_id"
+	Content                Column = "content"
+	ReadAt                 Column = "read_at"
+	Email                  Column = "email"
+	AvatarURL              Column = "avatar_url"
+	Bio                    Column = "bio"
+	EmailVerifiedAt        Column = "email_verified_at"
+	VerificationToken      Column = "verification_token"
+	HashtagID              Column = "hashtag_id"
+	TaggedUserID           Column = "tagged_user_id"
+	X                      Column = "x"
+	Y                      Column = "y"
+	StoryID                Column = "story_id"
+	ViewerUserID           Column = "viewer_user_id"
+	IdempotencyKey         Column = "idempotency_key"
+	ConsumerGroup          Column = "consumer_group"
+	Key                    Column = "key"
+	AttemptCount           Column = "attempt_count"
+	NextAttemptAt          Column = "next_attempt_at"
+	LastError              Column = "last_error"
+	NotificationPullSeenAt Column = "notification_pull_seen_at"
 )

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -19,6 +20,7 @@ type UserRepository interface {
 	FindByVerificationToken(ctx context.Context, db *gorm.DB, user *entity.User, token string) error
 	FindByIDs(ctx context.Context, db *gorm.DB, userList *entity.UserList, ids []int64) error
 	FindByUsernames(ctx context.Context, db *gorm.DB, userList *entity.UserList, usernames []string) error
+	SetNotificationPullSeenAtByID(ctx context.Context, db *gorm.DB, userID int64, at time.Time) error
 }
 
 var _ UserRepository = &UserRepositoryImpl{}

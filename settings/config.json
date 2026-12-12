@@ -61,6 +61,10 @@
   "idempotency": {
     "cleanup_interval_seconds": 3600
   },
+  "notifications": {
+    "celebrity_follower_threshold": 10000,
+    "celebrity_recent_days": 30
+  },
   "outbox": {
     "poll_interval_seconds": 5,
     "batch_size": 100,

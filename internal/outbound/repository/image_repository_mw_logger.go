@@ -165,3 +165,40 @@ func (r *ImageRepositoryMwLogger) IncrementLikeCountByID(ctx context.Context, db
 
 	return err
 }
+
+func (r *ImageRepositoryMwLogger) FindCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindCelebrityPostsForFollower(ctx, db, imageList, followerID, threshold, since, cursorCreatedAt, cursorID, limit)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"follower":  followerID,
+		"threshold": threshold,
+		"limit":     limit,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *ImageRepositoryMwLogger) CountUnseenCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, followerID int64, threshold int64, since time.Time) (int64, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	count, err := retrykit.DBRetryWithData(ctx, func() (int64, error) {
+		return r.Next.CountUnseenCelebrityPostsForFollower(ctx, db, followerID, threshold, since)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"follower":  followerID,
+		"threshold": threshold,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return count, err
+}

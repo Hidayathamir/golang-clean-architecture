@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
@@ -100,6 +101,20 @@ func (r *UserRepositoryImpl) FindByUsernames(ctx context.Context, db *gorm.DB, u
 	err := db.WithContext(ctx).Where(whereIn, lowered).Find(userList).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByUsernames")
+	}
+	return nil
+}
+
+// SetNotificationPullSeenAtByID advances the pull-stream watermark. The
+// GREATEST guard keeps concurrent mark-read calls from moving it backward.
+func (r *UserRepositoryImpl) SetNotificationPullSeenAtByID(ctx context.Context, db *gorm.DB, userID int64, at time.Time) error {
+	expr := "GREATEST(COALESCE(" + column.NotificationPullSeenAt.Str() + ", ?), ?)"
+	err := db.WithContext(ctx).
+		Model(&entity.User{}).
+		Where(column.ID.Eq(userID)).
+		Update(column.NotificationPullSeenAt.Str(), gorm.Expr(expr, at, at)).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).SetNotificationPullSeenAtByID")
 	}
 	return nil
 }
