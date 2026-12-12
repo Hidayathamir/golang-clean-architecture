@@ -11,7 +11,7 @@ import (
 )
 
 func (r *CommentLikeRepositoryImpl) Create(ctx context.Context, db *gorm.DB, commentLike *entity.CommentLike) error {
-	// The unique(user_id, comment_id) index makes a repeat like a no-op:
+	// The reason The unique(user_id, comment_id) index makes a repeat like a no-op: is because
 	// liking is idempotent and nothing downstream counts a second edge.
 	err := db.WithContext(ctx).
 		Clauses(clause.OnConflict{DoNothing: true}).

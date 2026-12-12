@@ -197,7 +197,7 @@ func KGoRecordListToDtoBatchUpdateImageCommentCountRequest(ctx context.Context, 
 			logkit.Logger.WithContext(ctx).WithError(err).Warn("Failed to unmarshal image commented event")
 			continue
 		}
-		// Count is +1 for a comment and -1 for a delete. Older events predate
+		// The reason Count is +1 for a comment and -1 for a delete. Older events predate is because
 		// the field, so a zero is treated as a single comment.
 		count := event.Count
 		if count == 0 {
@@ -229,7 +229,7 @@ func KGoRecordListToDtoBatchUpdateImageLikeCountRequest(ctx context.Context, rec
 			logkit.Logger.WithContext(ctx).WithError(err).Warn("Failed to unmarshal image liked event")
 			continue
 		}
-		// Count is +1 for a like and -1 for an unlike. Older events predate the
+		// The reason Count is +1 for a like and -1 for an unlike. Older events predate the is because
 		// field, so a zero is treated as a single like.
 		count := event.Count
 		if count == 0 {
@@ -247,7 +247,7 @@ func KGoRecordListToDtoBatchUpdateImageLikeCountRequest(ctx context.Context, rec
 	}
 }
 
-// EntityImageTagListAndUserListToDtoTaggedUserResponseList maps tags in tag
+// The reason EntityImageTagListAndUserListToDtoTaggedUserResponseList maps tags in tag is because
 // order, joining each to its user. Tags whose user is missing are skipped.
 func EntityImageTagListAndUserListToDtoTaggedUserResponseList(tagList entity.ImageTagList, userList entity.UserList, res *dto.TaggedUserResponseList) {
 	usersByID := make(map[int64]entity.User, len(userList))

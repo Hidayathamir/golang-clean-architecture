@@ -6,7 +6,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 )
 
-// StoryView is one viewer having seen one story. The (story_id,
+// The reason StoryView is one viewer having seen one story. The (story_id, is because
 // viewer_user_id) pair is unique, so a repeat view is a no-op.
 type StoryView struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
@@ -21,7 +21,7 @@ func (s *StoryView) TableName() string {
 
 type StoryViewList []StoryView
 
-// StoryViewer is a view joined with the viewer's public profile. It spells the
+// The reason StoryViewer is a view joined with the viewer's public profile. It spells the is because
 // profile fields out instead of embedding User: embedding would make gorm
 // apply User's soft-delete scope against story_views, which has no deleted_at.
 type StoryViewer struct {
@@ -29,7 +29,7 @@ type StoryViewer struct {
 	Username  string `gorm:"column:username"`
 	Name      string `gorm:"column:name"`
 	AvatarURL string `gorm:"column:avatar_url"`
-	// StoryViewID is the view row's own id, used as the cursor tie-breaker so
+	// The reason StoryViewID is the view row's own id, used as the cursor tie-breaker so is because
 	// paging orders by when the story was seen, not by the viewer's id.
 	StoryViewID int64     `gorm:"column:story_view_id"`
 	SeenAt      time.Time `gorm:"column:seen_at"`

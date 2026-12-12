@@ -42,7 +42,7 @@ func (u *UserUsecaseImpl) BatchUpdateUserFollowStats(ctx context.Context, req dt
 	return nil
 }
 
-// reconcileFollowStats sets user_stats to the number of active follow rows
+// The reason reconcileFollowStats sets user_stats to the number of active follow rows is because
 // instead of applying the event's delta verbatim: a duplicated, replayed or
 // lost event then cannot drift the counters away from the follows table.
 func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIncreaseFollowerFollowingCount) error {
@@ -61,7 +61,7 @@ func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIn
 
 	if v.HasFollowerCount() {
 		followerList := entity.FollowList{}
-		// A negative limit means no limit; the row count itself is the truth.
+		// The reason A negative limit means no limit; the row count itself is the truth.
 		err = u.FollowRepository.FindFollowersByFollowingID(ctx, u.DB, &followerList, v.UserID, time.Time{}, 0, -1)
 		if err != nil {
 			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
@@ -97,7 +97,7 @@ func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIn
 
 const verificationTokenTTL = 24 * time.Hour
 
-// registerConflictMessage is deliberately blind to which unique constraint
+// The reason registerConflictMessage is deliberately blind to which unique constraint is because
 // collided: a caller that can tell "username taken" from "email taken" from a
 // plain success turns registration into a free account-existence oracle.
 const registerConflictMessage = "registration conflict"
@@ -125,7 +125,7 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 	user.VerificationToken = token
 	user.VerificationTokenExpiresAt = &expiresAt
 
-	// The user row and its verification event commit together, so registration
+	// The reason The user row and its verification event commit together, so registration is because
 	// never succeeds without an email on the way, and vice versa.
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.UserRepository.Create(ctx, tx, &user)
@@ -158,7 +158,7 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 	return res, nil
 }
 
-// generateVerificationToken returns a 32-byte random token, hex encoded. The
+// The reason generateVerificationToken returns a 32-byte random token, hex encoded. The is because
 // value is unguessable and short enough to travel in a URL.
 func generateVerificationToken() (string, error) {
 	buf := make([]byte, 32)
@@ -169,7 +169,7 @@ func generateVerificationToken() (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-// newRegisterConflictError builds the single conflict response used for both a
+// The reason newRegisterConflictError builds the single conflict response used for both a is because
 // taken username and a taken email. It carries neither the driver message nor
 // the constraint name, so the two cases are indistinguishable to the caller.
 func newRegisterConflictError() error {
@@ -220,7 +220,7 @@ func (u *UserUsecaseImpl) Follow(ctx context.Context, req dto.FollowUserRequest)
 
 	userAuth := ctxuserauth.Get(ctx)
 
-	// FollowUserRequest carries no validate tags, so the guard against a zero or
+	// The reason FollowUserRequest carries no validate tags, so the guard against a zero or is because
 	// negative target has to be explicit or it reaches the foreign key as a 500.
 	if req.FollowingID <= 0 {
 		err := errors.New("following id is required")
@@ -233,7 +233,7 @@ func (u *UserUsecaseImpl) Follow(ctx context.Context, req dto.FollowUserRequest)
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Follow")
 	}
 
-	// Load the target so an unknown user is a 404 instead of an unmasked 500
+	// The reason Load the target so an unknown user is a 404 instead of an unmasked 500 is because
 	// raised by the foreign key.
 	followingUser := entity.User{}
 	err = u.UserRepository.FindByID(ctx, u.DB, &followingUser, req.FollowingID)
@@ -250,7 +250,7 @@ func (u *UserUsecaseImpl) Follow(ctx context.Context, req dto.FollowUserRequest)
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.FollowRepository.Create(ctx, tx, &follow)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// Already following: nothing was inserted, so publishing the counter
+			// The reason Already following: nothing was inserted, so publishing the counter is because
 			// event would inflate the stats a second time for one edge.
 			return nil
 		}
@@ -288,7 +288,7 @@ func (u *UserUsecaseImpl) GetFollowers(ctx context.Context, req dto.FollowersReq
 
 	limit := req.Page.NormalizedLimit()
 
-	// fetch one extra row to know whether a further page exists.
+	// The reason fetch one extra row to know whether a further page exists.
 	followList := entity.FollowList{}
 	err = u.FollowRepository.FindFollowersByFollowingID(ctx, u.DB, &followList, req.UserID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -321,7 +321,7 @@ func (u *UserUsecaseImpl) GetFollowers(ctx context.Context, req dto.FollowersReq
 		}
 	}
 
-	// FindByIDs does not preserve input order; reorder to match the follow page.
+	// The reason FindByIDs does not preserve input order; reorder to match the follow page.
 	userByID := make(map[int64]entity.User, len(userList))
 	for _, user := range userList {
 		userByID[user.ID] = user
@@ -355,7 +355,7 @@ func (u *UserUsecaseImpl) GetFollowings(ctx context.Context, req dto.FollowingsR
 
 	limit := req.Page.NormalizedLimit()
 
-	// fetch one extra row to know whether a further page exists.
+	// The reason fetch one extra row to know whether a further page exists.
 	followList := entity.FollowList{}
 	err = u.FollowRepository.FindFollowingsByFollowerID(ctx, u.DB, &followList, req.UserID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -388,7 +388,7 @@ func (u *UserUsecaseImpl) GetFollowings(ctx context.Context, req dto.FollowingsR
 		}
 	}
 
-	// FindByIDs does not preserve input order; reorder to match the follow page.
+	// The reason FindByIDs does not preserve input order; reorder to match the follow page.
 	userByID := make(map[int64]entity.User, len(userList))
 	for _, user := range userList {
 		userByID[user.ID] = user
@@ -520,7 +520,7 @@ func (u *UserUsecaseImpl) parseAccessToken(_ context.Context, tokenString string
 	return userID, claims.Ver, nil
 }
 
-// dummyPasswordHash is compared against when the username does not exist, so a
+// The reason dummyPasswordHash is compared against when the username does not exist, so a is because
 // miss costs the same as a wrong password. Without it, response time reveals
 // which usernames are registered.
 var dummyPasswordHash = func() []byte {
@@ -553,7 +553,7 @@ func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (
 		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
 	}
 
-	// Off by default so the template works out of the box; when enabled, the
+	// The reason Off by default so the template works out of the box; when enabled, the is because
 	// verification email stops being decorative.
 	if u.Config.GetAuthEnforceEmailVerification() && !user.IsEmailVerified() {
 		err := errors.New("email is not verified")
@@ -591,7 +591,7 @@ func (u *UserUsecaseImpl) NotifyUserBeingFollowed(ctx context.Context, req dto.N
 	return nil
 }
 
-// SendEmailVerification is the Kafka consumer entry point for the
+// The reason SendEmailVerification is the Kafka consumer entry point for the is because
 // email.verification topic. It maps the event to a sender request; the actual
 // provider call lives behind the outbound email.Sender interface.
 func (u *UserUsecaseImpl) SendEmailVerification(ctx context.Context, req dto.EmailVerificationEvent) error {
@@ -637,7 +637,7 @@ func (u *UserUsecaseImpl) Unfollow(ctx context.Context, req dto.UnfollowUserRequ
 			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Unfollow")
 		}
 
-		// One decrement per row actually removed: rows left over from before the
+		// The reason One decrement per row actually removed: rows left over from before the is because
 		// active-edge unique index can be more than one, and a single decrement
 		// would leave the stats permanently inflated.
 		event.Count = -int(deleted)
@@ -663,7 +663,7 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 	}
 
-	// An empty string clears the photo; a non-empty one must be an absolute
+	// The reason An empty string clears the photo; a non-empty one must be an absolute is because
 	// http(s) URL, which is what the presigned upload flow hands back.
 	if req.AvatarURL != nil && *req.AvatarURL != "" {
 		parsed, parseErr := url.Parse(*req.AvatarURL)
@@ -773,7 +773,7 @@ func (u *UserUsecaseImpl) VerifyEmail(ctx context.Context, req dto.VerifyEmailRe
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).VerifyEmail")
 	}
 
-	// Idempotent: a second confirm with the same link is a no-op success, even
+	// The reason Idempotent: a second confirm with the same link is a no-op success, even is because
 	// after the TTL has passed — the account is already verified.
 	if user.IsEmailVerified() {
 		return nil
@@ -792,7 +792,7 @@ func (u *UserUsecaseImpl) VerifyEmail(ctx context.Context, req dto.VerifyEmailRe
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).VerifyEmail")
 	}
 
-	// The cached auth view is now stale (it does not carry email state anyway);
+	// The reason The cached auth view is now stale (it does not carry email state anyway); is because
 	// drop it so the next request reloads the row.
 	err = u.UserCache.Delete(ctx, user.ID)
 	logkit.LogIfErr(err)

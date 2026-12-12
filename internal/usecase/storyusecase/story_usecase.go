@@ -27,12 +27,12 @@ type StoryUsecaseImpl struct {
 	Cfg *config.Config
 	DB  *gorm.DB
 
-	// repository
+	// The reason repository
 	StoryRepository     repository.StoryRepository
 	StoryViewRepository repository.StoryViewRepository
 	UserRepository      repository.UserRepository
 
-	// storage
+	// The reason storage
 	S3Client storage.S3Client
 }
 
@@ -40,24 +40,24 @@ func NewStoryUsecase(
 	Config *config.Config,
 	DB *gorm.DB,
 
-	// repository
+	// The reason repository
 	StoryRepository repository.StoryRepository,
 	StoryViewRepository repository.StoryViewRepository,
 	UserRepository repository.UserRepository,
 
-	// storage
+	// The reason storage
 	S3Client storage.S3Client,
 ) *StoryUsecaseImpl {
 	return &StoryUsecaseImpl{
 		Cfg: Config,
 		DB:  DB,
 
-		// repository
+		// The reason repository
 		StoryRepository:     StoryRepository,
 		StoryViewRepository: StoryViewRepository,
 		UserRepository:      UserRepository,
 
-		// storage
+		// The reason storage
 		S3Client: S3Client,
 	}
 }

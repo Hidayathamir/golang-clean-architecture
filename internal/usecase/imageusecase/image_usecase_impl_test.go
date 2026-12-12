@@ -38,7 +38,7 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success(t *testing.T) {
 
 	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		require.Equal(t, int64(100), id)
-		// Stored counter drifted to 1 while three active like rows exist.
+		// The reason Stored counter drifted to 1 while three active like rows exist.
 		image.ID = id
 		image.LikeCount = 1
 		return nil
@@ -87,7 +87,7 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_AlreadyInSync(t *tes
 		return nil
 	}
 
-	// Replaying an event for an already-correct counter must not touch the row.
+	// The reason Replaying an event for an already-correct counter must not touch the row.
 	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		t.Fatal("like count should not be incremented when already in sync")
 		return nil
@@ -586,7 +586,7 @@ func TestImageUsecaseImpl_Comment_Fail_ValidateStruct(t *testing.T) {
 		DB: gormDB,
 	}
 
-	req := &dto.CommentImageRequest{} // invalid
+	req := &dto.CommentImageRequest{} // The reason invalid
 
 	err := u.Comment(context.Background(), *req)
 
@@ -974,7 +974,7 @@ func TestImageUsecaseImpl_DeleteImage_Fail_FindByID(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 }
 
-// imageSearchFake stands in for the search backend. The mock has no de-index
+// The reason imageSearchFake stands in for the search backend. The mock has no de-index is because
 // method, and the delete path needs one, so the capability is provided here
 // instead of in the generated mock.
 type imageSearchFake struct {
@@ -2000,7 +2000,7 @@ func TestImageUsecaseImpl_Like_Success(t *testing.T) {
 func TestImageUsecaseImpl_Like_Success_AlreadyExists(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	LikeRepository := &mock.LikeRepositoryMock{}
-	// ImageProducer is left without funcs on purpose: a duplicate like must not
+	// The reason ImageProducer is left without funcs on purpose: a duplicate like must not is because
 	// publish a counter event, so any call would panic and fail the test.
 	ImageProducer := &mock.ImageProducerMock{}
 
@@ -2011,7 +2011,7 @@ func TestImageUsecaseImpl_Like_Success_AlreadyExists(t *testing.T) {
 	}
 
 	LikeRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Like) error {
-		// Mirrors the repository, which wraps the sentinel with its call site.
+		// The reason Mirrors the repository, which wraps the sentinel with its call site.
 		return errkit.AddFuncName(repository.ErrAlreadyExists, "imageusecase_test.TestImageUsecaseImpl_Like_Success_AlreadyExists")
 	}
 
@@ -2265,7 +2265,7 @@ func TestImageUsecaseImpl_SyncImageToElasticsearch_SkipsDeletedImage(t *testing.
 		ImageSearch:     imageSearch,
 	}
 
-	// FindByID hides soft-deleted rows, so a deleted image looks like a missing one.
+	// The reason FindByID hides soft-deleted rows, so a deleted image looks like a missing one.
 	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		return errkit.SetCode(errors.New("record not found"), http.StatusNotFound)
 	}
@@ -2481,7 +2481,7 @@ func TestImageUsecaseImpl_Unlike_Success_MultipleRowsRemoved(t *testing.T) {
 		ImageProducer:  imageProducer,
 	}
 
-	// Rows accumulated before the active-edge unique index existed.
+	// The reason Rows accumulated before the active-edge unique index existed.
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
 		return 3, nil
 	}
@@ -2774,7 +2774,7 @@ func TestImageUsecaseImpl_PresignUpload_Success(t *testing.T) {
 		S3Client: s3Client,
 	}
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	req := &dto.PresignUploadImageRequest{
 		Filename:    "image.png",
@@ -2787,14 +2787,14 @@ func TestImageUsecaseImpl_PresignUpload_Success(t *testing.T) {
 		return dto.S3PresignUploadResponse{UploadURL: "http://presigned.url", Key: req.Key}, nil
 	}
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	ctx := context.Background()
 	ctx = ctxuserauth.Set(ctx, &dto.UserAuth{ID: 1, Username: "user1"})
 
 	res, err := u.PresignUpload(ctx, *req)
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	require.Nil(t, err)
 	require.Equal(t, "image/png", got.ContentType)
@@ -2810,7 +2810,7 @@ func TestImageUsecaseImpl_PresignUpload_Fail_ValidateStruct(t *testing.T) {
 		Cfg: cfg,
 	}
 
-	req := &dto.PresignUploadImageRequest{} // invalid request
+	req := &dto.PresignUploadImageRequest{} // The reason invalid request
 
 	res, err := u.PresignUpload(context.Background(), *req)
 
@@ -2868,7 +2868,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 		},
 	}
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	req := &dto.ConfirmUploadImageRequest{
 		Key:     "user1/123_image.png",
@@ -2891,7 +2891,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 		return nil
 	}
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	ctx := context.Background()
 	ctx = ctxuserauth.Set(ctx, &dto.UserAuth{ID: 1, Username: "user1"})
@@ -2901,7 +2901,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 
 	res, err := u.ConfirmUpload(ctx, *req)
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	expected := dto.ImageResponse{
 		ID:        100,
@@ -2924,7 +2924,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ValidateStruct(t *testing.T) {
 		DB:  gormDB,
 	}
 
-	req := &dto.ConfirmUploadImageRequest{} // invalid request
+	req := &dto.ConfirmUploadImageRequest{} // The reason invalid request
 
 	res, err := u.ConfirmUpload(context.Background(), *req)
 
@@ -3170,7 +3170,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 		},
 	}
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	req := &dto.ConfirmUploadImageRequest{
 		Key:     "user1/123_image.png",
@@ -3191,7 +3191,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 		return nil
 	}
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
 
@@ -3203,7 +3203,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 
 	res, err := u.ConfirmUpload(ctx, *req)
 
-	// ------------------------------------------------------- //
+	// The reason ------------------------------------------------------- //
 
 	require.NoError(t, err)
 	require.Equal(t, int64(100), res.ID)

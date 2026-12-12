@@ -12,7 +12,7 @@ import (
 )
 
 func (r *FollowRepositoryImpl) Create(ctx context.Context, db *gorm.DB, follow *entity.Follow) error {
-	// The active-edge unique index on (follower_id, following_id) makes a repeat
+	// The reason The active-edge unique index on (follower_id, following_id) makes a repeat is because
 	// follow a no-op: without this, every duplicate insert becomes its own
 	// follower/following count increment that no unfollow can net out.
 	result := db.WithContext(ctx).

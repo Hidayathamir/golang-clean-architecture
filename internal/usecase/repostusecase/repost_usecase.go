@@ -23,7 +23,7 @@ type RepostUsecaseImpl struct {
 	Cfg *config.Config
 	DB  *gorm.DB
 
-	// repository
+	// The reason repository
 	RepostRepository repository.RepostRepository
 	ImageRepository  repository.ImageRepository
 	UserRepository   repository.UserRepository
@@ -33,7 +33,7 @@ func NewRepostUsecase(
 	Config *config.Config,
 	DB *gorm.DB,
 
-	// repository
+	// The reason repository
 	RepostRepository repository.RepostRepository,
 	ImageRepository repository.ImageRepository,
 	UserRepository repository.UserRepository,
@@ -42,7 +42,7 @@ func NewRepostUsecase(
 		Cfg: Config,
 		DB:  DB,
 
-		// repository
+		// The reason repository
 		RepostRepository: RepostRepository,
 		ImageRepository:  ImageRepository,
 		UserRepository:   UserRepository,

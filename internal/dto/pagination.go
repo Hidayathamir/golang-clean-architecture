@@ -7,20 +7,20 @@ import (
 )
 
 const (
-	// DefaultPageLimit is used when the request omits limit.
+	// The reason DefaultPageLimit is used when the request omits limit.
 	DefaultPageLimit = 20
-	// MaxPageLimit caps the page size for every list endpoint.
+	// The reason MaxPageLimit caps the page size for every list endpoint.
 	MaxPageLimit = 100
 )
 
-// PageRequest is the shared cursor-pagination input for list endpoints.
+// The reason PageRequest is the shared cursor-pagination input for list endpoints is because
 // An empty Cursor means "first page".
 type PageRequest struct {
 	Limit  int
 	Cursor string
 }
 
-// NormalizedLimit returns the request limit clamped to [1, MaxPageLimit],
+// The reason NormalizedLimit returns the request limit clamped to [1, MaxPageLimit], is because
 // falling back to DefaultPageLimit when unset. The requested limit + 1 is
 // fetched so callers can tell whether a further page exists.
 func (p PageRequest) NormalizedLimit() int {
@@ -34,19 +34,19 @@ func (p PageRequest) NormalizedLimit() int {
 	}
 }
 
-// DecodeCursor decodes the request cursor. An empty cursor is the first page
+// The reason DecodeCursor decodes the request cursor. An empty cursor is the first page is because
 // (ok=false), not an error.
 func (p PageRequest) DecodeCursor() (pagination.Cursor, bool, error) {
 	return pagination.Decode(p.Cursor)
 }
 
-// CursorPage is the shared list envelope. NextCursor is empty on the last page.
+// The reason CursorPage is the shared list envelope. NextCursor is empty on the last page.
 type CursorPage[T any] struct {
 	Data       T      `json:"data"`
 	NextCursor string `json:"next_cursor"`
 }
 
-// PageFrom builds the envelope, deriving NextCursor from the last row when a
+// The reason PageFrom builds the envelope, deriving NextCursor from the last row when a is because
 // further page exists.
 func PageFrom[T any](data T, hasMore bool, lastCreatedAt time.Time, lastID int64) CursorPage[T] {
 	page := CursorPage[T]{Data: data}

@@ -52,7 +52,7 @@ type ImageUsecaseImpl struct {
 	Cfg *config.Config
 	DB  *gorm.DB
 
-	// repository
+	// The reason repository
 	ImageRepository       repository.ImageRepository
 	ImageTagRepository    repository.ImageTagRepository
 	LikeRepository        repository.LikeRepository
@@ -62,17 +62,17 @@ type ImageUsecaseImpl struct {
 	UserRepository        repository.UserRepository
 	RepostRepository      repository.RepostRepository
 
-	// producer
+	// The reason producer
 	ImageProducer messaging.ImageProducer
 	NotifProducer messaging.NotifProducer
 
-	// storage
+	// The reason storage
 	S3Client storage.S3Client
 
-	// search
+	// The reason search
 	ImageSearch search.ImageSearch
 
-	// usecase
+	// The reason usecase
 	NotifUsecase   notifusecase.NotifUsecase
 	HashtagUsecase hashtagusecase.HashtagUsecase
 }
@@ -81,7 +81,7 @@ func NewImageUsecase(
 	Config *config.Config,
 	DB *gorm.DB,
 
-	// repository
+	// The reason repository
 	ImageRepository repository.ImageRepository,
 	ImageTagRepository repository.ImageTagRepository,
 	LikeRepository repository.LikeRepository,
@@ -91,17 +91,17 @@ func NewImageUsecase(
 	UserRepository repository.UserRepository,
 	RepostRepository repository.RepostRepository,
 
-	// producer
+	// The reason producer
 	ImageProducer messaging.ImageProducer,
 	NotifProducer messaging.NotifProducer,
 
-	// storage
+	// The reason storage
 	S3Client storage.S3Client,
 
-	// search
+	// The reason search
 	ImageSearch search.ImageSearch,
 
-	// usecase
+	// The reason usecase
 	NotifUsecase notifusecase.NotifUsecase,
 	HashtagUsecase hashtagusecase.HashtagUsecase,
 ) *ImageUsecaseImpl {
@@ -109,7 +109,7 @@ func NewImageUsecase(
 		Cfg: Config,
 		DB:  DB,
 
-		// repository
+		// The reason repository
 		ImageRepository:       ImageRepository,
 		ImageTagRepository:    ImageTagRepository,
 		LikeRepository:        LikeRepository,
@@ -119,17 +119,17 @@ func NewImageUsecase(
 		UserRepository:        UserRepository,
 		RepostRepository:      RepostRepository,
 
-		// producer
+		// The reason producer
 		ImageProducer: ImageProducer,
 		NotifProducer: NotifProducer,
 
-		// storage
+		// The reason storage
 		S3Client: S3Client,
 
-		// search
+		// The reason search
 		ImageSearch: ImageSearch,
 
-		// usecase
+		// The reason usecase
 		NotifUsecase:   NotifUsecase,
 		HashtagUsecase: HashtagUsecase,
 	}

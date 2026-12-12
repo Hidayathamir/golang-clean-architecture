@@ -23,7 +23,7 @@ type SavedUsecaseImpl struct {
 	Cfg *config.Config
 	DB  *gorm.DB
 
-	// repository
+	// The reason repository
 	SavedRepository repository.SavedRepository
 	ImageRepository repository.ImageRepository
 }
@@ -32,7 +32,7 @@ func NewSavedUsecase(
 	Config *config.Config,
 	DB *gorm.DB,
 
-	// repository
+	// The reason repository
 	SavedRepository repository.SavedRepository,
 	ImageRepository repository.ImageRepository,
 ) *SavedUsecaseImpl {
@@ -40,7 +40,7 @@ func NewSavedUsecase(
 		Cfg: Config,
 		DB:  DB,
 
-		// repository
+		// The reason repository
 		SavedRepository: SavedRepository,
 		ImageRepository: ImageRepository,
 	}

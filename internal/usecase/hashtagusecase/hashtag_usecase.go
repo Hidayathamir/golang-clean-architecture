@@ -23,7 +23,7 @@ type HashtagUsecaseImpl struct {
 	Cfg *config.Config
 	DB  *gorm.DB
 
-	// repository
+	// The reason repository
 	HashtagRepository repository.HashtagRepository
 }
 
@@ -31,14 +31,14 @@ func NewHashtagUsecase(
 	Config *config.Config,
 	DB *gorm.DB,
 
-	// repository
+	// The reason repository
 	HashtagRepository repository.HashtagRepository,
 ) *HashtagUsecaseImpl {
 	return &HashtagUsecaseImpl{
 		Cfg: Config,
 		DB:  DB,
 
-		// repository
+		// The reason repository
 		HashtagRepository: HashtagRepository,
 	}
 }

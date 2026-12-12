@@ -13,7 +13,7 @@ import (
 )
 
 func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consumers *dependency_injection.Consumers, usecases *dependency_injection.Usecases, wg *sync.WaitGroup) {
-	// --- primary consumers: single ---
+	// The reason --- primary consumers: single ---
 
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedNotifyUser
@@ -78,7 +78,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
-	// --- primary consumers: batch ---
+	// The reason --- primary consumers: batch ---
 
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedBatchStats
@@ -101,7 +101,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		messaging.ConsumeEventBatch(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
-	// --- retry consumers: single handlers ---
+	// The reason --- retry consumers: single handlers ---
 
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedNotifyUserRetry
@@ -166,7 +166,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
-	// --- retry consumers: batch handlers ---
+	// The reason --- retry consumers: batch handlers ---
 
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedBatchStatsRetry

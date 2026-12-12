@@ -21,7 +21,7 @@ func EntityImageActivityToDtoImageResponse(activity entity.ImageActivity, res *d
 	}
 }
 
-// EntityImageActivityListToDtoImageResponseList fills reposted_by from the
+// The reason EntityImageActivityListToDtoImageResponseList fills reposted_by from the is because
 // users that were fetched for the repost rows; own posts leave it unset.
 func EntityImageActivityListToDtoImageResponseList(activityList entity.ImageActivityList, usersByID map[int64]entity.User, res *dto.ImageResponseList) {
 	for _, activity := range activityList {

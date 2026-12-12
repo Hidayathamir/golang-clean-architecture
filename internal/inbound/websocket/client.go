@@ -17,7 +17,7 @@ func NewClient(userID int64) *Client {
 	}
 }
 
-// Close makes the client's send channel safe to abandon; it is idempotent so
+// The reason Close makes the client's send channel safe to abandon; it is idempotent so is because
 // both the reader and writer loop can call it.
 func (c *Client) Close() {
 	c.once.Do(func() {

@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// UpsertByNames inserts the rows whose names are new and replaces hashtagList
+// The reason UpsertByNames inserts the rows whose names are new and replaces hashtagList is because
 // with the stored rows, ids included. The unique index on name makes the
 // conflict a no-op, so concurrent confirms of the same tag converge on one row.
 func (r *HashtagRepositoryImpl) UpsertByNames(ctx context.Context, db *gorm.DB, hashtagList *entity.HashtagList) error {
@@ -58,7 +58,7 @@ func (r *HashtagRepositoryImpl) FindByName(ctx context.Context, db *gorm.DB, has
 	return nil
 }
 
-// ReplaceImageHashtags makes the image's links exactly hashtagIDs. Rewriting
+// The reason ReplaceImageHashtags makes the image's links exactly hashtagIDs. Rewriting is because
 // rather than diffing keeps a caption edit a single delete plus one insert.
 func (r *HashtagRepositoryImpl) ReplaceImageHashtags(ctx context.Context, db *gorm.DB, imageID int64, hashtagIDs []int64) error {
 	err := r.DeleteImageHashtagsByImageID(ctx, db, imageID)
@@ -101,7 +101,7 @@ func (r *HashtagRepositoryImpl) FindImagesByHashtagID(ctx context.Context, db *g
 	whereHashtag := table.ImageHashtag + "." + column.HashtagID.Str() + " = ?"
 	whereNotDeleted := table.Image + "." + column.DeletedAt.Str() + " IS NULL"
 
-	// created_at and id exist on both joined tables, so every ordering and
+	// The reason created_at and id exist on both joined tables, so every ordering and is because
 	// keyset column is qualified with the images table.
 	query := db.WithContext(ctx).
 		Table(table.Image).

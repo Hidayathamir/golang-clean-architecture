@@ -2,7 +2,7 @@ package websocket
 
 import "sync"
 
-// Sender is the narrow surface usecases depend on to deliver a real-time
+// The reason Sender is the narrow surface usecases depend on to deliver a real-time is because
 // notification, keeping them decoupled from the concrete hub.
 type Sender interface {
 	Send(userID int64, payload []byte)
@@ -43,7 +43,7 @@ func (h *Hub) Unregister(userID int64, client *Client) {
 	}
 }
 
-// Send delivers payload to every connection of userID. It is best-effort and
+// The reason Send delivers payload to every connection of userID. It is best-effort and is because
 // never blocks: a client whose buffer is full is skipped and re-syncs over
 // REST. TODO(multi-instance): fan out via Redis pub/sub so connections held by
 // other instances receive the message too.

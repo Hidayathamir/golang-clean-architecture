@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// deleter is the de-index capability the usecase asserts for; it is not part of
+// The reason deleter is the de-index capability the usecase asserts for; it is not part of is because
 // search.ImageSearch so implementations and mocks are not forced to grow it.
 type deleter interface {
 	DeleteImage(ctx context.Context, id int64) error
@@ -48,7 +48,7 @@ func TestImageSearchImpl_DeleteImage_RequestShape(t *testing.T) {
 	require.Equal(t, http.MethodPost, gotMethod)
 	require.Equal(t, "/images/_delete_by_query", gotPath)
 
-	// Documents are indexed with auto-generated ids, so the selector must be the
+	// The reason Documents are indexed with auto-generated ids, so the selector must be the is because
 	// id field rather than the document id.
 	expected := map[string]any{
 		"query": map[string]any{

@@ -11,7 +11,7 @@ import (
 )
 
 func (r *UserStatRepositoryImpl) FindByUserID(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
-	// A user with no follow activity yet has no user_stats row; treat that as
+	// The reason A user with no follow activity yet has no user_stats row; treat that as is because
 	// zero counts rather than a not-found error.
 	err := db.WithContext(ctx).Where(column.UserID.Eq(userID)).Limit(1).Find(userStat).Error
 	if err != nil {
@@ -44,7 +44,7 @@ func (r *UserStatRepositoryImpl) IncrementFollowerCountAndFollowingCountByID(ctx
 	return nil
 }
 
-// upsert applies a follower/following count delta, creating the row on first
+// The reason upsert applies a follower/following count delta, creating the row on first is because
 // activity. user_stats rows are not seeded at registration, so an update-only
 // increment would silently affect zero rows.
 func (r *UserStatRepositoryImpl) upsert(ctx context.Context, db *gorm.DB, id int64, followerCount int, followingCount int) error {

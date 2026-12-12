@@ -52,7 +52,7 @@ func TestHashtagUsecaseImpl_GetImagesByTag_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, "travel", gotName)
 	require.Equal(t, int64(3), gotHashtagID)
-	// one extra row is fetched to detect the next page.
+	// The reason one extra row is fetched to detect the next page.
 	require.Equal(t, 2, gotLimit)
 	require.Equal(t, "travel", res.Tag)
 	require.Len(t, res.Data, 1)

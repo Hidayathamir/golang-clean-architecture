@@ -58,7 +58,7 @@ func (u *ImageUsecaseImpl) BatchUpdateImageLikeCount(ctx context.Context, req dt
 	return nil
 }
 
-// reconcileLikeCount sets images.like_count to the number of active like rows
+// The reason reconcileLikeCount sets images.like_count to the number of active like rows is because
 // instead of applying the event's delta verbatim: a duplicated, replayed or
 // lost event then cannot drift the counter away from the likes table.
 func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64) error {
@@ -73,7 +73,7 @@ func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64
 	}
 
 	likeList := entity.LikeList{}
-	// A negative limit means no limit; the row count itself is the truth we want.
+	// The reason A negative limit means no limit; the row count itself is the truth we want.
 	err = u.LikeRepository.FindByImageID(ctx, u.DB, &likeList, imageID, time.Time{}, 0, -1)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
@@ -151,7 +151,7 @@ func (u *ImageUsecaseImpl) Comment(ctx context.Context, req dto.CommentImageRequ
 	return nil
 }
 
-// validateParentComment enforces Instagram-style one-level replies: the parent
+// The reason validateParentComment enforces Instagram-style one-level replies: the parent is because
 // must exist, belong to the same image, and itself be top-level.
 func (u *ImageUsecaseImpl) validateParentComment(ctx context.Context, tx *gorm.DB, imageID int64, parentCommentID int64) error {
 	parent := entity.Comment{}
@@ -209,7 +209,7 @@ func (u *ImageUsecaseImpl) LikeComment(ctx context.Context, req dto.LikeCommentR
 		return dto.CommentLikeResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).LikeComment")
 	}
 
-	// Liking is idempotent, so after this call the current user has liked it.
+	// The reason Liking is idempotent, so after this call the current user has liked it.
 	return dto.CommentLikeResponse{LikeCount: likeCount, Liked: true}, nil
 }
 
@@ -228,7 +228,7 @@ func (u *ImageUsecaseImpl) UnlikeComment(ctx context.Context, req dto.UnlikeComm
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UnlikeComment")
 		}
 
-		// Unliking something not liked is a no-op; RowsAffected 0 is fine.
+		// The reason Unliking something not liked is a no-op; RowsAffected 0 is fine.
 		_, err = u.CommentLikeRepository.DeleteByUserIDAndCommentID(ctx, tx, userAuth.ID, req.CommentID)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UnlikeComment")
@@ -248,7 +248,7 @@ func (u *ImageUsecaseImpl) UnlikeComment(ctx context.Context, req dto.UnlikeComm
 	return dto.CommentLikeResponse{LikeCount: likeCount, Liked: false}, nil
 }
 
-// findCommentForImage enforces that the comment exists, isn't deleted, and
+// The reason findCommentForImage enforces that the comment exists, isn't deleted, and is because
 // belongs to the image. FindByID filters soft-deleted comments (gorm.DeletedAt).
 func (u *ImageUsecaseImpl) findCommentForImage(ctx context.Context, db *gorm.DB, imageID int64, commentID int64) (entity.Comment, error) {
 	comment := entity.Comment{}
@@ -295,7 +295,7 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 	}
 
-	// De-index first: a search failure rolls the delete back, so the API never
+	// The reason De-index first: a search failure rolls the delete back, so the API never is because
 	// reports success while the image is still served by Explore. The reverse
 	// order (row gone, document left behind) would be silent exposure. The S3
 	// object is cleaned up asynchronously via the outbox, so a storage failure
@@ -385,7 +385,7 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 	event := dto.ImageCommentedEvent{
 		UserID:  userAuth.ID,
 		ImageID: req.ImageID,
-		Count:   -1, // decrement the image's comment count downstream
+		Count:   -1, // The reason decrement the image's comment count downstream
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
@@ -406,7 +406,7 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
 		}
 
-		// Replies are returnable only through their parent, so deleting a
+		// The reason Replies are returnable only through their parent, so deleting a is because
 		// top-level comment must remove them too or they become unreachable.
 		if comment.ParentCommentID == nil {
 			affected, err := u.CommentRepository.DeleteRepliesByParentID(ctx, tx, comment.ID)
@@ -457,7 +457,7 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 
 	limit := req.Page.NormalizedLimit()
 
-	// Elasticsearch is the source of truth here; fetch one extra hit to know
+	// The reason Elasticsearch is the source of truth here; fetch one extra hit to know is because
 	// whether a further page exists.
 	imageList := entity.ImageList{}
 	err = u.ImageSearch.SearchImages(ctx, &imageList, cursorCreatedAt, cursorID, limit+1)
@@ -486,7 +486,7 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }
 
-// liveImages drops documents whose image row is already soft-deleted. The index is
+// The reason liveImages drops documents whose image row is already soft-deleted. The index is is because
 // the read model for Explore and SearchImages, so a document can outlive its row
 // when a de-index failed or a re-index raced the delete; the flag carried in the
 // document is therefore checked on the way out too.
@@ -501,7 +501,7 @@ func liveImages(imageList entity.ImageList) entity.ImageList {
 	return live
 }
 
-// enrichCommentLikes fills like_count + liked for every top-level comment and
+// The reason enrichCommentLikes fills like_count + liked for every top-level comment and is because
 // reply in res, for currentUser (nil means no liked flag can match).
 func (u *ImageUsecaseImpl) enrichCommentLikes(ctx context.Context, db *gorm.DB, currentUser *dto.UserAuth, res *dto.CommentResponseList) error {
 	commentIDs := []int64{}
@@ -515,7 +515,7 @@ func (u *ImageUsecaseImpl) enrichCommentLikes(ctx context.Context, db *gorm.DB, 
 		return nil
 	}
 
-	// No like repository wired (e.g. unit tests): comments carry no like data.
+	// The reason No like repository wired (e.g. unit tests): comments carry no like data.
 	if u.CommentLikeRepository == nil {
 		return nil
 	}
@@ -569,7 +569,7 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 
 	limit := req.Page.NormalizedLimit()
 
-	// fetch one extra row to know whether a further page exists.
+	// The reason fetch one extra row to know whether a further page exists.
 	commentList := entity.CommentList{}
 	err = u.CommentRepository.FindTopLevelByImageID(ctx, u.DB, &commentList, req.ImageID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -646,7 +646,7 @@ func (u *ImageUsecaseImpl) GetFeed(ctx context.Context, req dto.FeedRequest) (dt
 
 	limit := req.Page.NormalizedLimit()
 
-	// fetch one extra row to know whether a further page exists.
+	// The reason fetch one extra row to know whether a further page exists.
 	activityList := entity.ImageActivityList{}
 	err = u.RepostRepository.FindImagesByFollowerID(ctx, u.DB, &activityList, userAuth.ID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -723,7 +723,7 @@ func (u *ImageUsecaseImpl) GetLike(ctx context.Context, req dto.GetLikeRequest) 
 
 	limit := req.Page.NormalizedLimit()
 
-	// fetch one extra row to know whether a further page exists.
+	// The reason fetch one extra row to know whether a further page exists.
 	likeList := entity.LikeList{}
 	err = u.LikeRepository.FindByImageID(ctx, u.DB, &likeList, req.ImageID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -765,7 +765,7 @@ func (u *ImageUsecaseImpl) GetUserImages(ctx context.Context, req dto.UserImages
 
 	limit := req.Page.NormalizedLimit()
 
-	// fetch one extra row to know whether a further page exists.
+	// The reason fetch one extra row to know whether a further page exists.
 	activityList := entity.ImageActivityList{}
 	err = u.RepostRepository.FindImagesByUserID(ctx, u.DB, &activityList, req.UserID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -796,7 +796,7 @@ func (u *ImageUsecaseImpl) GetUserImages(ctx context.Context, req dto.UserImages
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }
 
-// replaceImageTags rewrites the image's tag rows, dropping ids that do not
+// The reason replaceImageTags rewrites the image's tag rows, dropping ids that do not is because
 // belong to an existing user. It returns the user ids that were actually
 // stored so the caller can sync tag notifications to the same set.
 func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, imageID int64, tags dto.ImageTagInputList) ([]int64, error) {
@@ -846,7 +846,7 @@ func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, im
 	return storedUserIDs, nil
 }
 
-// imageTagsFromRequest merges the two accepted input shapes. The richer "tags"
+// The reason imageTagsFromRequest merges the two accepted input shapes. The richer "tags" is because
 // form wins when the same user appears in both.
 func imageTagsFromRequest(taggedUserIDs []int64, tags dto.ImageTagInputList) dto.ImageTagInputList {
 	merged := make(dto.ImageTagInputList, 0, len(taggedUserIDs)+len(tags))
@@ -934,7 +934,7 @@ func (u *ImageUsecaseImpl) GetTaggedImages(ctx context.Context, req dto.TaggedIm
 		cursorID = cursor.ID
 	}
 
-	// Only an existing user has tagged photos; an unknown id is a 404, not an
+	// The reason Only an existing user has tagged photos; an unknown id is a 404, not an is because
 	// empty page.
 	user := entity.User{}
 	err = u.UserRepository.FindByID(ctx, u.DB, &user, req.UserID)
@@ -985,7 +985,7 @@ func (u *ImageUsecaseImpl) Like(ctx context.Context, req dto.LikeImageRequest) e
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.LikeRepository.Create(ctx, tx, &like)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// Already liked: nothing was inserted, so publishing the counter
+			// The reason Already liked: nothing was inserted, so publishing the counter is because
 			// event would inflate like_count a second time for one edge.
 			return nil
 		}
@@ -1080,7 +1080,7 @@ func (u *ImageUsecaseImpl) NotifyUserImageLiked(ctx context.Context, req dto.Not
 	return nil
 }
 
-// findRepostedByUsers loads the users behind the repost rows so reposted_by can
+// The reason findRepostedByUsers loads the users behind the repost rows so reposted_by can is because
 // be filled in. Own posts (no repost) contribute no ids and skip the query.
 func (u *ImageUsecaseImpl) findRepostedByUsers(ctx context.Context, activityList entity.ImageActivityList) (map[int64]entity.User, error) {
 	userIDs := []int64{}
@@ -1109,7 +1109,7 @@ func (u *ImageUsecaseImpl) findRepostedByUsers(ctx context.Context, activityList
 	return usersByID, nil
 }
 
-// SearchImages matches a free-text query against image captions via
+// The reason SearchImages matches a free-text query against image captions via is because
 // Elasticsearch, ordered by relevance then recency. It shares Explore's cursor
 // pagination, so results page through without duplicates.
 func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImagesRequest) (dto.SearchImagesResponse, error) {
@@ -1134,7 +1134,7 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 
 	limit := req.Page.NormalizedLimit()
 
-	// Elasticsearch is the source of truth here; fetch one extra hit to know
+	// The reason Elasticsearch is the source of truth here; fetch one extra hit to know is because
 	// whether a further page exists.
 	imageList := entity.ImageList{}
 	err = u.ImageSearch.SearchImagesByCaption(ctx, &imageList, req.Query, cursorCreatedAt, cursorID, limit+1)
@@ -1170,7 +1170,7 @@ func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
 	}
 
-	// An upload event can be delivered after the image was already deleted. The
+	// The reason An upload event can be delivered after the image was already deleted. The is because
 	// table is the authority: indexing the event as-is would resurrect a document
 	// that the delete path just removed, and the image would show up in Explore
 	// again. A row that is gone (soft-deleted included) is therefore not indexed.
@@ -1194,7 +1194,7 @@ func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto
 	return nil
 }
 
-// SyncMentions rebuilds the mention notifications for one image caption or
+// The reason SyncMentions rebuilds the mention notifications for one image caption or is because
 // comment. The text is re-read from the database so an edit replaces the old
 // set and a delete (row gone) clears it, even if events arrive out of order.
 func (u *ImageUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncMentionsRequest) error {
@@ -1237,7 +1237,7 @@ func (u *ImageUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncMention
 	return u.syncResolvedMentions(ctx, req, imageID, actorID, userIDs)
 }
 
-// resolveMentionedUserIDs keeps only handles that belong to an existing user.
+// The reason resolveMentionedUserIDs keeps only handles that belong to an existing user is because
 // Unknown handles are ignored rather than surfacing an error.
 func (u *ImageUsecaseImpl) resolveMentionedUserIDs(ctx context.Context, usernames []string) ([]int64, error) {
 	if len(usernames) == 0 {
@@ -1306,7 +1306,7 @@ func (u *ImageUsecaseImpl) Unlike(ctx context.Context, req dto.UnlikeImageReques
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Unlike")
 		}
 
-		// One decrement per row actually removed: rows left over from before the
+		// The reason One decrement per row actually removed: rows left over from before the is because
 		// active-edge unique index can be more than one, and a single decrement
 		// would leave like_count permanently inflated.
 		event.Count = -int(deleted)
@@ -1346,7 +1346,7 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 	}
 
-	// The caption and its derived hashtag links move together: a reader must
+	// The reason The caption and its derived hashtag links move together: a reader must is because
 	// never see the new tags on the old caption, or the reverse.
 	tagsProvided := req.TaggedUserIDs != nil || req.Tags != nil
 	taggedUserIDs := []int64{}
@@ -1440,7 +1440,7 @@ func (u *ImageUsecaseImpl) UpdateImageComment(ctx context.Context, req dto.Updat
 
 const presignUploadExpiry = 15 * time.Minute
 
-// Only raster formats are presigned. HTML and SVG are excluded on purpose: they
+// The reason Only raster formats are presigned. HTML and SVG are excluded on purpose: they is because
 // execute script when served from the object origin.
 var allowedUploadContentTypes = map[string]struct{}{
 	"image/jpeg": {},
@@ -1462,7 +1462,7 @@ func (u *ImageUsecaseImpl) PresignUpload(ctx context.Context, req dto.PresignUpl
 		return dto.PresignUploadImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).PresignUpload")
 	}
 
-	// Reject an over-cap upload before a URL is minted. The declared size is
+	// The reason Reject an over-cap upload before a URL is minted. The declared size is is because
 	// signed into the URL, and the object HEAD at confirm re-checks the real
 	// size, so a client that under-declares gains nothing.
 	if maxBytes := u.Cfg.GetImageMaxUploadBytes(); maxBytes > 0 && req.Size > maxBytes {
@@ -1561,7 +1561,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	})
 	if err != nil {
 		dupErr := err
-		// A repeat confirm of the same object collides with the partial unique
+		// The reason A repeat confirm of the same object collides with the partial unique is because
 		// index on images(url). The upload is already recorded, so answer with
 		// that row instead of failing. The same branch absorbs the concurrent
 		// double-confirm race: one transaction inserts, the other lands here.
@@ -1584,11 +1584,11 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	return res, nil
 }
 
-// confirmedImageByURL returns the already-confirmed image for an object URL. If
+// The reason confirmedImageByURL returns the already-confirmed image for an object URL. If is because
 // no live row carries the URL, the duplicate-key error came from something else,
 // so the original error is propagated.
 func (u *ImageUsecaseImpl) confirmedImageByURL(ctx context.Context, url string, cause error) (dto.ImageResponse, error) {
-	// GORM's soft-delete scope keeps this to live rows, which is what the
+	// The reason GORM's soft-delete scope keeps this to live rows, which is what the is because
 	// partial unique index covers.
 	existing := entity.Image{}
 	err := u.DB.WithContext(ctx).Where(column.URL.Eq(url)).Take(&existing).Error

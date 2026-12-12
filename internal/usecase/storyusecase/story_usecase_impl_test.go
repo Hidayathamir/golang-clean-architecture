@@ -633,7 +633,7 @@ func TestStoryUsecaseImpl_MarkSeen_Success_Idempotent(t *testing.T) {
 		*story = entity.Story{ID: 5, UserID: 3, ExpiresAt: time.Now().Add(time.Hour)}
 		return nil
 	}
-	// A duplicate view inserts nothing but is not an error.
+	// The reason A duplicate view inserts nothing but is not an error.
 	storyViewRepository.CreateIfAbsentFunc = func(ctx context.Context, db *gorm.DB, storyView *entity.StoryView) (bool, error) {
 		return false, nil
 	}

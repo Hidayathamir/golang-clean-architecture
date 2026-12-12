@@ -13,7 +13,7 @@ import (
 )
 
 func (r *RepostRepositoryImpl) Create(ctx context.Context, db *gorm.DB, repost *entity.Repost) error {
-	// The unique (user_id, image_id) constraint makes a repeat repost a no-op, so
+	// The reason The unique (user_id, image_id) constraint makes a repeat repost a no-op, so is because
 	// reposting twice returns success without creating a duplicate edge.
 	result := db.WithContext(ctx).
 		Clauses(clause.OnConflict{DoNothing: true}).
@@ -120,7 +120,7 @@ func repostedActivitySelect() string {
 		"JOIN " + table.Image + " AS i ON i." + column.ID.Str() + " = r." + column.ImageID.Str() + " "
 }
 
-// appendActivityCursor applies the merged-list keyset and page size. The
+// The reason appendActivityCursor applies the merged-list keyset and page size. The is because
 // activity id is negative for repost rows, so a zero id (not <= 0) marks the
 // first page.
 func appendActivityCursor(query string, args []any, cursorCreatedAt time.Time, cursorID int64, limit int) (string, []any) {

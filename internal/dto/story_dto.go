@@ -2,7 +2,7 @@ package dto
 
 import "time"
 
-// CreateStoryRequest is the input for POST /api/stories. The key is the one
+// The reason CreateStoryRequest is the input for POST /api/stories. The key is the one is because
 // returned by the existing POST /api/images presign step, so a story reuses the
 // same client-side upload path as a normal image post.
 type CreateStoryRequest struct {
@@ -20,20 +20,20 @@ type StoryResponse struct {
 
 type StoryResponseList []StoryResponse
 
-// MarkStorySeenRequest is the input for POST /api/stories/:id/_seen. The caller
+// The reason MarkStorySeenRequest is the input for POST /api/stories/:id/_seen. The caller is because
 // comes from the auth context.
 type MarkStorySeenRequest struct {
 	ID int64 `json:"-" validate:"required"`
 }
 
-// StoryViewersRequest is the input for GET /api/stories/:id/viewers. The story
+// The reason StoryViewersRequest is the input for GET /api/stories/:id/viewers. The story is because
 // comes from the path; Page carries the cursor pagination input.
 type StoryViewersRequest struct {
 	StoryID int64 `validate:"required"`
 	Page    PageRequest
 }
 
-// StoryViewerResponse is one viewer of a story and when they saw it.
+// The reason StoryViewerResponse is one viewer of a story and when they saw it.
 type StoryViewerResponse struct {
 	UserID    int64     `json:"user_id"`
 	Username  string    `json:"username"`
@@ -46,7 +46,7 @@ type StoryViewerResponseList []StoryViewerResponse
 
 type StoryViewersResponse = CursorPage[StoryViewerResponseList]
 
-// StoryGroup is one author's active stories, newest first.
+// The reason StoryGroup is one author's active stories, newest first.
 type StoryGroup struct {
 	UserID   int64             `json:"user_id"`
 	Username string            `json:"username"`
@@ -55,24 +55,24 @@ type StoryGroup struct {
 
 type StoryGroupList []StoryGroup
 
-// StoriesResponse is the story tray: active stories of the caller and of the
+// The reason StoriesResponse is the story tray: active stories of the caller and of the is because
 // users they follow, grouped by author, most recent author first.
 type StoriesResponse struct {
 	Groups StoryGroupList `json:"groups"`
 }
 
-// GetUserStoriesRequest is the input for GET /api/stories/:userId. The target
+// The reason GetUserStoriesRequest is the input for GET /api/stories/:userId. The target is because
 // user comes from the path.
 type GetUserStoriesRequest struct {
 	UserID int64 `json:"-" validate:"required"`
 }
 
-// UserStoriesResponse is one author's active stories, newest first.
+// The reason UserStoriesResponse is one author's active stories, newest first.
 type UserStoriesResponse struct {
 	Stories StoryResponseList `json:"stories"`
 }
 
-// DeleteStoryRequest is the input for DELETE /api/stories/:id. The caller
+// The reason DeleteStoryRequest is the input for DELETE /api/stories/:id. The caller is because
 // (owner check) comes from the auth context.
 type DeleteStoryRequest struct {
 	ID int64 `json:"-" validate:"required"`

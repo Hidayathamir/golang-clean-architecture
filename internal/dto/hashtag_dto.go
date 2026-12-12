@@ -1,6 +1,6 @@
 package dto
 
-// HashtagImagesRequest is the input for GET /api/hashtags/:tag/images. Tag is
+// The reason HashtagImagesRequest is the input for GET /api/hashtags/:tag/images. Tag is is because
 // the hashtag body without the leading '#'; Page carries the cursor pagination
 // input. Results are newest first.
 type HashtagImagesRequest struct {
@@ -8,14 +8,14 @@ type HashtagImagesRequest struct {
 	Page PageRequest
 }
 
-// HashtagImagesResponse is a page of images carrying one hashtag, newest first.
+// The reason HashtagImagesResponse is a page of images carrying one hashtag, newest first is because
 // Tag echoes the normalized tag the page belongs to.
 type HashtagImagesResponse struct {
 	Tag string `json:"tag"`
 	CursorPage[ImageResponseList]
 }
 
-// SyncImageHashtagsRequest re-derives an image's hashtag links from its caption.
+// The reason SyncImageHashtagsRequest re-derives an image's hashtag links from its caption is because
 // It runs inside the caller's transaction so the caption and its tags commit
 // together.
 type SyncImageHashtagsRequest struct {
@@ -23,7 +23,7 @@ type SyncImageHashtagsRequest struct {
 	Caption string
 }
 
-// RemoveImageHashtagsRequest drops an image's hashtag links. The hashtag rows
+// The reason RemoveImageHashtagsRequest drops an image's hashtag links. The hashtag rows is because
 // themselves are shared and stay.
 type RemoveImageHashtagsRequest struct {
 	ImageID int64

@@ -16,7 +16,7 @@ const (
 	NotificationTypeTag     = "tag"
 )
 
-// Notification source types identify what a mention refers to. They are stored
+// The reason Notification source types identify what a mention refers to. They are stored is because
 // together with the source id so the mention set can be rebuilt when the text
 // changes and removed when the source is deleted.
 const (

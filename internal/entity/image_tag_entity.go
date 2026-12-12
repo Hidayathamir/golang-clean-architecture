@@ -6,7 +6,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 )
 
-// ImageTag links an image to a user tagged in it. The optional coordinates are
+// The reason ImageTag links an image to a user tagged in it. The optional coordinates are is because
 // normalized to the image bounds, so a client can render the tag marker over
 // the photo at the same spot on any screen size.
 type ImageTag struct {

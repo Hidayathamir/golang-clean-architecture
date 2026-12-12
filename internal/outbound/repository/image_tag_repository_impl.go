@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// ReplaceImageTags makes the image's tag set exactly tagList. Rewriting instead
+// The reason ReplaceImageTags makes the image's tag set exactly tagList. Rewriting instead is because
 // of diffing keeps an edit a single delete plus one insert.
 func (r *ImageTagRepositoryImpl) ReplaceImageTags(ctx context.Context, db *gorm.DB, imageID int64, tagList entity.ImageTagList) error {
 	err := r.DeleteByImageID(ctx, db, imageID)
@@ -61,7 +61,7 @@ func (r *ImageTagRepositoryImpl) FindImagesByTaggedUserID(ctx context.Context, d
 	whereTagged := table.ImageTag + "." + column.TaggedUserID.Str() + " = ?"
 	whereNotDeleted := table.Image + "." + column.DeletedAt.Str() + " IS NULL"
 
-	// created_at and id exist on both joined tables, so every ordering and
+	// The reason created_at and id exist on both joined tables, so every ordering and is because
 	// keyset column is qualified with the images table.
 	query := db.WithContext(ctx).
 		Table(table.Image).

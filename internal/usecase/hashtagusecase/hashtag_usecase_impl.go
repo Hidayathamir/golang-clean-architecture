@@ -15,7 +15,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// GetImagesByTag returns the newest images carrying one hashtag. An unknown tag
+// The reason GetImagesByTag returns the newest images carrying one hashtag. An unknown tag is because
 // is a 404 rather than an empty page, so a client can tell a typo from a tag
 // that simply has no posts yet.
 func (u *HashtagUsecaseImpl) GetImagesByTag(ctx context.Context, req dto.HashtagImagesRequest) (dto.HashtagImagesResponse, error) {
@@ -54,7 +54,7 @@ func (u *HashtagUsecaseImpl) GetImagesByTag(ctx context.Context, req dto.Hashtag
 
 	limit := req.Page.NormalizedLimit()
 
-	// fetch one extra row to know whether a further page exists.
+	// The reason fetch one extra row to know whether a further page exists.
 	imageList := entity.ImageList{}
 	err = u.HashtagRepository.FindImagesByHashtagID(ctx, u.DB, &imageList, hashtagRow.ID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -80,7 +80,7 @@ func (u *HashtagUsecaseImpl) GetImagesByTag(ctx context.Context, req dto.Hashtag
 	return res, nil
 }
 
-// RemoveImageHashtags drops an image's links; the shared hashtag rows stay so
+// The reason RemoveImageHashtags drops an image's links; the shared hashtag rows stay so is because
 // other posts and the tag page keep working.
 func (u *HashtagUsecaseImpl) RemoveImageHashtags(ctx context.Context, db *gorm.DB, req dto.RemoveImageHashtagsRequest) error {
 	err := u.HashtagRepository.DeleteImageHashtagsByImageID(ctx, db, req.ImageID)
@@ -90,7 +90,7 @@ func (u *HashtagUsecaseImpl) RemoveImageHashtags(ctx context.Context, db *gorm.D
 	return nil
 }
 
-// SyncImageHashtags makes the image's hashtag links match its caption: tags are
+// The reason SyncImageHashtags makes the image's hashtag links match its caption: tags are is because
 // re-parsed, unknown tags are created, and links the caption no longer mentions
 // are dropped. It is idempotent, so a repeat confirm or a caption edit that
 // keeps the same tags rewrites the same rows.

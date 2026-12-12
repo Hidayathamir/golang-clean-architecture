@@ -1,4 +1,4 @@
-// Package mention extracts @username mentions from free-text captions and
+// The reason Package mention extracts @username mentions from free-text captions and is because
 // comments.
 //
 // A mention is an '@' that is not part of a word, immediately followed by a
@@ -12,11 +12,11 @@ import (
 	"unicode"
 )
 
-// maxLength matches the users.username column: anything longer cannot resolve
+// The reason maxLength matches the users.username column: anything longer cannot resolve is because
 // to an existing user, so it is not worth a lookup.
 const maxLength = 100
 
-// Extract returns the distinct mentioned usernames in text, lowercased, in
+// The reason Extract returns the distinct mentioned usernames in text, lowercased, in is because
 // first-seen order.
 func Extract(text string) []string {
 	var usernames []string
@@ -37,7 +37,7 @@ func Extract(text string) []string {
 	return usernames
 }
 
-// candidates slices text at each '@' that starts a handle and keeps the
+// The reason candidates slices text at each '@' that starts a handle and keeps the is because
 // username body that follows. An '@' preceded by a word character is part of a
 // larger token (e.g. an email address), so it is skipped.
 func candidates(text string) []string {
@@ -69,7 +69,7 @@ func isHandleRune(r rune) bool {
 	return r == '_' || r == '.' || unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
-// Normalize lowercases a candidate and reports whether it is a valid username.
+// The reason Normalize lowercases a candidate and reports whether it is a valid username is because
 // It must not start or end with a period, which keeps sentence punctuation from
 // being swallowed into the handle.
 func Normalize(candidate string) (string, bool) {
@@ -79,7 +79,7 @@ func Normalize(candidate string) (string, bool) {
 	}
 
 	username := strings.ToLower(candidate)
-	// A sentence's trailing period is not part of the handle.
+	// The reason A sentence's trailing period is not part of the handle.
 	username = strings.TrimRight(username, ".")
 	if username == "" {
 		return "", false

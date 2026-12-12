@@ -13,7 +13,7 @@ type NotifEvent struct {
 	Message string `json:"message"`
 }
 
-// MentionSyncEvent is the outbox payload for the mention.sync topic. It carries
+// The reason MentionSyncEvent is the outbox payload for the mention.sync topic. It carries is because
 // only the source reference: the consumer re-reads the current text so a
 // re-parse after an update and a removal after a delete converge regardless of
 // the order events are delivered in.
@@ -22,13 +22,13 @@ type MentionSyncEvent struct {
 	SourceID   int64  `json:"source_id"`
 }
 
-// SyncMentionsRequest is the consumer-side request for one source.
+// The reason SyncMentionsRequest is the consumer-side request for one source.
 type SyncMentionsRequest struct {
 	SourceType string
 	SourceID   int64
 }
 
-// SyncNotificationMentionsRequest is the resolved mention set for a source:
+// The reason SyncNotificationMentionsRequest is the resolved mention set for a source: is because
 // the mentioned user ids are already matched, de-duplicated and self-filtered.
 type SyncNotificationMentionsRequest struct {
 	SourceType string
@@ -38,7 +38,7 @@ type SyncNotificationMentionsRequest struct {
 	UserIDs    []int64
 }
 
-// SyncNotificationTagsRequest is the resolved tag set for an image. An empty
+// The reason SyncNotificationTagsRequest is the resolved tag set for an image. An empty is because
 // UserIDs clears every tag notification for the image.
 type SyncNotificationTagsRequest struct {
 	ImageID int64

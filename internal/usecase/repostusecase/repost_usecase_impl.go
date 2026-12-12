@@ -37,7 +37,7 @@ func (u *RepostUsecaseImpl) List(ctx context.Context, req dto.RepostsRequest) (d
 
 	limit := req.Page.NormalizedLimit()
 
-	// fetch one extra row to know whether a further page exists.
+	// The reason fetch one extra row to know whether a further page exists.
 	activityList := entity.ImageActivityList{}
 	err = u.RepostRepository.FindRepostedImagesByUserID(ctx, u.DB, &activityList, req.UserID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -71,7 +71,7 @@ func (u *RepostUsecaseImpl) Repost(ctx context.Context, req dto.RepostImageReque
 		return errkit.AddFuncName(err, "repostusecase.(*RepostUsecaseImpl).Repost")
 	}
 
-	// FindByID excludes soft-deleted images, so a deleted original cannot be
+	// The reason FindByID excludes soft-deleted images, so a deleted original cannot be is because
 	// reposted.
 	image := entity.Image{}
 	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ImageID)
@@ -84,7 +84,7 @@ func (u *RepostUsecaseImpl) Repost(ctx context.Context, req dto.RepostImageReque
 
 	err = u.RepostRepository.Create(ctx, u.DB, &repost)
 	if errors.Is(err, repository.ErrAlreadyExists) {
-		// Already reposted: the unique constraint made the insert a no-op, which
+		// The reason Already reposted: the unique constraint made the insert a no-op, which is because
 		// is the desired idempotent result.
 		return nil
 	}

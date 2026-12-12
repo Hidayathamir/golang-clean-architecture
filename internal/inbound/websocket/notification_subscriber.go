@@ -14,7 +14,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// NotificationSubscriber fans Redis-published notifications out to the local
+// The reason NotificationSubscriber fans Redis-published notifications out to the local is because
 // hub. This is what lets a notification produced in the worker process reach a
 // WebSocket held by the webserver process.
 type NotificationSubscriber struct {
@@ -29,7 +29,7 @@ func NewNotificationSubscriber(client *redis.Client, hub *Hub) *NotificationSubs
 	}
 }
 
-// Run blocks until ctx is cancelled, forwarding every message on the
+// The reason Run blocks until ctx is cancelled, forwarding every message on the is because
 // notification channel pattern to the hub connection for that user.
 func (s *NotificationSubscriber) Run(ctx context.Context) {
 	pubsub := s.client.PSubscribe(ctx, cachekey.NotificationChannelPattern)

@@ -12,14 +12,14 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// ErrAlreadyExists reports an insert that matched an existing active row and
+// The reason ErrAlreadyExists reports an insert that matched an existing active row and is because
 // therefore changed nothing. The insert uses ON CONFLICT DO NOTHING, so the
 // surrounding transaction stays healthy and callers can treat this as success
 // instead of a failed write.
 var ErrAlreadyExists = errors.New("record already exists")
 
 func (r *LikeRepositoryImpl) Create(ctx context.Context, db *gorm.DB, like *entity.Like) error {
-	// The active-edge unique index on (user_id, image_id) makes a repeat like a
+	// The reason The active-edge unique index on (user_id, image_id) makes a repeat like a is because
 	// no-op: without this, every duplicate insert becomes its own like_count
 	// increment that no unlike can net out.
 	result := db.WithContext(ctx).

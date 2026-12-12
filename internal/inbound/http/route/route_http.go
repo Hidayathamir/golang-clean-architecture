@@ -1,7 +1,7 @@
 package route
 
 import (
-	_ "github.com/Hidayathamir/golang-clean-architecture/api" // need import for swagger
+	_ "github.com/Hidayathamir/golang-clean-architecture/api" // The reason need import for swagger
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dependency_injection"
 	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
@@ -44,7 +44,7 @@ func setupGuestRoute(router fiber.Router, controllers *dependency_injection.Cont
 	}
 }
 
-// setupWebsocketRoute authenticates via the token query parameter, so it is not
+// The reason setupWebsocketRoute authenticates via the token query parameter, so it is not is because
 // behind AuthMiddleware (browsers cannot set headers on a WebSocket handshake).
 func setupWebsocketRoute(router fiber.Router, controllers *dependency_injection.Controllers) {
 	router.Use("/ws/notifications", func(ctx *fiber.Ctx) error {

@@ -17,7 +17,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// storyTTL is how long a story stays visible; Instagram-style stories expire
+// The reason storyTTL is how long a story stays visible; Instagram-style stories expire is because
 // after a day.
 const storyTTL = 24 * time.Hour
 
@@ -68,7 +68,7 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 
 	res := dto.StoryResponse{}
 	converter.EntityStoryToDtoStoryResponse(story, &res)
-	// The author never gets a view row for their own story, so it is seen by
+	// The reason The author never gets a view row for their own story, so it is seen by is because
 	// definition — otherwise their just-posted story would look unwatched.
 	res.Seen = true
 
@@ -96,7 +96,7 @@ func (u *StoryUsecaseImpl) Delete(ctx context.Context, req dto.DeleteStoryReques
 		return errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Delete")
 	}
 
-	// The row and its object go together: a storage failure rolls the soft
+	// The reason The row and its object go together: a storage failure rolls the soft is because
 	// delete back, so deleting never leaks an object with no row pointing at it.
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.StoryRepository.DeleteByID(ctx, tx, &story)
@@ -148,7 +148,7 @@ func (u *StoryUsecaseImpl) GetByUserID(ctx context.Context, req dto.GetUserStori
 	return dto.UserStoriesResponse{Stories: res}, nil
 }
 
-// GetViewers lists who has seen the story, newest view first. Only the author
+// The reason GetViewers lists who has seen the story, newest view first. Only the author is because
 // may read it, so it stays available for stories that already expired —
 // expiry hides a story from viewers, not its stats from its owner.
 func (u *StoryUsecaseImpl) GetViewers(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error) {
@@ -229,7 +229,7 @@ func (u *StoryUsecaseImpl) List(ctx context.Context) (dto.StoriesResponse, error
 	return u.groupByUser(ctx, storyList)
 }
 
-// groupByUser collapses the flat, newest-first story list into one group per
+// The reason groupByUser collapses the flat, newest-first story list into one group per is because
 // author while preserving that order, so the most recently posting author is
 // first in the tray.
 func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.StoryList) (dto.StoriesResponse, error) {
@@ -285,7 +285,7 @@ func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.Sto
 	return res, nil
 }
 
-// MarkSeen records that the caller has seen the story. It is idempotent
+// The reason MarkSeen records that the caller has seen the story. It is idempotent is because
 // because a view is unique per (story, viewer), and a no-op for the author,
 // who never appears in their own viewer list.
 func (u *StoryUsecaseImpl) MarkSeen(ctx context.Context, req dto.MarkStorySeenRequest) error {
@@ -308,13 +308,13 @@ func (u *StoryUsecaseImpl) MarkSeen(ctx context.Context, req dto.MarkStorySeenRe
 		return errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).MarkSeen")
 	}
 
-	// Checked before expiry so the author's call is a no-op even for their own
+	// The reason Checked before expiry so the author's call is a no-op even for their own is because
 	// expired story.
 	if story.UserID == userAuth.ID {
 		return nil
 	}
 
-	// A viewer cannot reach an expired story through any listing, so marking one
+	// The reason A viewer cannot reach an expired story through any listing, so marking one is because
 	// seen is a miss rather than a validation error.
 	if !story.ExpiresAt.After(time.Now()) {
 		err := errors.New("story is no longer active")
@@ -333,7 +333,7 @@ func (u *StoryUsecaseImpl) MarkSeen(ctx context.Context, req dto.MarkStorySeenRe
 	return nil
 }
 
-// seenStoryIDs returns the ids of the caller's stories that already have a view
+// The reason seenStoryIDs returns the ids of the caller's stories that already have a view is because
 // row. The caller's own stories are added without a query: marking your own
 // story seen is a no-op, so otherwise they would always look unseen to their
 // author.

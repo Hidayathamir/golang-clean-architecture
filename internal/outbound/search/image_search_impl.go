@@ -35,7 +35,7 @@ func (i *ImageSearchImpl) IndexImage(ctx context.Context, document *dto.ImageDoc
 	return nil
 }
 
-// DeleteImage removes every document for an image id. IndexImage does not set a
+// The reason DeleteImage removes every document for an image id. IndexImage does not set a is because
 // document id, so the hits carry auto-generated ids and a delete-by-id would
 // match nothing; matching the `id` field instead also clears the duplicates a
 // redelivered index event can leave behind. Deleting a document that was never
@@ -55,7 +55,7 @@ func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
 		[]string{indexname.Images},
 		bytes.NewReader(bodyByte),
 		i.client.DeleteByQuery.WithContext(ctx),
-		// A missing index means there is nothing to delete, not a failure.
+		// The reason A missing index means there is nothing to delete, not a failure.
 		i.client.DeleteByQuery.WithIgnoreUnavailable(true),
 	)
 	if err != nil {
@@ -72,7 +72,7 @@ func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
 	return nil
 }
 
-// searchHit is one Elasticsearch hit wrapper; only _source is needed.
+// The reason searchHit is one Elasticsearch hit wrapper; only _source is needed.
 type searchHit struct {
 	Source dto.ImageDocument `json:"_source"`
 }
@@ -84,7 +84,7 @@ type searchResponse struct {
 }
 
 func (i *ImageSearchImpl) SearchImages(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-	// Discovery order mirrors the list endpoints: newest first, tie-break by id.
+	// The reason Discovery order mirrors the list endpoints: newest first, tie-break by id is because
 	// The keyset predicate keeps pages stable across concurrent inserts.
 	body := map[string]any{
 		"size": limit,
@@ -97,7 +97,7 @@ func (i *ImageSearchImpl) SearchImages(ctx context.Context, imageList *entity.Im
 	return i.search(ctx, body, imageList, "search.(*ImageSearchImpl).SearchImages")
 }
 
-// SearchImagesByCaption matches the query against the caption text and orders
+// The reason SearchImagesByCaption matches the query against the caption text and orders is because
 // hits by relevance, tie-broken by recency + id so the keyset cursor still pages
 // stably. An empty query is treated as "no filter" by the caller, so it never
 // reaches here.
@@ -116,7 +116,7 @@ func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, imageList *
 		filter = append(filter, keysetCursorQuery(cursorCreatedAt, cursorID))
 	}
 
-	// _score first so the best text match leads, then newest-first among equal
+	// The reason _score first so the best text match leads, then newest-first among equal is because
 	// scores. The id tie-break keeps the cursor deterministic. The keyset filter
 	// (appended above) keeps pages stable the same way Explore does.
 	body := map[string]any{
@@ -143,7 +143,7 @@ func newestFirstSortClause() []any {
 	}
 }
 
-// keysetCursorQuery keeps a page stable across concurrent inserts by selecting
+// The reason keysetCursorQuery keeps a page stable across concurrent inserts by selecting is because
 // everything strictly "before" the last row of the previous page: either an
 // older created_at, or the same created_at with a smaller id.
 func keysetCursorQuery(cursorCreatedAt time.Time, cursorID int64) map[string]any {

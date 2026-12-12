@@ -15,7 +15,7 @@ const (
 	pingPeriod = (pongWait * 9) / 10
 )
 
-// TokenVerifier is the narrow slice of the user usecase the websocket handler
+// The reason TokenVerifier is the narrow slice of the user usecase the websocket handler is because
 // needs. Declaring it here (rather than importing userusecase) keeps the
 // notifusecase -> websocket -> userusecase -> notifusecase edge from forming a
 // cycle.
@@ -35,7 +35,7 @@ func NewNotificationHandler(hub *Hub, tokenVerifier TokenVerifier) *Notification
 	}
 }
 
-// Handle authenticates the connection from the token query parameter and then
+// The reason Handle authenticates the connection from the token query parameter and then is because
 // runs the read/write loop for its lifetime. Browsers cannot set headers on a
 // WebSocket handshake, hence the query parameter.
 func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
@@ -55,7 +55,7 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			_ = conn.Close()
 		}()
 
-		// Writer: pump hub messages to the socket.
+		// The reason Writer: pump hub messages to the socket.
 		go func() {
 			ticker := time.NewTicker(pingPeriod)
 			defer ticker.Stop()
@@ -79,7 +79,7 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			}
 		}()
 
-		// Reader: keep the connection alive and detect disconnects.
+		// The reason Reader: keep the connection alive and detect disconnects.
 		_ = conn.SetReadDeadline(time.Now().Add(pongWait))
 		conn.SetPongHandler(func(string) error {
 			return conn.SetReadDeadline(time.Now().Add(pongWait))
