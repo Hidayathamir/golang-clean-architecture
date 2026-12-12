@@ -12,6 +12,28 @@ import (
 	"gorm.io/gorm"
 )
 
+// BuildOutboxRecord builds the Kafka record for one pending outbox row.
+//
+// The row's Key is the per-entity partition key set by the producer that
+// inserted it; an empty Key (rows written before keys were populated) leaves
+// the record key unset so franz-go assigns the partition, as before. The
+// x-idempotency-key header carries the outbox row id either way, so a
+// crash-republish after a successful produce is still de-duplicated by the
+// consumer on the same partition.
+func BuildOutboxRecord(outbox entity.Outbox) *kgo.Record {
+	record := &kgo.Record{
+		Topic: outbox.Topic,
+		Value: outbox.Payload,
+		Headers: []kgo.RecordHeader{
+			{Key: "x-idempotency-key", Value: []byte(strconv.FormatInt(outbox.ID, 10))},
+		},
+	}
+	if outbox.Key != "" {
+		record.Key = []byte(outbox.Key)
+	}
+	return record
+}
+
 func (p *OutboxProducerImpl) ProducePending(ctx context.Context) error {
 	if p.Client == nil {
 		logkit.Logger.WithContext(ctx).Warn("Kafka producer is disabled, skipping outbox produce")
@@ -32,14 +54,7 @@ func (p *OutboxProducerImpl) ProducePending(ctx context.Context) error {
 		var producedIDs []int64
 		for _, outbox := range outboxes {
 			recordCtx := telemetry.ExtractTraceContext(ctx, outbox.TraceContext)
-			idempotencyKey := strconv.FormatInt(outbox.ID, 10)
-			record := &kgo.Record{
-				Topic: outbox.Topic,
-				Value: outbox.Payload,
-				Headers: []kgo.RecordHeader{
-					{Key: "x-idempotency-key", Value: []byte(idempotencyKey)},
-				},
-			}
+			record := BuildOutboxRecord(outbox)
 
 			result := p.Client.ProduceSync(recordCtx, record)
 			err = result.FirstErr()

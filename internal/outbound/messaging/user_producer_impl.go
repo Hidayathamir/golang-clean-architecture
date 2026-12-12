@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -14,14 +15,17 @@ import (
 )
 
 func (p *UserProducerImpl) SendUserFollowed(ctx context.Context, db *gorm.DB, event *dto.UserFollowedEvent) error {
-	err := p.send(ctx, db, topic.UserFollowed, event)
+	// Key by the followed user, the user whose follower count and follow
+	// notification this event changes. Event ID is unusable: unfollow
+	// events carry ID 0 and would all pin to one partition.
+	err := p.send(ctx, db, topic.UserFollowed, event, strconv.FormatInt(event.FollowingID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*UserProducerImpl).SendUserFollowed")
 	}
 	return nil
 }
 
-func (p *UserProducerImpl) send(ctx context.Context, db *gorm.DB, topicName topic.Topic, event any) error {
+func (p *UserProducerImpl) send(ctx context.Context, db *gorm.DB, topicName topic.Topic, event any, key string) error {
 	if !p.Cfg.GetKafkaProducerEnabled() {
 		logkit.Logger.WithContext(ctx).Warn("Kafka producer is disabled")
 		return nil
@@ -34,6 +38,7 @@ func (p *UserProducerImpl) send(ctx context.Context, db *gorm.DB, topicName topi
 
 	outbox := entity.Outbox{
 		Topic:        topicName.Primary,
+		Key:          key,
 		Payload:      value,
 		TraceContext: telemetry.InjectTraceContext(ctx),
 		Status:       entity.OutboxStatusPending,
