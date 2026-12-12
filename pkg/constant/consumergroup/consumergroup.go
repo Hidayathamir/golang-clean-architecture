@@ -1,12 +1,3 @@
-// The reason Consumer group naming convention: is because
-// <topic>.<role>-<detail>
-//
-// Roles:
-//
-//	notify - per-record, real-time notification delivery
-//	batch  - aggregated batch counter/stat updates
-//	sync   - one-way data sync to external systems
-//	log    - debugging/dummy consumer
 package consumergroup
 
 const (

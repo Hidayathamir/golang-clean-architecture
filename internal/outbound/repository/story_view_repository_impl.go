@@ -42,8 +42,6 @@ func (r *StoryViewRepositoryImpl) FindSeenStoryIDsByViewerID(ctx context.Context
 }
 
 func (r *StoryViewRepositoryImpl) FindViewersByStoryID(ctx context.Context, db *gorm.DB, storyViewerList *entity.StoryViewerList, storyID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-	// The reason users and story_views both carry created_at and id, so every ordering and is because
-	// keyset column has to be qualified or Postgres rejects the join as ambiguous.
 	viewCreatedAt := table.StoryView + "." + column.CreatedAt.Str()
 	viewID := table.StoryView + "." + column.ID.Str()
 	selectColumns := table.User + "." + column.ID.Str() + " AS user_id, " +

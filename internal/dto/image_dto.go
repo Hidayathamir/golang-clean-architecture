@@ -22,8 +22,6 @@ type ImageResponse struct {
 	RepostedBy *PublicUserResponse `json:"reposted_by,omitempty"`
 }
 
-// The reason TaggedUserResponse is one user tagged in an image, with the optional is because
-// normalized position of the tag marker.
 type TaggedUserResponse struct {
 	UserID    int64    `json:"user_id"`
 	Username  string   `json:"username"`
@@ -35,8 +33,6 @@ type TaggedUserResponse struct {
 
 type TaggedUserResponseList []TaggedUserResponse
 
-// The reason ImageTagInput is one tagged user in a create/update request. Coordinates are is because
-// optional and normalized to 0..1 of the image bounds.
 type ImageTagInput struct {
 	UserID int64    `json:"user_id" validate:"required,gt=0"`
 	X      *float64 `json:"x"       validate:"omitempty,min=0,max=1"`
@@ -45,13 +41,6 @@ type ImageTagInput struct {
 
 type ImageTagInputList []ImageTagInput
 
-// The reason PresignUploadImageRequest is the JSON body for POST /api/images. It starts a is because
-// client-side upload: the server returns a short-lived presigned S3 PUT URL
-// instead of receiving the bytes itself.
-//
-// Size is the byte count the client intends to upload. When it is present the
-// presigned PUT is signed for exactly that length and the cap is checked before
-// the URL is minted; the object HEAD at confirm stays authoritative either way.
 type PresignUploadImageRequest struct {
 	Filename    string `json:"filename"     validate:"required"`
 	ContentType string `json:"content_type" validate:"required"`
@@ -64,8 +53,6 @@ type PresignUploadImageResponse struct {
 	URL       string `json:"url"`
 }
 
-// The reason ConfirmUploadImageRequest finalizes a client-side upload after the bytes have is because
-// landed in S3. The key is the one returned by the presign step.
 type ConfirmUploadImageRequest struct {
 	Key           string            `json:"key"             validate:"required,max=1024"`
 	Caption       string            `json:"caption"         validate:"omitempty,max=2200"`
@@ -77,35 +64,25 @@ type LikeImageRequest struct {
 	ImageID int64 `json:"image_id" validate:"required"`
 }
 
-// The reason UnlikeImageRequest is the input for DELETE /api/images/:imageId/like. The is because
-// liker comes from the auth context.
 type UnlikeImageRequest struct {
 	ImageID int64 `json:"-" validate:"required"`
 }
 
-// The reason LikeCommentRequest is the input for POST /api/images/:imageId/comments/:commentId/like is because
-// Both ids come from the path; the liker comes from the auth context.
 type LikeCommentRequest struct {
 	ImageID   int64 `json:"-" validate:"required"`
 	CommentID int64 `json:"-" validate:"required"`
 }
 
-// The reason UnlikeCommentRequest is the input for DELETE /api/images/:imageId/comments/:commentId/like.
 type UnlikeCommentRequest struct {
 	ImageID   int64 `json:"-" validate:"required"`
 	CommentID int64 `json:"-" validate:"required"`
 }
 
-// The reason CommentLikeResponse reports the comment's like state after a like/unlike: is because
-// total like_count plus whether the current user has liked it.
 type CommentLikeResponse struct {
 	LikeCount int  `json:"like_count"`
 	Liked     bool `json:"liked"`
 }
 
-// The reason DeleteImageCommentRequest is the input for is because
-// DELETE /api/images/:imageId/comments/:commentId. Both ids come from the path;
-// the caller (owner check) comes from the auth context.
 type DeleteImageCommentRequest struct {
 	ImageID   int64 `json:"-" validate:"required"`
 	CommentID int64 `json:"-" validate:"required"`
@@ -117,9 +94,6 @@ type CommentImageRequest struct {
 	ParentCommentID *int64 `json:"parent_comment_id" validate:"omitempty,gt=0"`
 }
 
-// The reason UpdateImageCommentRequest is the input for is because
-// PATCH /api/images/:imageId/comments/:commentId. Both ids come from the path;
-// the owner check comes from the auth context.
 type UpdateImageCommentRequest struct {
 	ImageID   int64  `json:"-"       validate:"required"`
 	CommentID int64  `json:"-"       validate:"required"`
@@ -130,14 +104,10 @@ type GetImageRequest struct {
 	ID int64 `validate:"required"`
 }
 
-// The reason DeleteImageRequest is the input for DELETE /api/images/:imageId. The caller is because
-// (owner check) comes from the auth context.
 type DeleteImageRequest struct {
 	ID int64 `json:"-" validate:"required"`
 }
 
-// The reason UpdateImageRequest is the input for PATCH /api/images/:imageId. The caller is because
-// (owner check) comes from the auth context.
 type UpdateImageRequest struct {
 	ID            int64             `json:"-"               validate:"required"`
 	Caption       string            `json:"caption"         validate:"required,max=2200"`
@@ -161,7 +131,6 @@ type LikeResponse struct {
 
 type LikeResponseList []LikeResponse
 
-// The reason LikesResponse is a page of an image's likes, newest first.
 type LikesResponse = CursorPage[LikeResponseList]
 
 type CommentResponse struct {
@@ -197,58 +166,41 @@ type CommentReplyResponse struct {
 
 type CommentReplyResponseList []CommentReplyResponse
 
-// The reason CommentsResponse is a page of an image's comments, newest first.
 type CommentsResponse = CursorPage[CommentResponseList]
 
-// The reason FeedRequest is the input for GET /api/feed. The user is taken from auth is because
-// context; Page carries the cursor pagination input.
 type FeedRequest struct {
 	Page PageRequest
 }
 
 type ImageResponseList []ImageResponse
 
-// The reason FeedResponse is the feed page: images from followed users, newest first.
 type FeedResponse = CursorPage[ImageResponseList]
 
-// The reason UserImagesRequest is the input for GET /api/users/:id/images. The target user is because
-// comes from the path; Page carries the cursor pagination input.
 type UserImagesRequest struct {
 	UserID int64
 	Page   PageRequest
 }
 
-// The reason UserImagesResponse is the user's post grid page, newest first.
 type UserImagesResponse = CursorPage[ImageResponseList]
 
-// The reason TaggedImagesRequest is the input for GET /api/users/:id/tagged. The target is because
-// user comes from the path; Page carries the cursor pagination input.
 type TaggedImagesRequest struct {
 	UserID int64 `validate:"required"`
 	Page   PageRequest
 }
 
-// The reason TaggedImagesResponse is the photos the user is tagged in, newest first.
 type TaggedImagesResponse = CursorPage[ImageResponseList]
 
-// The reason ExploreRequest is the input for GET /api/explore. Page carries the cursor is because
-// pagination input; discovery order is newest first.
 type ExploreRequest struct {
 	Page PageRequest
 }
 
-// The reason ExploreResponse is a page of discovered posts, newest first.
 type ExploreResponse = CursorPage[ImageResponseList]
 
-// The reason SearchImagesRequest is the input for GET /api/images/_search. Query is the is because
-// caption text to match; Page carries the cursor pagination input. Results are
-// ordered by relevance, then newest first.
 type SearchImagesRequest struct {
 	Query string `validate:"required"`
 	Page  PageRequest
 }
 
-// The reason SearchImagesResponse is a page of caption-matched posts.
 type SearchImagesResponse = CursorPage[ImageResponseList]
 
 type GetLikeRequest struct {

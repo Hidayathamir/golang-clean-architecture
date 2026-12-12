@@ -39,26 +39,20 @@ type UserUsecaseImpl struct {
 	Config *config.Config
 	DB     *gorm.DB
 
-	// The reason repository
 	UserRepository     repository.UserRepository
 	UserStatRepository repository.UserStatRepository
 	FollowRepository   repository.FollowRepository
 
-	// The reason producer
 	UserProducer  messaging.UserProducer
 	NotifProducer messaging.NotifProducer
 	EmailProducer messaging.EmailProducer
 
-	// The reason storage
 	S3Client storage.S3Client
 
-	// The reason email
 	EmailSender email.Sender
 
-	// The reason cache
 	UserCache cache.UserCache
 
-	// The reason usecase
 	NotifUsecase notifusecase.NotifUsecase
 }
 
@@ -66,52 +60,40 @@ func NewUserUsecase(
 	Cfg *config.Config,
 	DB *gorm.DB,
 
-	// The reason repository
 	UserRepository repository.UserRepository,
 	UserStatRepository repository.UserStatRepository,
 	FollowRepository repository.FollowRepository,
 
-	// The reason producer
 	UserProducer messaging.UserProducer,
 	NotifProducer messaging.NotifProducer,
 	EmailProducer messaging.EmailProducer,
 
-	// The reason storage
 	S3Client storage.S3Client,
 
-	// The reason email
 	EmailSender email.Sender,
 
-	// The reason cache
 	UserCache cache.UserCache,
 
-	// The reason usecase
 	NotifUsecase notifusecase.NotifUsecase,
 ) *UserUsecaseImpl {
 	return &UserUsecaseImpl{
 		Config: Cfg,
 		DB:     DB,
 
-		// The reason repository
 		UserRepository:     UserRepository,
 		UserStatRepository: UserStatRepository,
 		FollowRepository:   FollowRepository,
 
-		// The reason producer
 		UserProducer:  UserProducer,
 		NotifProducer: NotifProducer,
 		EmailProducer: EmailProducer,
 
-		// The reason storage
 		S3Client: S3Client,
 
-		// The reason email
 		EmailSender: EmailSender,
 
-		// The reason cache
 		UserCache: UserCache,
 
-		// The reason usecase
 		NotifUsecase: NotifUsecase,
 	}
 }

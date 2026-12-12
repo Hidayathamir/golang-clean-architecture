@@ -1,7 +1,7 @@
 package route
 
 import (
-	_ "github.com/Hidayathamir/golang-clean-architecture/api" // The reason need import for swagger
+	_ "github.com/Hidayathamir/golang-clean-architecture/api"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dependency_injection"
 	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"

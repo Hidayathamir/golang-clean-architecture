@@ -40,8 +40,6 @@ func (r *ChatRepositoryImpl) FindThread(ctx context.Context, db *gorm.DB, chatLi
 	return nil
 }
 
-// The reason ListConversations returns one row per peer the user has exchanged chats with, is because
-// carrying the latest chat. The subquery picks the newest chat id per peer.
 func (r *ChatRepositoryImpl) ListConversations(ctx context.Context, db *gorm.DB, conversations *entity.ConversationList, userID int64) error {
 	const q = `
 select

@@ -61,8 +61,6 @@ func (r *ImageTagRepositoryImpl) FindImagesByTaggedUserID(ctx context.Context, d
 	whereTagged := table.ImageTag + "." + column.TaggedUserID.Str() + " = ?"
 	whereNotDeleted := table.Image + "." + column.DeletedAt.Str() + " IS NULL"
 
-	// The reason created_at and id exist on both joined tables, so every ordering and is because
-	// keyset column is qualified with the images table.
 	query := db.WithContext(ctx).
 		Table(table.Image).
 		Select(table.Image+".*").

@@ -33,7 +33,6 @@ func (u *SavedUsecaseImpl) List(ctx context.Context, req dto.SavedPostsRequest) 
 
 	limit := req.Page.NormalizedLimit()
 
-	// The reason fetch one extra row to know whether a further page exists.
 	savedImageList := entity.SavedImageList{}
 	err = u.SavedRepository.FindImagesByUserID(ctx, u.DB, &savedImageList, userAuth.ID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -77,8 +76,6 @@ func (u *SavedUsecaseImpl) Save(ctx context.Context, req dto.SaveImageRequest) e
 
 	err = u.SavedRepository.Create(ctx, u.DB, &savedPost)
 	if errors.Is(err, repository.ErrAlreadyExists) {
-		// The reason Already saved: the unique constraint made the insert a no-op, which is is because
-		// the desired idempotent result.
 		return nil
 	}
 	if err != nil {

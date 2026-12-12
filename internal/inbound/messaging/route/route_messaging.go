@@ -13,7 +13,6 @@ import (
 )
 
 func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consumers *dependency_injection.Consumers, usecases *dependency_injection.Usecases, wg *sync.WaitGroup) {
-	// The reason --- primary consumers: single ---
 
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedNotifyUser
@@ -78,8 +77,6 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
-	// The reason --- primary consumers: batch ---
-
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedBatchStats
 		_topic := topic.UserFollowed
@@ -100,8 +97,6 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		handler := messaging.IdempotencyHandlerBatch(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.BatchUpdateImageCommentCount)
 		messaging.ConsumeEventBatch(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
-
-	// The reason --- retry consumers: single handlers ---
 
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedNotifyUserRetry
@@ -165,8 +160,6 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.EmailConsumer.SendVerificationEmail)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
-
-	// The reason --- retry consumers: batch handlers ---
 
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedBatchStatsRetry

@@ -13,8 +13,6 @@ import (
 )
 
 func (r *SavedRepositoryImpl) Create(ctx context.Context, db *gorm.DB, savedPost *entity.SavedPost) error {
-	// The reason The unique (user_id, image_id) constraint makes a repeat save a no-op, so is because
-	// saving twice returns success without creating a duplicate edge.
 	result := db.WithContext(ctx).
 		Clauses(clause.OnConflict{DoNothing: true}).
 		Create(savedPost)
@@ -61,7 +59,6 @@ func (r *SavedRepositoryImpl) FindImagesByUserID(ctx context.Context, db *gorm.D
 		Limit(limit)
 
 	if cursorID > 0 {
-		// The reason Keyset on the save edge, not the image, so ordering and paging match.
 		whereKeyset := "(" + table.SavedPost + "." + column.CreatedAt.Str() + ", " + table.SavedPost + "." + column.ID.Str() + ") < (?, ?)"
 		query = query.Where(whereKeyset, cursorCreatedAt, cursorID)
 	}

@@ -55,7 +55,6 @@ func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
 		[]string{indexname.Images},
 		bytes.NewReader(bodyByte),
 		i.client.DeleteByQuery.WithContext(ctx),
-		// The reason A missing index means there is nothing to delete, not a failure.
 		i.client.DeleteByQuery.WithIgnoreUnavailable(true),
 	)
 	if err != nil {
@@ -72,7 +71,6 @@ func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
 	return nil
 }
 
-// The reason searchHit is one Elasticsearch hit wrapper; only _source is needed.
 type searchHit struct {
 	Source dto.ImageDocument `json:"_source"`
 }

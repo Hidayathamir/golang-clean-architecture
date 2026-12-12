@@ -37,7 +37,6 @@ func (u *RepostUsecaseImpl) List(ctx context.Context, req dto.RepostsRequest) (d
 
 	limit := req.Page.NormalizedLimit()
 
-	// The reason fetch one extra row to know whether a further page exists.
 	activityList := entity.ImageActivityList{}
 	err = u.RepostRepository.FindRepostedImagesByUserID(ctx, u.DB, &activityList, req.UserID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -84,8 +83,6 @@ func (u *RepostUsecaseImpl) Repost(ctx context.Context, req dto.RepostImageReque
 
 	err = u.RepostRepository.Create(ctx, u.DB, &repost)
 	if errors.Is(err, repository.ErrAlreadyExists) {
-		// The reason Already reposted: the unique constraint made the insert a no-op, which is because
-		// is the desired idempotent result.
 		return nil
 	}
 	if err != nil {

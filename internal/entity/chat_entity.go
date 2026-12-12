@@ -28,8 +28,6 @@ func (c *Chat) IsValid() bool {
 
 type ChatList []Chat
 
-// The reason Conversation is one thread's summary from the current user's perspective: is because
-// the peer, the latest chat, and how many of the peer's chats are unread.
 type Conversation struct {
 	PeerID       int64
 	PeerName     string

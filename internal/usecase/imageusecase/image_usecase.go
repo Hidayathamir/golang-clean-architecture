@@ -52,7 +52,6 @@ type ImageUsecaseImpl struct {
 	Cfg *config.Config
 	DB  *gorm.DB
 
-	// The reason repository
 	ImageRepository       repository.ImageRepository
 	ImageTagRepository    repository.ImageTagRepository
 	LikeRepository        repository.LikeRepository
@@ -62,17 +61,13 @@ type ImageUsecaseImpl struct {
 	UserRepository        repository.UserRepository
 	RepostRepository      repository.RepostRepository
 
-	// The reason producer
 	ImageProducer messaging.ImageProducer
 	NotifProducer messaging.NotifProducer
 
-	// The reason storage
 	S3Client storage.S3Client
 
-	// The reason search
 	ImageSearch search.ImageSearch
 
-	// The reason usecase
 	NotifUsecase   notifusecase.NotifUsecase
 	HashtagUsecase hashtagusecase.HashtagUsecase
 }
@@ -81,7 +76,6 @@ func NewImageUsecase(
 	Config *config.Config,
 	DB *gorm.DB,
 
-	// The reason repository
 	ImageRepository repository.ImageRepository,
 	ImageTagRepository repository.ImageTagRepository,
 	LikeRepository repository.LikeRepository,
@@ -91,17 +85,13 @@ func NewImageUsecase(
 	UserRepository repository.UserRepository,
 	RepostRepository repository.RepostRepository,
 
-	// The reason producer
 	ImageProducer messaging.ImageProducer,
 	NotifProducer messaging.NotifProducer,
 
-	// The reason storage
 	S3Client storage.S3Client,
 
-	// The reason search
 	ImageSearch search.ImageSearch,
 
-	// The reason usecase
 	NotifUsecase notifusecase.NotifUsecase,
 	HashtagUsecase hashtagusecase.HashtagUsecase,
 ) *ImageUsecaseImpl {
@@ -109,7 +99,6 @@ func NewImageUsecase(
 		Cfg: Config,
 		DB:  DB,
 
-		// The reason repository
 		ImageRepository:       ImageRepository,
 		ImageTagRepository:    ImageTagRepository,
 		LikeRepository:        LikeRepository,
@@ -119,17 +108,13 @@ func NewImageUsecase(
 		UserRepository:        UserRepository,
 		RepostRepository:      RepostRepository,
 
-		// The reason producer
 		ImageProducer: ImageProducer,
 		NotifProducer: NotifProducer,
 
-		// The reason storage
 		S3Client: S3Client,
 
-		// The reason search
 		ImageSearch: ImageSearch,
 
-		// The reason usecase
 		NotifUsecase:   NotifUsecase,
 		HashtagUsecase: HashtagUsecase,
 	}

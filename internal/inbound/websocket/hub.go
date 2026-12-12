@@ -2,8 +2,6 @@ package websocket
 
 import "sync"
 
-// The reason Sender is the narrow surface usecases depend on to deliver a real-time is because
-// notification, keeping them decoupled from the concrete hub.
 type Sender interface {
 	Send(userID int64, payload []byte)
 }

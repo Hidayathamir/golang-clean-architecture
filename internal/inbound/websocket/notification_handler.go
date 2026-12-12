@@ -55,7 +55,6 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			_ = conn.Close()
 		}()
 
-		// The reason Writer: pump hub messages to the socket.
 		go func() {
 			ticker := time.NewTicker(pingPeriod)
 			defer ticker.Stop()
@@ -79,7 +78,7 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			}
 		}()
 
-		// The reason Reader: keep the connection alive and detect disconnects.
+		// The reason Reader: keep the connection alive and detect disconnects
 		_ = conn.SetReadDeadline(time.Now().Add(pongWait))
 		conn.SetPongHandler(func(string) error {
 			return conn.SetReadDeadline(time.Now().Add(pongWait))

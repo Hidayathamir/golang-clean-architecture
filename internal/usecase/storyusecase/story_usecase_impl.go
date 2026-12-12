@@ -17,8 +17,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// The reason storyTTL is how long a story stays visible; Instagram-style stories expire is because
-// after a day.
 const storyTTL = 24 * time.Hour
 
 func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryRequest) (dto.StoryResponse, error) {
@@ -229,9 +227,6 @@ func (u *StoryUsecaseImpl) List(ctx context.Context) (dto.StoriesResponse, error
 	return u.groupByUser(ctx, storyList)
 }
 
-// The reason groupByUser collapses the flat, newest-first story list into one group per is because
-// author while preserving that order, so the most recently posting author is
-// first in the tray.
 func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.StoryList) (dto.StoriesResponse, error) {
 	res := dto.StoriesResponse{Groups: dto.StoryGroupList{}}
 	if len(storyList) == 0 {
@@ -308,8 +303,6 @@ func (u *StoryUsecaseImpl) MarkSeen(ctx context.Context, req dto.MarkStorySeenRe
 		return errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).MarkSeen")
 	}
 
-	// The reason Checked before expiry so the author's call is a no-op even for their own is because
-	// expired story.
 	if story.UserID == userAuth.ID {
 		return nil
 	}

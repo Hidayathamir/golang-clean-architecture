@@ -13,9 +13,6 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// The reason UpsertByNames inserts the rows whose names are new and replaces hashtagList is because
-// with the stored rows, ids included. The unique index on name makes the
-// conflict a no-op, so concurrent confirms of the same tag converge on one row.
 func (r *HashtagRepositoryImpl) UpsertByNames(ctx context.Context, db *gorm.DB, hashtagList *entity.HashtagList) error {
 	if len(*hashtagList) == 0 {
 		return nil
@@ -101,8 +98,6 @@ func (r *HashtagRepositoryImpl) FindImagesByHashtagID(ctx context.Context, db *g
 	whereHashtag := table.ImageHashtag + "." + column.HashtagID.Str() + " = ?"
 	whereNotDeleted := table.Image + "." + column.DeletedAt.Str() + " IS NULL"
 
-	// The reason created_at and id exist on both joined tables, so every ordering and is because
-	// keyset column is qualified with the images table.
 	query := db.WithContext(ctx).
 		Table(table.Image).
 		Select(table.Image+".*").

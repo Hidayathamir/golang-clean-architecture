@@ -79,7 +79,6 @@ func EntityUserAndUserStatToDtoProfileResponse(user entity.User, userStat entity
 	res.FollowingCount = userStat.FollowingCount
 }
 
-// The reason EntityUserListToDtoUserResponseList maps users in the given order.
 func EntityUserListToDtoUserResponseList(userList entity.UserList, res *dto.UserResponseList) {
 	*res = make(dto.UserResponseList, 0, len(userList))
 	for _, user := range userList {
@@ -96,8 +95,6 @@ func EntityUserToDtoPublicUserResponse(user entity.User, res *dto.PublicUserResp
 	res.CreatedAt = user.CreatedAt
 }
 
-// The reason EntityUserListToDtoPublicUserResponseList maps users in the given order, is because
-// dropping private account fields.
 func EntityUserListToDtoPublicUserResponseList(userList entity.UserList, res *dto.PublicUserResponseList) {
 	*res = make(dto.PublicUserResponseList, 0, len(userList))
 	for _, user := range userList {
@@ -153,8 +150,6 @@ func KGoRecordListToDtoBatchUpdateUserFollowStatsRequest(ctx context.Context, re
 			logkit.Logger.WithContext(ctx).WithError(err).Warn("Failed to unmarshal user followed event")
 			continue
 		}
-		// The reason Count is +1 for a follow and -1 for an unfollow. Older events predate is because
-		// the field, so a zero is treated as a single follow.
 		count := event.Count
 		if count == 0 {
 			count = 1

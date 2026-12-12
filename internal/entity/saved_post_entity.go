@@ -19,9 +19,6 @@ func (s *SavedPost) TableName() string {
 
 type SavedPostList []SavedPost
 
-// The reason SavedImage is a saved post joined with its image. The save cursor (saved_at, is because
-// saved_post_id) is kept separate from the image's own timestamps so the list
-// can page by when the user saved, not when the image was posted.
 type SavedImage struct {
 	Image
 	SavedPostID int64     `gorm:"column:saved_post_id"`

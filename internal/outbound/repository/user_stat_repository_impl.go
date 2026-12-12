@@ -11,8 +11,6 @@ import (
 )
 
 func (r *UserStatRepositoryImpl) FindByUserID(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
-	// The reason A user with no follow activity yet has no user_stats row; treat that as is because
-	// zero counts rather than a not-found error.
 	err := db.WithContext(ctx).Where(column.UserID.Eq(userID)).Limit(1).Find(userStat).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*UserStatRepositoryImpl).FindByUserID")

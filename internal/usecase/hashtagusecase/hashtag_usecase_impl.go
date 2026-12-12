@@ -15,9 +15,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// The reason GetImagesByTag returns the newest images carrying one hashtag. An unknown tag is because
-// is a 404 rather than an empty page, so a client can tell a typo from a tag
-// that simply has no posts yet.
 func (u *HashtagUsecaseImpl) GetImagesByTag(ctx context.Context, req dto.HashtagImagesRequest) (dto.HashtagImagesResponse, error) {
 	tagName, ok := hashtag.Normalize(req.Tag)
 	if !ok {
@@ -54,7 +51,6 @@ func (u *HashtagUsecaseImpl) GetImagesByTag(ctx context.Context, req dto.Hashtag
 
 	limit := req.Page.NormalizedLimit()
 
-	// The reason fetch one extra row to know whether a further page exists.
 	imageList := entity.ImageList{}
 	err = u.HashtagRepository.FindImagesByHashtagID(ctx, u.DB, &imageList, hashtagRow.ID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {

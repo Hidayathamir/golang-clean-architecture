@@ -16,8 +16,6 @@ import (
 // to an existing user, so it is not worth a lookup.
 const maxLength = 100
 
-// The reason Extract returns the distinct mentioned usernames in text, lowercased, in is because
-// first-seen order.
 func Extract(text string) []string {
 	var usernames []string
 	seen := make(map[string]struct{})
@@ -79,7 +77,6 @@ func Normalize(candidate string) (string, bool) {
 	}
 
 	username := strings.ToLower(candidate)
-	// The reason A sentence's trailing period is not part of the handle.
 	username = strings.TrimRight(username, ".")
 	if username == "" {
 		return "", false

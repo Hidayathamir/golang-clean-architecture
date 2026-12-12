@@ -6,9 +6,6 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 )
 
-// The reason Hashtag is a normalized, globally shared tag: #Go and #go are the same row is because
-// A hashtag outlives the images that referenced it, so deleting every post that
-// used one leaves an empty tag rather than dropping the row.
 type Hashtag struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	Name      string    `gorm:"column:name"`
@@ -21,7 +18,6 @@ func (h *Hashtag) TableName() string {
 
 type HashtagList []Hashtag
 
-// The reason ImageHashtag links an image to a hashtag parsed from its caption.
 type ImageHashtag struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	ImageID   int64     `gorm:"column:image_id"`

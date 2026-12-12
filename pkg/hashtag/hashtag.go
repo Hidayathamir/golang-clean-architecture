@@ -11,11 +11,8 @@ import (
 	"unicode"
 )
 
-// The reason maxLength is the longest tag accepted, counted in runes.
 const maxLength = 100
 
-// The reason Extract returns the distinct hashtags in caption, lowercased, in first-seen is because
-// order. Invalid candidates are ignored rather than reported.
 func Extract(caption string) []string {
 	var tags []string
 	seen := make(map[string]struct{})
@@ -35,7 +32,7 @@ func Extract(caption string) []string {
 	return tags
 }
 
-// The reason candidates slices caption at each '#' and keeps the tag body that follows.
+// The reason candidates slices caption at each '#' and keeps the tag body that follows
 func candidates(caption string) []string {
 	var out []string
 	runes := []rune(caption)
