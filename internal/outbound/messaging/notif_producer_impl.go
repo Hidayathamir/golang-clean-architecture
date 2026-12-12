@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -14,14 +15,15 @@ import (
 )
 
 func (p *NotifProducerImpl) SendNotif(ctx context.Context, db *gorm.DB, event *dto.NotifEvent) error {
-	err := p.send(ctx, db, topic.Notif, event)
+	// Key by recipient user: a user's notifications keep their order.
+	err := p.send(ctx, db, topic.Notif, event, strconv.FormatInt(event.UserID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*NotifProducerImpl).SendNotif")
 	}
 	return nil
 }
 
-func (p *NotifProducerImpl) send(ctx context.Context, db *gorm.DB, topicName topic.Topic, event any) error {
+func (p *NotifProducerImpl) send(ctx context.Context, db *gorm.DB, topicName topic.Topic, event any, key string) error {
 	if !p.Cfg.GetKafkaProducerEnabled() {
 		logkit.Logger.WithContext(ctx).Warn("Kafka producer is disabled")
 		return nil
@@ -34,6 +36,7 @@ func (p *NotifProducerImpl) send(ctx context.Context, db *gorm.DB, topicName top
 
 	outbox := entity.Outbox{
 		Topic:        topicName.Primary,
+		Key:          key,
 		Payload:      value,
 		TraceContext: telemetry.InjectTraceContext(ctx),
 		Status:       entity.OutboxStatusPending,
