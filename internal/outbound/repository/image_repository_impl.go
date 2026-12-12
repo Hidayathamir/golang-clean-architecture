@@ -5,25 +5,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ ImageRepository = &ImageRepositoryImpl{}
-
-type ImageRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewImageRepository(cfg *config.Config) *ImageRepositoryImpl {
-	return &ImageRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *ImageRepositoryImpl) Create(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 	err := db.WithContext(ctx).Create(image).Error

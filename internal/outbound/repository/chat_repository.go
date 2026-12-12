@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"gorm.io/gorm"
 )
@@ -17,4 +18,16 @@ type ChatRepository interface {
 	ListConversations(ctx context.Context, db *gorm.DB, conversations *entity.ConversationList, userID int64) error
 	MarkThreadRead(ctx context.Context, db *gorm.DB, userID, peerID int64, readAt time.Time) (int64, error)
 	CountUnread(ctx context.Context, db *gorm.DB, userID int64) (int64, error)
+}
+
+var _ ChatRepository = &ChatRepositoryImpl{}
+
+type ChatRepositoryImpl struct {
+	Cfg *config.Config
+}
+
+func NewChatRepository(cfg *config.Config) *ChatRepositoryImpl {
+	return &ChatRepositoryImpl{
+		Cfg: cfg,
+	}
 }

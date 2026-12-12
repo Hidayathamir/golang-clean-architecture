@@ -4,25 +4,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ FollowRepository = &FollowRepositoryImpl{}
-
-type FollowRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewFollowRepository(cfg *config.Config) *FollowRepositoryImpl {
-	return &FollowRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *FollowRepositoryImpl) Create(ctx context.Context, db *gorm.DB, follow *entity.Follow) error {
 	// The active-edge unique index on (follower_id, following_id) makes a repeat

@@ -3,25 +3,12 @@ package repository
 import (
 	"context"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ UserStatRepository = &UserStatRepositoryImpl{}
-
-type UserStatRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewUserStatRepository(cfg *config.Config) *UserStatRepositoryImpl {
-	return &UserStatRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *UserStatRepositoryImpl) FindByUserID(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
 	// A user with no follow activity yet has no user_stats row; treat that as

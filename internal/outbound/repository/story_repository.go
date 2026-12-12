@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"gorm.io/gorm"
 )
@@ -16,4 +17,16 @@ type StoryRepository interface {
 	FindActiveByUserID(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time) error
 	FindActiveFeedByFollowerID(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error
 	DeleteByID(ctx context.Context, db *gorm.DB, story *entity.Story) error
+}
+
+var _ StoryRepository = &StoryRepositoryImpl{}
+
+type StoryRepositoryImpl struct {
+	Cfg *config.Config
+}
+
+func NewStoryRepository(cfg *config.Config) *StoryRepositoryImpl {
+	return &StoryRepositoryImpl{
+		Cfg: cfg,
+	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
@@ -12,18 +11,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ RepostRepository = &RepostRepositoryImpl{}
-
-type RepostRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewRepostRepository(cfg *config.Config) *RepostRepositoryImpl {
-	return &RepostRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *RepostRepositoryImpl) Create(ctx context.Context, db *gorm.DB, repost *entity.Repost) error {
 	// The unique (user_id, image_id) constraint makes a repeat repost a no-op, so

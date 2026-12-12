@@ -3,7 +3,9 @@ package messaging
 import (
 	"context"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"gorm.io/gorm"
 )
 
@@ -15,4 +17,18 @@ type ImageProducer interface {
 	SendImageCommented(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error
 	SendImageDeleted(ctx context.Context, db *gorm.DB, event *dto.ImageDeletedEvent) error
 	SendMentionSync(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error
+}
+
+var _ ImageProducer = &ImageProducerImpl{}
+
+type ImageProducerImpl struct {
+	Cfg              *config.Config
+	OutboxRepository repository.OutboxRepository
+}
+
+func NewImageProducer(cfg *config.Config, outboxRepository repository.OutboxRepository) *ImageProducerImpl {
+	return &ImageProducerImpl{
+		Cfg:              cfg,
+		OutboxRepository: outboxRepository,
+	}
 }

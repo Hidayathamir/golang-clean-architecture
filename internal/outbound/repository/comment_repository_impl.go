@@ -5,24 +5,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ CommentRepository = &CommentRepositoryImpl{}
-
-type CommentRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewCommentRepository(cfg *config.Config) *CommentRepositoryImpl {
-	return &CommentRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *CommentRepositoryImpl) Create(ctx context.Context, db *gorm.DB, comment *entity.Comment) error {
 	err := db.WithContext(ctx).Create(comment).Error

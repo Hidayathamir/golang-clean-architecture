@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
@@ -13,18 +12,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ HashtagRepository = &HashtagRepositoryImpl{}
-
-type HashtagRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewHashtagRepository(cfg *config.Config) *HashtagRepositoryImpl {
-	return &HashtagRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 // UpsertByNames inserts the rows whose names are new and replaces hashtagList
 // with the stored rows, ids included. The unique index on name makes the

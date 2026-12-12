@@ -5,25 +5,12 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ LikeRepository = &LikeRepositoryImpl{}
-
-type LikeRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewLikeRepository(cfg *config.Config) *LikeRepositoryImpl {
-	return &LikeRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 // ErrAlreadyExists reports an insert that matched an existing active row and
 // therefore changed nothing. The insert uses ON CONFLICT DO NOTHING, so the

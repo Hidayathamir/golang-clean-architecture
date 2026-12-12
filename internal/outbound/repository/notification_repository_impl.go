@@ -5,25 +5,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ NotificationRepository = &NotificationRepositoryImpl{}
-
-type NotificationRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewNotificationRepository(cfg *config.Config) *NotificationRepositoryImpl {
-	return &NotificationRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *NotificationRepositoryImpl) Create(ctx context.Context, db *gorm.DB, notification *entity.Notification) error {
 	err := db.WithContext(ctx).Create(notification).Error

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"gorm.io/gorm"
 )
@@ -19,4 +20,16 @@ type ImageRepository interface {
 	UpdateCaptionByID(ctx context.Context, db *gorm.DB, id int64, caption string) error
 	IncrementCommentCountByID(ctx context.Context, db *gorm.DB, id int64, count int) error
 	IncrementLikeCountByID(ctx context.Context, db *gorm.DB, id int64, count int) error
+}
+
+var _ ImageRepository = &ImageRepositoryImpl{}
+
+type ImageRepositoryImpl struct {
+	Cfg *config.Config
+}
+
+func NewImageRepository(cfg *config.Config) *ImageRepositoryImpl {
+	return &ImageRepositoryImpl{
+		Cfg: cfg,
+	}
 }

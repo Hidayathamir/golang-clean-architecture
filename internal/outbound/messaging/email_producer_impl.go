@@ -4,30 +4,14 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
-	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/topic"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/telemetry"
 	"gorm.io/gorm"
 )
-
-var _ EmailProducer = &EmailProducerImpl{}
-
-type EmailProducerImpl struct {
-	Cfg              *config.Config
-	OutboxRepository repository.OutboxRepository
-}
-
-func NewEmailProducer(cfg *config.Config, outboxRepository repository.OutboxRepository) *EmailProducerImpl {
-	return &EmailProducerImpl{
-		Cfg:              cfg,
-		OutboxRepository: outboxRepository,
-	}
-}
 
 func (p *EmailProducerImpl) SendVerificationEmail(ctx context.Context, db *gorm.DB, event *dto.EmailVerificationEvent) error {
 	err := p.send(ctx, db, topic.EmailVerification, event)

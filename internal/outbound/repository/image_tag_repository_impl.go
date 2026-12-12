@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
@@ -12,18 +11,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ ImageTagRepository = &ImageTagRepositoryImpl{}
-
-type ImageTagRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewImageTagRepository(cfg *config.Config) *ImageTagRepositoryImpl {
-	return &ImageTagRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 // ReplaceImageTags makes the image's tag set exactly tagList. Rewriting instead
 // of diffing keeps an edit a single delete plus one insert.

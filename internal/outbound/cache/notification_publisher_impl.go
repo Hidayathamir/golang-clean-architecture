@@ -7,20 +7,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/cachekey"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
-	"github.com/redis/go-redis/v9"
 )
-
-var _ NotificationPublisher = &NotificationPublisherImpl{}
-
-type NotificationPublisherImpl struct {
-	client *redis.Client
-}
-
-func NewNotificationPublisher(client *redis.Client) NotificationPublisher {
-	return &NotificationPublisherImpl{
-		client: client,
-	}
-}
 
 func (p *NotificationPublisherImpl) Publish(ctx context.Context, userID int64, notification dto.NotificationResponse) error {
 	payload, err := json.Marshal(notification)

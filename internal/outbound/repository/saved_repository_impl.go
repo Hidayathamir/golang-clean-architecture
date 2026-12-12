@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
@@ -12,18 +11,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ SavedRepository = &SavedRepositoryImpl{}
-
-type SavedRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewSavedRepository(cfg *config.Config) *SavedRepositoryImpl {
-	return &SavedRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *SavedRepositoryImpl) Create(ctx context.Context, db *gorm.DB, savedPost *entity.SavedPost) error {
 	// The unique (user_id, image_id) constraint makes a repeat save a no-op, so

@@ -5,25 +5,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ StoryRepository = &StoryRepositoryImpl{}
-
-type StoryRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewStoryRepository(cfg *config.Config) *StoryRepositoryImpl {
-	return &StoryRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *StoryRepositoryImpl) Create(ctx context.Context, db *gorm.DB, story *entity.Story) error {
 	err := db.WithContext(ctx).Create(story).Error

@@ -3,25 +3,12 @@ package repository
 import (
 	"context"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ OutboxRepository = &OutboxRepositoryImpl{}
-
-type OutboxRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewOutboxRepository(cfg *config.Config) *OutboxRepositoryImpl {
-	return &OutboxRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *OutboxRepositoryImpl) Insert(ctx context.Context, db *gorm.DB, outbox *entity.Outbox) error {
 	err := db.WithContext(ctx).Create(outbox).Error

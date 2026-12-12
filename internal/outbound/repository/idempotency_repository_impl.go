@@ -4,24 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ IdempotencyRepository = &IdempotencyRepositoryImpl{}
-
-type IdempotencyRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewIdempotencyRepository(cfg *config.Config) *IdempotencyRepositoryImpl {
-	return &IdempotencyRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *IdempotencyRepositoryImpl) InsertIfNotExists(ctx context.Context, db *gorm.DB, key, consumerGroup, topic string, partition int32, offset int64) (bool, error) {
 	record := entity.MessageIdempotency{

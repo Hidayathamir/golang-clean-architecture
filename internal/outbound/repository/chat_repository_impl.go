@@ -5,24 +5,11 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ ChatRepository = &ChatRepositoryImpl{}
-
-type ChatRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewChatRepository(cfg *config.Config) *ChatRepositoryImpl {
-	return &ChatRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *ChatRepositoryImpl) Create(ctx context.Context, db *gorm.DB, chat *entity.Chat) error {
 	err := db.WithContext(ctx).Create(chat).Error

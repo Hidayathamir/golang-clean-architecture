@@ -6,6 +6,7 @@ import (
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/elastic/go-elasticsearch/v8"
 )
 
 //go:generate moq -out=../../mock/MockSearchImage.go -pkg=mock . ImageSearch
@@ -15,4 +16,16 @@ type ImageSearch interface {
 	SearchImages(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error
 	SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error
 	DeleteImage(ctx context.Context, id int64) error
+}
+
+var _ ImageSearch = &ImageSearchImpl{}
+
+type ImageSearchImpl struct {
+	client *elasticsearch.Client
+}
+
+func NewImageSearch(client *elasticsearch.Client) ImageSearch {
+	return &ImageSearchImpl{
+		client: client,
+	}
 }

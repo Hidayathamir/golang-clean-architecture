@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
@@ -12,18 +11,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ StoryViewRepository = &StoryViewRepositoryImpl{}
-
-type StoryViewRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewStoryViewRepository(cfg *config.Config) *StoryViewRepositoryImpl {
-	return &StoryViewRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *StoryViewRepositoryImpl) CreateIfAbsent(ctx context.Context, db *gorm.DB, storyView *entity.StoryView) (bool, error) {
 	res := db.WithContext(ctx).

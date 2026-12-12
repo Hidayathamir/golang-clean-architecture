@@ -4,30 +4,14 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
-	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/topic"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/telemetry"
 	"gorm.io/gorm"
 )
-
-var _ ImageProducer = &ImageProducerImpl{}
-
-type ImageProducerImpl struct {
-	Cfg              *config.Config
-	OutboxRepository repository.OutboxRepository
-}
-
-func NewImageProducer(cfg *config.Config, outboxRepository repository.OutboxRepository) *ImageProducerImpl {
-	return &ImageProducerImpl{
-		Cfg:              cfg,
-		OutboxRepository: outboxRepository,
-	}
-}
 
 func (p *ImageProducerImpl) SendImageUploaded(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error {
 	err := p.send(ctx, db, topic.ImageUploaded, event)

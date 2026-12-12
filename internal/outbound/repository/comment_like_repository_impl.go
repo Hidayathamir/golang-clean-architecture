@@ -3,25 +3,12 @@ package repository
 import (
 	"context"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-var _ CommentLikeRepository = &CommentLikeRepositoryImpl{}
-
-type CommentLikeRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewCommentLikeRepository(cfg *config.Config) *CommentLikeRepositoryImpl {
-	return &CommentLikeRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *CommentLikeRepositoryImpl) Create(ctx context.Context, db *gorm.DB, commentLike *entity.CommentLike) error {
 	// The unique(user_id, comment_id) index makes a repeat like a no-op:

@@ -12,20 +12,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/indexname"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
-	"github.com/elastic/go-elasticsearch/v8"
 )
-
-var _ ImageSearch = &ImageSearchImpl{}
-
-type ImageSearchImpl struct {
-	client *elasticsearch.Client
-}
-
-func NewImageSearch(client *elasticsearch.Client) ImageSearch {
-	return &ImageSearchImpl{
-		client: client,
-	}
-}
 
 func (i *ImageSearchImpl) IndexImage(ctx context.Context, document *dto.ImageDocument) error {
 	jsonByte, err := json.Marshal(document)

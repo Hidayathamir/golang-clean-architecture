@@ -6,24 +6,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 )
-
-var _ UserRepository = &UserRepositoryImpl{}
-
-type UserRepositoryImpl struct {
-	Cfg *config.Config
-}
-
-func NewUserRepository(cfg *config.Config) *UserRepositoryImpl {
-	return &UserRepositoryImpl{
-		Cfg: cfg,
-	}
-}
 
 func (r *UserRepositoryImpl) Create(ctx context.Context, db *gorm.DB, user *entity.User) error {
 	err := db.WithContext(ctx).Create(user).Error

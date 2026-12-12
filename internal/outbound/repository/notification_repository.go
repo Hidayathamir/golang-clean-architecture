@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"gorm.io/gorm"
 )
@@ -24,4 +25,16 @@ type NotificationRepository interface {
 	FindTaggedUserIDsByImageID(ctx context.Context, db *gorm.DB, imageID int64) ([]int64, error)
 	CreateTagIfAbsent(ctx context.Context, db *gorm.DB, notification *entity.Notification) (bool, error)
 	DeleteTagsExceptUsers(ctx context.Context, db *gorm.DB, imageID int64, keepUserIDs []int64) error
+}
+
+var _ NotificationRepository = &NotificationRepositoryImpl{}
+
+type NotificationRepositoryImpl struct {
+	Cfg *config.Config
+}
+
+func NewNotificationRepository(cfg *config.Config) *NotificationRepositoryImpl {
+	return &NotificationRepositoryImpl{
+		Cfg: cfg,
+	}
 }
