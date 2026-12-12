@@ -14,6 +14,7 @@ import (
 
 type OutboxProducer interface {
 	ProducePending(ctx context.Context) error
+	CleanupProduced(ctx context.Context) (int64, error)
 }
 
 var _ OutboxProducer = &OutboxProducerImpl{}
