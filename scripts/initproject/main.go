@@ -116,7 +116,27 @@ func run(name, module, db string) error {
 	if err := regenerate(); err != nil {
 		return err
 	}
+	if err := activateHooks(); err != nil {
+		return err
+	}
 	fmt.Println("Next: make setup")
+	return nil
+}
+
+// activateHooks turns the shared hooks on (core.hooksPath = .githooks) so a
+// new project enforces the template rules from its first commit, with no
+// separate setup step. `make setup` still does the same thing idempotently.
+func activateHooks() error {
+	cmd := exec.Command("git", "config", "core.hooksPath", ".githooks")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("activate git hooks: %w\n%s\nrun `make setup` to activate them manually", err, out)
+	}
+	cmd = exec.Command("git", "config", "core.hooksPath")
+	out, err := cmd.Output()
+	if err != nil || strings.TrimSpace(string(out)) != ".githooks" {
+		return fmt.Errorf("activate git hooks: core.hooksPath is not .githooks; run `make setup` to activate them manually")
+	}
+	fmt.Println("✅ Git hooks activated (core.hooksPath = .githooks)")
 	return nil
 }
 
