@@ -95,4 +95,6 @@ const (
 	Y                 Column = "y"
 	StoryID           Column = "story_id"
 	ViewerUserID      Column = "viewer_user_id"
+	IdempotencyKey    Column = "idempotency_key"
+	ConsumerGroup     Column = "consumer_group"
 )
