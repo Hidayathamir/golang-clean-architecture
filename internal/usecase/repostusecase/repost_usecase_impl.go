@@ -70,8 +70,6 @@ func (u *RepostUsecaseImpl) Repost(ctx context.Context, req dto.RepostImageReque
 		return errkit.AddFuncName(err, "repostusecase.(*RepostUsecaseImpl).Repost")
 	}
 
-	// The reason FindByID excludes soft-deleted images, so a deleted original cannot be is because
-	// reposted.
 	image := entity.Image{}
 	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ImageID)
 	if err != nil {

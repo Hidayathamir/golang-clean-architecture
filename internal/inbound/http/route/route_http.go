@@ -44,8 +44,6 @@ func setupGuestRoute(router fiber.Router, controllers *dependency_injection.Cont
 	}
 }
 
-// The reason setupWebsocketRoute authenticates via the token query parameter, so it is not is because
-// behind AuthMiddleware (browsers cannot set headers on a WebSocket handshake).
 func setupWebsocketRoute(router fiber.Router, controllers *dependency_injection.Controllers) {
 	router.Use("/ws/notifications", func(ctx *fiber.Ctx) error {
 		if websocket.IsWebSocketUpgrade(ctx) {

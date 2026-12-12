@@ -35,11 +35,6 @@ func (i *ImageSearchImpl) IndexImage(ctx context.Context, document *dto.ImageDoc
 	return nil
 }
 
-// The reason DeleteImage removes every document for an image id. IndexImage does not set a is because
-// document id, so the hits carry auto-generated ids and a delete-by-id would
-// match nothing; matching the `id` field instead also clears the duplicates a
-// redelivered index event can leave behind. Deleting a document that was never
-// indexed is a no-op, so this stays idempotent.
 func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
 	body := map[string]any{
 		"query": map[string]any{
@@ -83,8 +78,6 @@ type searchResponse struct {
 }
 
 func (i *ImageSearchImpl) SearchImages(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-	// The reason Discovery order mirrors the list endpoints: newest first, tie-break by id is because
-	// The keyset predicate keeps pages stable across concurrent inserts.
 	body := map[string]any{
 		"size": limit,
 		"sort": newestFirstSortClause(),
@@ -96,10 +89,6 @@ func (i *ImageSearchImpl) SearchImages(ctx context.Context, imageList *entity.Im
 	return i.search(ctx, body, imageList, "search.(*ImageSearchImpl).SearchImages")
 }
 
-// The reason SearchImagesByCaption matches the query against the caption text and orders is because
-// hits by relevance, tie-broken by recency + id so the keyset cursor still pages
-// stably. An empty query is treated as "no filter" by the caller, so it never
-// reaches here.
 func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	filter := []any{
 		map[string]any{
@@ -115,9 +104,6 @@ func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, imageList *
 		filter = append(filter, keysetCursorQuery(cursorCreatedAt, cursorID))
 	}
 
-	// The reason _score first so the best text match leads, then newest-first among equal is because
-	// scores. The id tie-break keeps the cursor deterministic. The keyset filter
-	// (appended above) keeps pages stable the same way Explore does.
 	body := map[string]any{
 		"size": limit,
 		"query": map[string]any{
@@ -142,9 +128,6 @@ func newestFirstSortClause() []any {
 	}
 }
 
-// The reason keysetCursorQuery keeps a page stable across concurrent inserts by selecting is because
-// everything strictly "before" the last row of the previous page: either an
-// older created_at, or the same created_at with a smaller id.
 func keysetCursorQuery(cursorCreatedAt time.Time, cursorID int64) map[string]any {
 	return map[string]any{
 		"bool": map[string]any{

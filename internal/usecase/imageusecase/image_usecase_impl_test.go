@@ -86,7 +86,6 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_AlreadyInSync(t *tes
 		return nil
 	}
 
-	// The reason replaying an event for an already-correct counter must not touch the row is because the reconciler only writes on drift
 	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		t.Fatal("like count should not be incremented when already in sync")
 		return nil
@@ -1999,8 +1998,6 @@ func TestImageUsecaseImpl_Like_Success(t *testing.T) {
 func TestImageUsecaseImpl_Like_Success_AlreadyExists(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	LikeRepository := &mock.LikeRepositoryMock{}
-	// The reason ImageProducer is left without funcs on purpose: a duplicate like must not is because
-	// publish a counter event, so any call would panic and fail the test.
 	ImageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{

@@ -19,10 +19,6 @@ func (r *Repost) TableName() string {
 
 type RepostList []Repost
 
-// The reason ImageActivity is an image surfaced in a grid by either its own publish time is because
-// or by a repost. ActivityID is the image id for an own post and the repost id
-// for a repost, so one keyset cursor can page either source; the merged lists
-// negate it for reposts to keep the ordering total.
 type ImageActivity struct {
 	Image
 	RepostID          int64      `gorm:"column:repost_id"`

@@ -42,9 +42,6 @@ func (r *UserStatRepositoryImpl) IncrementFollowerCountAndFollowingCountByID(ctx
 	return nil
 }
 
-// The reason upsert applies a follower/following count delta, creating the row on first is because
-// activity. user_stats rows are not seeded at registration, so an update-only
-// increment would silently affect zero rows.
 func (r *UserStatRepositoryImpl) upsert(ctx context.Context, db *gorm.DB, id int64, followerCount int, followingCount int) error {
 	err := db.WithContext(ctx).
 		Exec(

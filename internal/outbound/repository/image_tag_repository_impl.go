@@ -12,8 +12,6 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// The reason ReplaceImageTags makes the image's tag set exactly tagList. Rewriting instead is because
-// of diffing keeps an edit a single delete plus one insert.
 func (r *ImageTagRepositoryImpl) ReplaceImageTags(ctx context.Context, db *gorm.DB, imageID int64, tagList entity.ImageTagList) error {
 	err := r.DeleteByImageID(ctx, db, imageID)
 	if err != nil {

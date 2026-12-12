@@ -17,9 +17,7 @@ type ImageResponse struct {
 	CreatedAt    time.Time              `json:"created_at"`
 	UpdatedAt    time.Time              `json:"updated_at"`
 	DeletedAt    gorm.DeletedAt         `json:"deleted_at"`
-	// The reason RepostedBy is set only when the item reached the viewer through a repost; is because
-	// the image itself is always the original post, never a copy.
-	RepostedBy *PublicUserResponse `json:"reposted_by,omitempty"`
+	RepostedBy   *PublicUserResponse    `json:"reposted_by,omitempty"`
 }
 
 // TaggedUserResponse is one user tagged in an image, with the optional
@@ -180,8 +178,6 @@ type CommentResponse struct {
 
 type CommentResponseList []CommentResponse
 
-// The reason CommentReplyResponse is a one-level reply nested under its top-level comment; is because
-// it intentionally carries no Replies field so nesting cannot go deeper.
 type CommentReplyResponse struct {
 	ID              int64          `json:"id"`
 	UserID          int64          `json:"user_id"`

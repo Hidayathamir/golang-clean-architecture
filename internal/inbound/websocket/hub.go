@@ -43,10 +43,6 @@ func (h *Hub) Unregister(userID int64, client *Client) {
 	}
 }
 
-// The reason Send delivers payload to every connection of userID. It is best-effort and is because
-// never blocks: a client whose buffer is full is skipped and re-syncs over
-// REST. TODO(multi-instance): fan out via Redis pub/sub so connections held by
-// other instances receive the message too.
 func (h *Hub) Send(userID int64, payload []byte) {
 	h.mu.RLock()
 	set := h.clients[userID]

@@ -42,9 +42,6 @@ func (u *UserUsecaseImpl) BatchUpdateUserFollowStats(ctx context.Context, req dt
 	return nil
 }
 
-// The reason reconcileFollowStats sets user_stats to the number of active follow rows is because
-// instead of applying the event's delta verbatim: a duplicated, replayed or
-// lost event then cannot drift the counters away from the follows table.
 func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIncreaseFollowerFollowingCount) error {
 	if !v.HasFollowerCount() && !v.HasFollowingCount() {
 		logkit.Logger.WithContext(ctx).WithField("v", v).Warn("no follower count or following count to reconcile")
@@ -124,8 +121,6 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 	user.VerificationToken = token
 	user.VerificationTokenExpiresAt = &expiresAt
 
-	// The reason The user row and its verification event commit together, so registration is because
-	// never succeeds without an email on the way, and vice versa.
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.UserRepository.Create(ctx, tx, &user)
 		if err != nil {
@@ -245,8 +240,6 @@ func (u *UserUsecaseImpl) Follow(ctx context.Context, req dto.FollowUserRequest)
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.FollowRepository.Create(ctx, tx, &follow)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// The reason Already following: nothing was inserted, so publishing the counter is because
-			// event would inflate the stats a second time for one edge.
 			return nil
 		}
 		if err != nil {
@@ -626,9 +619,6 @@ func (u *UserUsecaseImpl) Unfollow(ctx context.Context, req dto.UnfollowUserRequ
 			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Unfollow")
 		}
 
-		// The reason One decrement per row actually removed: rows left over from before the is because
-		// active-edge unique index can be more than one, and a single decrement
-		// would leave the stats permanently inflated.
 		event.Count = -int(deleted)
 
 		err = u.UserProducer.SendUserFollowed(ctx, tx, &event)

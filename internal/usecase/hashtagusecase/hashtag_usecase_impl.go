@@ -79,8 +79,6 @@ func (u *HashtagUsecaseImpl) GetImagesByTag(ctx context.Context, req dto.Hashtag
 	return res, nil
 }
 
-// The reason RemoveImageHashtags drops an image's links; the shared hashtag rows stay so is because
-// other posts and the tag page keep working.
 func (u *HashtagUsecaseImpl) RemoveImageHashtags(ctx context.Context, db *gorm.DB, req dto.RemoveImageHashtagsRequest) error {
 	err := u.HashtagRepository.DeleteImageHashtagsByImageID(ctx, db, req.ImageID)
 	if err != nil {
@@ -89,10 +87,6 @@ func (u *HashtagUsecaseImpl) RemoveImageHashtags(ctx context.Context, db *gorm.D
 	return nil
 }
 
-// The reason SyncImageHashtags makes the image's hashtag links match its caption: tags are is because
-// re-parsed, unknown tags are created, and links the caption no longer mentions
-// are dropped. It is idempotent, so a repeat confirm or a caption edit that
-// keeps the same tags rewrites the same rows.
 func (u *HashtagUsecaseImpl) SyncImageHashtags(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
 	hashtagList := entity.HashtagList{}
 	converter.DtoHashtagNamesToEntityHashtagList(hashtag.Extract(req.Caption), &hashtagList)

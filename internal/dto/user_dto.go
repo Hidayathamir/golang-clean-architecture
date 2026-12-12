@@ -46,18 +46,12 @@ type EmailVerificationEvent struct {
 }
 
 type UpdateUserRequest struct {
-	ID              int64  `json:"-"        validate:"required"`
-	Password        string `json:"password" validate:"omitempty,min=12,max=100"`
-	CurrentPassword string `json:"current_password" validate:"max=100"`
-	Name            string `json:"name"             validate:"max=100"`
-	// The reason AvatarURL is the profile photo. Omit it to keep the current photo; send an is because
-	// empty string to clear it. It is the URL returned by the presigned upload
-	// flow (POST /api/images), so the bytes upload straight to S3 and no image
-	// post is created.
-	AvatarURL *string `json:"avatar_url" validate:"omitempty,max=2048"`
-	// The reason Bio is the profile bio. Omit it to keep the current bio; send an empty is because
-	// string to clear it. Instagram-style limit.
-	Bio *string `json:"bio" validate:"omitempty,max=150"`
+	ID              int64   `json:"-"        validate:"required"`
+	Password        string  `json:"password" validate:"omitempty,min=12,max=100"`
+	CurrentPassword string  `json:"current_password" validate:"max=100"`
+	Name            string  `json:"name"             validate:"max=100"`
+	AvatarURL       *string `json:"avatar_url" validate:"omitempty,max=2048"`
+	Bio             *string `json:"bio" validate:"omitempty,max=150"`
 }
 
 type LoginUserRequest struct {
@@ -101,9 +95,6 @@ type GetProfileRequest struct {
 
 type UserResponseList []UserResponse
 
-// The reason PublicUserResponse is the public projection of a user, used where one user is because
-// appears inside another user's data. It must never carry private account
-// fields such as email or the verification token.
 type PublicUserResponse struct {
 	ID        int64     `json:"id"`
 	Username  string    `json:"username"`

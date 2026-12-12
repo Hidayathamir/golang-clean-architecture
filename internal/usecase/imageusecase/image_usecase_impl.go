@@ -58,9 +58,6 @@ func (u *ImageUsecaseImpl) BatchUpdateImageLikeCount(ctx context.Context, req dt
 	return nil
 }
 
-// The reason reconcileLikeCount sets images.like_count to the number of active like rows is because
-// instead of applying the event's delta verbatim: a duplicated, replayed or
-// lost event then cannot drift the counter away from the likes table.
 func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64) error {
 	image := entity.Image{}
 	err := u.ImageRepository.FindByID(ctx, u.DB, &image, imageID)
@@ -292,11 +289,6 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 	}
 
-	// The reason De-index first: a search failure rolls the delete back, so the API never is because
-	// reports success while the image is still served by Explore. The reverse
-	// order (row gone, document left behind) would be silent exposure. The S3
-	// object is cleaned up asynchronously via the outbox, so a storage failure
-	// never blocks the delete.
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.ImageSearch.DeleteImage(ctx, image.ID)
 		if err != nil {
@@ -971,8 +963,6 @@ func (u *ImageUsecaseImpl) Like(ctx context.Context, req dto.LikeImageRequest) e
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.LikeRepository.Create(ctx, tx, &like)
 		if errors.Is(err, repository.ErrAlreadyExists) {
-			// The reason Already liked: nothing was inserted, so publishing the counter is because
-			// event would inflate like_count a second time for one edge.
 			return nil
 		}
 		if err != nil {
@@ -1154,10 +1144,6 @@ func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
 	}
 
-	// The reason An upload event can be delivered after the image was already deleted. The is because
-	// table is the authority: indexing the event as-is would resurrect a document
-	// that the delete path just removed, and the image would show up in Explore
-	// again. A row that is gone (soft-deleted included) is therefore not indexed.
 	image := entity.Image{}
 	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ID)
 	if err != nil {
@@ -1221,8 +1207,6 @@ func (u *ImageUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncMention
 	return u.syncResolvedMentions(ctx, req, imageID, actorID, userIDs)
 }
 
-// The reason resolveMentionedUserIDs keeps only handles that belong to an existing user is because
-// Unknown handles are ignored rather than surfacing an error.
 func (u *ImageUsecaseImpl) resolveMentionedUserIDs(ctx context.Context, usernames []string) ([]int64, error) {
 	if len(usernames) == 0 {
 		return nil, nil
@@ -1290,9 +1274,6 @@ func (u *ImageUsecaseImpl) Unlike(ctx context.Context, req dto.UnlikeImageReques
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Unlike")
 		}
 
-		// The reason One decrement per row actually removed: rows left over from before the is because
-		// active-edge unique index can be more than one, and a single decrement
-		// would leave like_count permanently inflated.
 		event.Count = -int(deleted)
 
 		err = u.ImageProducer.SendImageLiked(ctx, tx, &event)
@@ -1330,8 +1311,6 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 	}
 
-	// The reason The caption and its derived hashtag links move together: a reader must is because
-	// never see the new tags on the old caption, or the reverse.
 	tagsProvided := req.TaggedUserIDs != nil || req.Tags != nil
 	taggedUserIDs := []int64{}
 
@@ -1563,8 +1542,6 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 // no live row carries the URL, the duplicate-key error came from something else,
 // so the original error is propagated.
 func (u *ImageUsecaseImpl) confirmedImageByURL(ctx context.Context, url string, cause error) (dto.ImageResponse, error) {
-	// The reason GORM's soft-delete scope keeps this to live rows, which is what the is because
-	// partial unique index covers.
 	existing := entity.Image{}
 	err := u.DB.WithContext(ctx).Where(column.URL.Eq(url)).Take(&existing).Error
 	if err != nil {

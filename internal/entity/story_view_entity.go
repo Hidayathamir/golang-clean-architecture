@@ -21,9 +21,6 @@ func (s *StoryView) TableName() string {
 
 type StoryViewList []StoryView
 
-// The reason StoryViewer is a view joined with the viewer's public profile. It spells the is because
-// profile fields out instead of embedding User: embedding would make gorm
-// apply User's soft-delete scope against story_views, which has no deleted_at.
 type StoryViewer struct {
 	UserID      int64     `gorm:"column:user_id"`
 	Username    string    `gorm:"column:username"`

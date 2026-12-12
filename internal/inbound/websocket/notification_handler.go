@@ -15,10 +15,6 @@ const (
 	pingPeriod = (pongWait * 9) / 10
 )
 
-// The reason TokenVerifier is the narrow slice of the user usecase the websocket handler is because
-// needs. Declaring it here (rather than importing userusecase) keeps the
-// notifusecase -> websocket -> userusecase -> notifusecase edge from forming a
-// cycle.
 type TokenVerifier interface {
 	Verify(ctx context.Context, req dto.VerifyUserRequest) (dto.UserAuth, error)
 }
@@ -35,9 +31,6 @@ func NewNotificationHandler(hub *Hub, tokenVerifier TokenVerifier) *Notification
 	}
 }
 
-// The reason Handle authenticates the connection from the token query parameter and then is because
-// runs the read/write loop for its lifetime. Browsers cannot set headers on a
-// WebSocket handshake, hence the query parameter.
 func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 	token := ctx.Query("token")
 	userAuth, err := h.TokenVerifier.Verify(ctx.UserContext(), dto.VerifyUserRequest{Token: token})
@@ -78,7 +71,6 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			}
 		}()
 
-		// The reason the read deadline is extended on pong is because a silent client must not hold the connection open forever
 		_ = conn.SetReadDeadline(time.Now().Add(pongWait))
 		conn.SetPongHandler(func(string) error {
 			return conn.SetReadDeadline(time.Now().Add(pongWait))

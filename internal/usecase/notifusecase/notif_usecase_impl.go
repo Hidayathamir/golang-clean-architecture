@@ -172,10 +172,6 @@ func (u *NotifUsecaseImpl) Notify(ctx context.Context, req dto.NotifyRequest) er
 	return nil
 }
 
-// The reason SyncMentions makes the mention notification set for one source match the is because
-// resolved user ids: new targets are inserted (once per actor/source) and
-// targets no longer mentioned are removed. Removal is scoped to the source and
-// to type=mention, so unrelated notifications are never touched.
 func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotificationMentionsRequest) error {
 	switch req.SourceType {
 	case entity.NotificationSourceImage, entity.NotificationSourceComment:

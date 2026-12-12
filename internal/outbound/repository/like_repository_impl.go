@@ -19,9 +19,6 @@ import (
 var ErrAlreadyExists = errors.New("record already exists")
 
 func (r *LikeRepositoryImpl) Create(ctx context.Context, db *gorm.DB, like *entity.Like) error {
-	// The reason The active-edge unique index on (user_id, image_id) makes a repeat like a is because
-	// no-op: without this, every duplicate insert becomes its own like_count
-	// increment that no unlike can net out.
 	result := db.WithContext(ctx).
 		Clauses(clause.OnConflict{DoNothing: true}).
 		Create(like)

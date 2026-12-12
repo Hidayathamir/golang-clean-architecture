@@ -58,8 +58,6 @@ func (r *HashtagRepositoryImpl) FindByName(ctx context.Context, db *gorm.DB, has
 	return nil
 }
 
-// The reason ReplaceImageHashtags makes the image's links exactly hashtagIDs. Rewriting is because
-// rather than diffing keeps a caption edit a single delete plus one insert.
 func (r *HashtagRepositoryImpl) ReplaceImageHashtags(ctx context.Context, db *gorm.DB, imageID int64, hashtagIDs []int64) error {
 	err := r.DeleteImageHashtagsByImageID(ctx, db, imageID)
 	if err != nil {

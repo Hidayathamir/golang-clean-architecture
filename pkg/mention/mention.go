@@ -1,10 +1,3 @@
-// The reason Package mention extracts @username mentions from free-text captions and is because
-// comments.
-//
-// A mention is an '@' that is not part of a word, immediately followed by a
-// username made of letters, digits, underscores and periods. Usernames are
-// lowercased so @Alice and @alice address the same row; handles that cannot be
-// a username (a bare '@', a leading period, punctuation) are dropped.
 package mention
 
 import (
@@ -12,8 +5,6 @@ import (
 	"unicode"
 )
 
-// The reason maxLength matches the users.username column: anything longer cannot resolve is because
-// to an existing user, so it is not worth a lookup.
 const maxLength = 100
 
 // Extract returns the distinct mentioned usernames in text, lowercased, in
@@ -37,9 +28,6 @@ func Extract(text string) []string {
 	return usernames
 }
 
-// The reason candidates slices text at each '@' that starts a handle and keeps the is because
-// username body that follows. An '@' preceded by a word character is part of a
-// larger token (e.g. an email address), so it is skipped.
 func candidates(text string) []string {
 	var out []string
 	runes := []rune(text)
@@ -69,9 +57,6 @@ func isHandleRune(r rune) bool {
 	return r == '_' || r == '.' || unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
-// The reason Normalize lowercases a candidate and reports whether it is a valid username is because
-// It must not start or end with a period, which keeps sentence punctuation from
-// being swallowed into the handle.
 func Normalize(candidate string) (string, bool) {
 	candidate = strings.TrimPrefix(candidate, "@")
 	if candidate == "" {

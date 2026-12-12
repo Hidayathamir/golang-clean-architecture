@@ -68,8 +68,6 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 
 	res := dto.StoryResponse{}
 	converter.EntityStoryToDtoStoryResponse(story, &res)
-	// The reason The author never gets a view row for their own story, so it is seen by is because
-	// definition — otherwise their just-posted story would look unwatched.
 	res.Seen = true
 
 	return res, nil
@@ -96,8 +94,6 @@ func (u *StoryUsecaseImpl) Delete(ctx context.Context, req dto.DeleteStoryReques
 		return errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Delete")
 	}
 
-	// The reason The row and its object go together: a storage failure rolls the soft is because
-	// delete back, so deleting never leaks an object with no row pointing at it.
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.StoryRepository.DeleteByID(ctx, tx, &story)
 		if err != nil {
@@ -148,9 +144,6 @@ func (u *StoryUsecaseImpl) GetByUserID(ctx context.Context, req dto.GetUserStori
 	return dto.UserStoriesResponse{Stories: res}, nil
 }
 
-// The reason GetViewers lists who has seen the story, newest view first. Only the author is because
-// may read it, so it stays available for stories that already expired —
-// expiry hides a story from viewers, not its stats from its owner.
 func (u *StoryUsecaseImpl) GetViewers(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
@@ -285,9 +278,6 @@ func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.Sto
 	return res, nil
 }
 
-// The reason MarkSeen records that the caller has seen the story. It is idempotent is because
-// because a view is unique per (story, viewer), and a no-op for the author,
-// who never appears in their own viewer list.
 func (u *StoryUsecaseImpl) MarkSeen(ctx context.Context, req dto.MarkStorySeenRequest) error {
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
@@ -312,8 +302,6 @@ func (u *StoryUsecaseImpl) MarkSeen(ctx context.Context, req dto.MarkStorySeenRe
 		return nil
 	}
 
-	// The reason A viewer cannot reach an expired story through any listing, so marking one is because
-	// seen is a miss rather than a validation error.
 	if !story.ExpiresAt.After(time.Now()) {
 		err := errors.New("story is no longer active")
 		err = errkit.SetCode(err, http.StatusNotFound)
@@ -331,10 +319,6 @@ func (u *StoryUsecaseImpl) MarkSeen(ctx context.Context, req dto.MarkStorySeenRe
 	return nil
 }
 
-// The reason seenStoryIDs returns the ids of the caller's stories that already have a view is because
-// row. The caller's own stories are added without a query: marking your own
-// story seen is a no-op, so otherwise they would always look unseen to their
-// author.
 func (u *StoryUsecaseImpl) seenStoryIDs(ctx context.Context, viewer *dto.UserAuth, storyList entity.StoryList) (map[int64]struct{}, error) {
 	seen := make(map[int64]struct{}, len(storyList))
 	if viewer == nil || len(storyList) == 0 {
