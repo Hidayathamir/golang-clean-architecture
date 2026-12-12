@@ -11,8 +11,11 @@ import (
 	"unicode"
 )
 
+// maxLength is the longest tag accepted, counted in runes.
 const maxLength = 100
 
+// Extract returns the distinct hashtags in caption, lowercased, in first-seen
+// order. Invalid candidates are ignored rather than reported.
 func Extract(caption string) []string {
 	var tags []string
 	seen := make(map[string]struct{})

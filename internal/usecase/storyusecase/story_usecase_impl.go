@@ -17,6 +17,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// storyTTL is how long a story stays visible; Instagram-style stories expire
+// after a day.
 const storyTTL = 24 * time.Hour
 
 func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryRequest) (dto.StoryResponse, error) {
@@ -227,6 +229,9 @@ func (u *StoryUsecaseImpl) List(ctx context.Context) (dto.StoriesResponse, error
 	return u.groupByUser(ctx, storyList)
 }
 
+// groupByUser collapses the flat, newest-first story list into one group per
+// author while preserving that order, so the most recently posting author is
+// first in the tray.
 func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.StoryList) (dto.StoriesResponse, error) {
 	res := dto.StoriesResponse{Groups: dto.StoryGroupList{}}
 	if len(storyList) == 0 {

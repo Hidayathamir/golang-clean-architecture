@@ -30,10 +30,14 @@ type RegisterUserRequest struct {
 	Email    string `json:"email"    validate:"required,email,max=255"`
 }
 
+// VerifyEmailRequest is the input for GET /api/users/_verify_email. The token
+// is the value emailed to the user at registration.
 type VerifyEmailRequest struct {
 	Token string `json:"token" validate:"required"`
 }
 
+// EmailVerificationEvent is published to Kafka when a user registers. The
+// consumer turns it into the actual verification email.
 type EmailVerificationEvent struct {
 	UserID int64  `json:"user_id" validate:"required"`
 	Email  string `json:"email"   validate:"required,email"`
@@ -79,6 +83,7 @@ type GetUserRequest struct {
 	ID int64 `json:"id" validate:"required"`
 }
 
+// ProfileResponse is the public profile for GET /api/users/:id.
 type ProfileResponse struct {
 	ID             int64  `json:"id"`
 	Username       string `json:"username"`
@@ -89,6 +94,7 @@ type ProfileResponse struct {
 	FollowingCount int    `json:"following_count"`
 }
 
+// GetProfileRequest is the input for GET /api/users/:id.
 type GetProfileRequest struct {
 	ID int64 `json:"id" validate:"required"`
 }
@@ -107,24 +113,32 @@ type PublicUserResponse struct {
 
 type PublicUserResponseList []PublicUserResponse
 
+// FollowersRequest is the input for GET /api/users/:id/followers. The target
+// user comes from the path; Page carries the cursor pagination input.
 type FollowersRequest struct {
 	UserID int64
 	Page   PageRequest
 }
 
+// FollowersResponse is a page of the target user's followers.
 type FollowersResponse = CursorPage[PublicUserResponseList]
 
+// FollowingsRequest is the input for GET /api/users/:id/following. The target
+// user comes from the path; Page carries the cursor pagination input.
 type FollowingsRequest struct {
 	UserID int64
 	Page   PageRequest
 }
 
+// FollowingsResponse is a page of the users the target user follows.
 type FollowingsResponse = CursorPage[PublicUserResponseList]
 
 type FollowUserRequest struct {
 	FollowingID int64 `json:"following_id"`
 }
 
+// UnfollowUserRequest is the input for DELETE /api/users/:id/follow. The
+// follower comes from the auth context.
 type UnfollowUserRequest struct {
 	FollowingID int64 `json:"-" validate:"required"`
 }

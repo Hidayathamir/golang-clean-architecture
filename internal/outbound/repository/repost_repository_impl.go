@@ -118,6 +118,9 @@ func repostedActivitySelect() string {
 		"JOIN " + table.Image + " AS i ON i." + column.ID.Str() + " = r." + column.ImageID.Str() + " "
 }
 
+// appendActivityCursor applies the merged-list keyset and page size. The
+// activity id is negative for repost rows, so a zero id (not <= 0) marks the
+// first page.
 func appendActivityCursor(query string, args []any, cursorCreatedAt time.Time, cursorID int64, limit int) (string, []any) {
 	if cursorID != 0 {
 		query += " WHERE (activity_created_at, activity_id) < (?, ?)"

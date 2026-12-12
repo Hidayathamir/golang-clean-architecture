@@ -16,6 +16,8 @@ import (
 // to an existing user, so it is not worth a lookup.
 const maxLength = 100
 
+// Extract returns the distinct mentioned usernames in text, lowercased, in
+// first-seen order.
 func Extract(text string) []string {
 	var usernames []string
 	seen := make(map[string]struct{})

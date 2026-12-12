@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// deleter is the de-index capability the usecase asserts for; it is not part of
+// search.ImageSearch so implementations and mocks are not forced to grow it.
 type deleter interface {
 	DeleteImage(ctx context.Context, id int64) error
 }

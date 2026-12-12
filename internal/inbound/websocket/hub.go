@@ -2,6 +2,8 @@ package websocket
 
 import "sync"
 
+// Sender is the narrow surface usecases depend on to deliver a real-time
+// notification, keeping them decoupled from the concrete hub.
 type Sender interface {
 	Send(userID int64, payload []byte)
 }

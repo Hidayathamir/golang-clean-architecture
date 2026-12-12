@@ -17,6 +17,8 @@ func NewClient(userID int64) *Client {
 	}
 }
 
+// Close makes the client's send channel safe to abandon; it is idempotent so
+// both the reader and writer loop can call it.
 func (c *Client) Close() {
 	c.once.Do(func() {
 		close(c.Send)

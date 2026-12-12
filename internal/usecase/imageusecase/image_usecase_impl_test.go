@@ -973,6 +973,9 @@ func TestImageUsecaseImpl_DeleteImage_Fail_FindByID(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 }
 
+// imageSearchFake stands in for the search backend. The mock has no de-index
+// method, and the delete path needs one, so the capability is provided here
+// instead of in the generated mock.
 type imageSearchFake struct {
 	deletedIDs []int64
 	deleteErr  error

@@ -79,6 +79,7 @@ func EntityUserAndUserStatToDtoProfileResponse(user entity.User, userStat entity
 	res.FollowingCount = userStat.FollowingCount
 }
 
+// EntityUserListToDtoUserResponseList maps users in the given order.
 func EntityUserListToDtoUserResponseList(userList entity.UserList, res *dto.UserResponseList) {
 	*res = make(dto.UserResponseList, 0, len(userList))
 	for _, user := range userList {
@@ -95,6 +96,8 @@ func EntityUserToDtoPublicUserResponse(user entity.User, res *dto.PublicUserResp
 	res.CreatedAt = user.CreatedAt
 }
 
+// EntityUserListToDtoPublicUserResponseList maps users in the given order,
+// dropping private account fields.
 func EntityUserListToDtoPublicUserResponseList(userList entity.UserList, res *dto.PublicUserResponseList) {
 	*res = make(dto.PublicUserResponseList, 0, len(userList))
 	for _, user := range userList {

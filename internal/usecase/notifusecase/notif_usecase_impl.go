@@ -15,6 +15,9 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 )
 
+// createAndPush persists the notification then best-effort pushes it to any
+// live connection. Self-actions are dropped here so every call site gets the
+// rule for free.
 func (u *NotifUsecaseImpl) createAndPush(ctx context.Context, req dto.NotifyRequest) error {
 	if req.ActorID == req.UserID {
 		return nil
@@ -93,6 +96,8 @@ func (u *NotifUsecaseImpl) List(ctx context.Context, req dto.NotificationsReques
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }
 
+// attachActorNames batch-loads the distinct actors so the list is one extra
+// query regardless of page size.
 func (u *NotifUsecaseImpl) attachActorNames(ctx context.Context, notificationList entity.NotificationList, res *dto.NotificationResponseList) error {
 	seen := map[int64]struct{}{}
 	ids := make([]int64, 0, len(notificationList))
@@ -239,6 +244,8 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 	return nil
 }
 
+// mentionedUserIDs drops empty, self and repeated targets while keeping the
+// first-seen order.
 func mentionedUserIDs(userIDs []int64, actorID int64) []int64 {
 	result := make([]int64, 0, len(userIDs))
 	seen := make(map[int64]struct{}, len(userIDs))
@@ -255,6 +262,7 @@ func mentionedUserIDs(userIDs []int64, actorID int64) []int64 {
 	return result
 }
 
+// difference returns the values in want that are not present in have.
 func difference(want []int64, have []int64) []int64 {
 	haveSet := make(map[int64]struct{}, len(have))
 	for _, value := range have {
@@ -271,6 +279,10 @@ func difference(want []int64, have []int64) []int64 {
 	return result
 }
 
+// SyncTags makes the tag notification set for an image match the resolved
+// user ids: newly tagged users get one notification and users no longer tagged
+// lose theirs. An empty set clears the image's tag notifications, which is how
+// a delete path removes them.
 func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificationTagsRequest) error {
 	if req.ImageID <= 0 {
 		err := errors.New("image id is required")

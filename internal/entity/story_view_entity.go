@@ -6,6 +6,8 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 )
 
+// StoryView is one viewer having seen one story. The (story_id,
+// viewer_user_id) pair is unique, so a repeat view is a no-op.
 type StoryView struct {
 	ID           int64     `gorm:"column:id;primaryKey"`
 	StoryID      int64     `gorm:"column:story_id"`

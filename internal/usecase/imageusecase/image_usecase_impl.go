@@ -150,6 +150,8 @@ func (u *ImageUsecaseImpl) Comment(ctx context.Context, req dto.CommentImageRequ
 	return nil
 }
 
+// validateParentComment enforces Instagram-style one-level replies: the parent
+// must exist, belong to the same image, and itself be top-level.
 func (u *ImageUsecaseImpl) validateParentComment(ctx context.Context, tx *gorm.DB, imageID int64, parentCommentID int64) error {
 	parent := entity.Comment{}
 	err := u.CommentRepository.FindByID(ctx, tx, &parent, parentCommentID)
@@ -243,6 +245,8 @@ func (u *ImageUsecaseImpl) UnlikeComment(ctx context.Context, req dto.UnlikeComm
 	return dto.CommentLikeResponse{LikeCount: likeCount, Liked: false}, nil
 }
 
+// findCommentForImage enforces that the comment exists, isn't deleted, and
+// belongs to the image. FindByID filters soft-deleted comments (gorm.DeletedAt).
 func (u *ImageUsecaseImpl) findCommentForImage(ctx context.Context, db *gorm.DB, imageID int64, commentID int64) (entity.Comment, error) {
 	comment := entity.Comment{}
 	err := u.CommentRepository.FindByID(ctx, db, &comment, commentID)
@@ -475,6 +479,10 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }
 
+// liveImages drops documents whose image row is already soft-deleted. The index is
+// the read model for Explore and SearchImages, so a document can outlive its row
+// when a de-index failed or a re-index raced the delete; the flag carried in the
+// document is therefore checked on the way out too.
 func liveImages(imageList entity.ImageList) entity.ImageList {
 	live := imageList[:0]
 	for _, image := range imageList {
@@ -486,6 +494,8 @@ func liveImages(imageList entity.ImageList) entity.ImageList {
 	return live
 }
 
+// enrichCommentLikes fills like_count + liked for every top-level comment and
+// reply in res, for currentUser (nil means no liked flag can match).
 func (u *ImageUsecaseImpl) enrichCommentLikes(ctx context.Context, db *gorm.DB, currentUser *dto.UserAuth, res *dto.CommentResponseList) error {
 	commentIDs := []int64{}
 	for _, comment := range *res {
@@ -774,6 +784,9 @@ func (u *ImageUsecaseImpl) GetUserImages(ctx context.Context, req dto.UserImages
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }
 
+// replaceImageTags rewrites the image's tag rows, dropping ids that do not
+// belong to an existing user. It returns the user ids that were actually
+// stored so the caller can sync tag notifications to the same set.
 func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, imageID int64, tags dto.ImageTagInputList) ([]int64, error) {
 	if len(tags) == 0 {
 		err := u.ImageTagRepository.ReplaceImageTags(ctx, db, imageID, nil)
@@ -821,6 +834,8 @@ func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, im
 	return storedUserIDs, nil
 }
 
+// imageTagsFromRequest merges the two accepted input shapes. The richer "tags"
+// form wins when the same user appears in both.
 func imageTagsFromRequest(taggedUserIDs []int64, tags dto.ImageTagInputList) dto.ImageTagInputList {
 	merged := make(dto.ImageTagInputList, 0, len(taggedUserIDs)+len(tags))
 	seen := make(map[int64]struct{}, len(taggedUserIDs)+len(tags))
@@ -1051,6 +1066,8 @@ func (u *ImageUsecaseImpl) NotifyUserImageLiked(ctx context.Context, req dto.Not
 	return nil
 }
 
+// findRepostedByUsers loads the users behind the repost rows so reposted_by can
+// be filled in. Own posts (no repost) contribute no ids and skip the query.
 func (u *ImageUsecaseImpl) findRepostedByUsers(ctx context.Context, activityList entity.ImageActivityList) (map[int64]entity.User, error) {
 	userIDs := []int64{}
 	seen := map[int64]bool{}
@@ -1078,6 +1095,9 @@ func (u *ImageUsecaseImpl) findRepostedByUsers(ctx context.Context, activityList
 	return usersByID, nil
 }
 
+// SearchImages matches a free-text query against image captions via
+// Elasticsearch, ordered by relevance then recency. It shares Explore's cursor
+// pagination, so results page through without duplicates.
 func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImagesRequest) (dto.SearchImagesResponse, error) {
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
@@ -1158,6 +1178,9 @@ func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto
 	return nil
 }
 
+// SyncMentions rebuilds the mention notifications for one image caption or
+// comment. The text is re-read from the database so an edit replaces the old
+// set and a delete (row gone) clears it, even if events arrive out of order.
 func (u *ImageUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncMentionsRequest) error {
 	var text string
 	var imageID int64
@@ -1536,6 +1559,9 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	return res, nil
 }
 
+// confirmedImageByURL returns the already-confirmed image for an object URL. If
+// no live row carries the URL, the duplicate-key error came from something else,
+// so the original error is propagated.
 func (u *ImageUsecaseImpl) confirmedImageByURL(ctx context.Context, url string, cause error) (dto.ImageResponse, error) {
 	// The reason GORM's soft-delete scope keeps this to live rows, which is what the is because
 	// partial unique index covers.

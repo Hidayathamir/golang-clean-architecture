@@ -243,6 +243,8 @@ func KGoRecordListToDtoBatchUpdateImageLikeCountRequest(ctx context.Context, rec
 	}
 }
 
+// EntityImageTagListAndUserListToDtoTaggedUserResponseList maps tags in tag
+// order, joining each to its user. Tags whose user is missing are skipped.
 func EntityImageTagListAndUserListToDtoTaggedUserResponseList(tagList entity.ImageTagList, userList entity.UserList, res *dto.TaggedUserResponseList) {
 	usersByID := make(map[int64]entity.User, len(userList))
 	for _, user := range userList {

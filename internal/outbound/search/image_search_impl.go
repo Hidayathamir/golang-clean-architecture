@@ -71,6 +71,7 @@ func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
 	return nil
 }
 
+// searchHit is one Elasticsearch hit wrapper; only _source is needed.
 type searchHit struct {
 	Source dto.ImageDocument `json:"_source"`
 }

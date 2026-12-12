@@ -13,6 +13,9 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// UpsertByNames inserts the rows whose names are new and replaces hashtagList
+// with the stored rows, ids included. The unique index on name makes the
+// conflict a no-op, so concurrent confirms of the same tag converge on one row.
 func (r *HashtagRepositoryImpl) UpsertByNames(ctx context.Context, db *gorm.DB, hashtagList *entity.HashtagList) error {
 	if len(*hashtagList) == 0 {
 		return nil

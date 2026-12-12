@@ -15,6 +15,9 @@ import (
 	"gorm.io/gorm"
 )
 
+// GetImagesByTag returns the newest images carrying one hashtag. An unknown tag
+// is a 404 rather than an empty page, so a client can tell a typo from a tag
+// that simply has no posts yet.
 func (u *HashtagUsecaseImpl) GetImagesByTag(ctx context.Context, req dto.HashtagImagesRequest) (dto.HashtagImagesResponse, error) {
 	tagName, ok := hashtag.Normalize(req.Tag)
 	if !ok {
