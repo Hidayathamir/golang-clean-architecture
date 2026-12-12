@@ -151,14 +151,14 @@ Bare propagation of an `err` identifier (e.g. the outer `return err` after a `DB
 
 Errors carry their HTTP status, a client-facing message, and the call site that produced them, all handled centrally by `pkg/errkit`. Non-retryable errors for Kafka are marked with `errkit.WrapNonRetryable` / read back with `errkit.IsNonRetryable` (see the `kafka-error-handling` skill → "Error Classification"). Details live in the `architecture` skill → "Error handling".
 
-## Comments — every comment carries its reason
+## Comments — doc comments describe, inline comments explain why
 
-The only approved prose form is **`The reason <X> is because <Y>`**. A comment group whose first line does not start with `The reason ` fails the check.
+Two comment jobs, two forms. Mixing them is what the check prevents.
 
-- **Enforced** via `make check-rules` (`scripts/checkrules`): every comment group under `internal/`, `pkg/`, and `cmd/`. Generated mocks (`internal/mock/`) are exempt.
+- **Doc comments** (on exported `func`/`type`/`var`/`const`, starting with the declaration name per godoc convention) describe the API contract. They are exempt from the reason form.
+- **Inline/body comments** carry why the code is there, in **`The reason <X> is because <Y>`** form. Any other inline group fails the check. No baseline.
 - **Tool directives are exempt** — a tool reads them, not a reader: `//go:generate`, `//go:build`, `//nolint`, and swag's `//	@tag` lines.
-- **No baseline.** Any group without the prefix fails; rewrite it in reason form.
-- Godoc is no longer an exemption: a doc comment that only restates the signature must be deleted, or rewritten into the reason form. The `checkrules` file header itself follows this form.
+- **Enforced** via `make check-rules` (`scripts/checkrules`): every comment group under `internal/`, `pkg/`, and `cmd/`. Generated mocks (`internal/mock/`) are exempt. A doc comment that only restates the signature adds nothing — delete it.
 - No section-header noise (`// === helpers ===`), no commented-out code. If the code needs no reason, it needs no comment.
 
 ---
