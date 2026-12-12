@@ -134,7 +134,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_AlreadyInSync(t *tes
 		return nil
 	}
 
-	// The reason Replaying an event for already-correct counts must not touch the row
+	// The reason replaying an event for already-correct counts must not touch the row is because the reconciler only writes on drift
 	userStatRepository.IncrementFollowerCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		t.Fatal("stats should not be incremented when already in sync")
 		return nil
@@ -159,7 +159,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_NoCount(t *testing.T
 		FollowRepository:   &mock.FollowRepositoryMock{},
 	}
 
-	// The reason No funcs on the mock: an entry without any count must not reach the DB
+	// The reason an entry without any count must not reach the DB is because the mock has no funcs wired for that path
 	userStatRepository.FindByUserIDFunc = func(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
 		t.Fatal("no count to reconcile should skip the repository")
 		return nil
@@ -786,7 +786,7 @@ func TestUserUsecaseImpl_GetFollowers_Success_FirstPage(t *testing.T) {
 	require.Equal(t, int64(5), res.Data[1].ID)
 }
 
-// The reason A follower entry is another user's data: it must never carry their email
+// The reason a follower entry must never carry their email is because it is another user's data
 func TestUserUsecaseImpl_GetFollowers_Success_NoEmailExposed(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	followRepository := &mock.FollowRepositoryMock{}
@@ -930,7 +930,7 @@ func TestUserUsecaseImpl_GetFollowings_Success_FirstPage(t *testing.T) {
 	require.Equal(t, int64(5), res.Data[1].ID)
 }
 
-// The reason A following entry is another user's data: it must never carry their email
+// The reason a following entry must never carry their email is because it is another user's data
 func TestUserUsecaseImpl_GetFollowings_Success_NoEmailExposed(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	followRepository := &mock.FollowRepositoryMock{}

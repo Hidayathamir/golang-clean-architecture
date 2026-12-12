@@ -86,7 +86,7 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_AlreadyInSync(t *tes
 		return nil
 	}
 
-	// The reason Replaying an event for an already-correct counter must not touch the row
+	// The reason replaying an event for an already-correct counter must not touch the row is because the reconciler only writes on drift
 	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		t.Fatal("like count should not be incremented when already in sync")
 		return nil

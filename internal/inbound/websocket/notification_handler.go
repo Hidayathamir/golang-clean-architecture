@@ -78,7 +78,7 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			}
 		}()
 
-		// The reason Reader: keep the connection alive and detect disconnects
+		// The reason the read deadline is extended on pong is because a silent client must not hold the connection open forever
 		_ = conn.SetReadDeadline(time.Now().Add(pongWait))
 		conn.SetPongHandler(func(string) error {
 			return conn.SetReadDeadline(time.Now().Add(pongWait))

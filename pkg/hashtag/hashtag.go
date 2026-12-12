@@ -35,7 +35,7 @@ func Extract(caption string) []string {
 	return tags
 }
 
-// The reason candidates slices caption at each '#' and keeps the tag body that follows
+// candidates slices caption at each '#' and keeps the tag body that follows
 func candidates(caption string) []string {
 	var out []string
 	runes := []rune(caption)
