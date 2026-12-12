@@ -103,7 +103,6 @@ const commentPrefix = "The reason "
 var commentDirective = regexp.MustCompile(`^(?:go:|go\s|nolint\b|@)`)
 
 func main() {
-
 	var violations []string
 	violations = append(violations, checkDecorators()...)
 	violations = append(violations, checkSplits()...)
@@ -1195,46 +1194,6 @@ func commentGroupIsApproved(group *ast.CommentGroup) bool {
 		}
 	}
 	return strings.HasPrefix(commentText(group.List[0]), commentPrefix)
-}
-
-// commentCounts maps each file to the number of its comment groups that carry
-// no reason. Generated mocks are exempt.
-func commentCounts() (map[string]int, error) {
-	counts := map[string]int{}
-
-	for _, root := range []string{"internal", "pkg", "cmd"} {
-		err := walkDir(root, func(path string, d os.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				if d.Name() == "mock" {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if !strings.HasSuffix(path, ".go") {
-				return nil
-			}
-
-			fset := token.NewFileSet()
-			file, perr := parser.ParseFile(fset, path, nil, parser.ParseComments)
-			if perr != nil {
-				return fmt.Errorf("parse %s: %w", path, perr)
-			}
-			for _, group := range file.Comments {
-				if commentGroupIsApproved(group) {
-					continue
-				}
-				counts[path]++
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return counts, nil
 }
 
 // The reason checkComments reports locations instead of counts is because a
