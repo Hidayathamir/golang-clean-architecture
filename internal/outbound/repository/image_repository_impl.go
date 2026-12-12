@@ -118,3 +118,80 @@ func (r *ImageRepositoryImpl) IncrementLikeCountByID(ctx context.Context, db *go
 	}
 	return nil
 }
+
+// FindCelebrityPostsForFollower lists recent posts by authors the follower
+// follows whose follower count is at or above threshold. Posts that already
+// have a notification row for this follower are excluded so the read merge
+// never shows the same post twice.
+func (r *ImageRepositoryImpl) FindCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	authors := db.WithContext(ctx).
+		Table(table.Follow).
+		Select(table.Follow+"."+column.FollowingID.Str()).
+		Joins("JOIN "+table.UserStat+" ON "+table.UserStat+"."+column.UserID.Str()+" = "+table.Follow+"."+column.FollowingID.Str()).
+		Where(table.Follow+"."+column.FollowerID.Str()+" = ?", followerID).
+		Where(table.Follow+"."+column.DeletedAt.Str()+" IS NULL").
+		Where(table.UserStat+"."+column.FollowerCount.Str()+" >= ?", threshold).
+		Where(table.UserStat + "." + column.DeletedAt.Str() + " IS NULL")
+
+	whereIn, argsIn := column.UserID.InSubquery(authors)
+	whereSince, argSince := column.CreatedAt.Gt(since)
+	notifTable := table.Notification
+	dedupe := "NOT EXISTS (SELECT 1 FROM " + notifTable + " WHERE " + notifTable + "." + column.UserID.Str() + " = ? AND " + notifTable + "." + column.ActorID.Str() + " = " + table.Image + "." + column.UserID.Str() + " AND " + notifTable + "." + column.ImageID.Str() + " = " + table.Image + "." + column.ID.Str() + " AND " + notifTable + "." + column.DeletedAt.Str() + " IS NULL)"
+
+	query := db.WithContext(ctx).
+		Where(whereIn, argsIn).
+		Where(whereSince, argSince).
+		Where(dedupe, followerID).
+		Order(column.CreatedAt.Desc()).
+		Order(column.ID.Desc()).
+		Limit(limit)
+
+	if cursorID != 0 {
+		// Negative cursor ids encode celebrity items; translate to the
+		// positive image id. Positive ids mean the page ended on a row, so
+		// every image at that timestamp is still ahead on the pull stream.
+		if cursorID < 0 {
+			whereKeyset, argCreatedAt, argID := column.KeysetBefore(cursorCreatedAt, -cursorID)
+			query = query.Where(whereKeyset, argCreatedAt, argID)
+		} else {
+			whereTs, argTs := column.CreatedAt.Lte(cursorCreatedAt)
+			query = query.Where(whereTs, argTs)
+		}
+	}
+
+	err := query.Find(imageList).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).FindCelebrityPostsForFollower")
+	}
+	return nil
+}
+
+// CountUnseenCelebrityPostsForFollower counts pull-stream posts newer than
+// since, with the same author and dedupe rules as the list query.
+func (r *ImageRepositoryImpl) CountUnseenCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, followerID int64, threshold int64, since time.Time) (int64, error) {
+	authors := db.WithContext(ctx).
+		Table(table.Follow).
+		Select(table.Follow+"."+column.FollowingID.Str()).
+		Joins("JOIN "+table.UserStat+" ON "+table.UserStat+"."+column.UserID.Str()+" = "+table.Follow+"."+column.FollowingID.Str()).
+		Where(table.Follow+"."+column.FollowerID.Str()+" = ?", followerID).
+		Where(table.Follow+"."+column.DeletedAt.Str()+" IS NULL").
+		Where(table.UserStat+"."+column.FollowerCount.Str()+" >= ?", threshold).
+		Where(table.UserStat + "." + column.DeletedAt.Str() + " IS NULL")
+
+	whereIn, argsIn := column.UserID.InSubquery(authors)
+	whereSince, argSince := column.CreatedAt.Gt(since)
+	notifTable := table.Notification
+	dedupe := "NOT EXISTS (SELECT 1 FROM " + notifTable + " WHERE " + notifTable + "." + column.UserID.Str() + " = ? AND " + notifTable + "." + column.ActorID.Str() + " = " + table.Image + "." + column.UserID.Str() + " AND " + notifTable + "." + column.ImageID.Str() + " = " + table.Image + "." + column.ID.Str() + " AND " + notifTable + "." + column.DeletedAt.Str() + " IS NULL)"
+
+	var total int64
+	err := db.WithContext(ctx).
+		Model(&entity.Image{}).
+		Where(whereIn, argsIn).
+		Where(whereSince, argSince).
+		Where(dedupe, followerID).
+		Count(&total).Error
+	if err != nil {
+		return 0, errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).CountUnseenCelebrityPostsForFollower")
+	}
+	return total, nil
+}

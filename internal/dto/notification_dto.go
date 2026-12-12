@@ -2,7 +2,10 @@ package dto
 
 import "time"
 
-// NotificationResponse is the WebSocket payload for real-time pushes. When
+// NotificationResponse is the WebSocket payload for real-time pushes.
+// Negative ID values are synthetic celebrity fan-out-on-read items merged
+// at list time (-image_id); marking one read advances the pull watermark.
+// IsRead compares the post time to that watermark. When
 // Type == "chat" the frame represents a direct message: ID is the chat id and
 // ActorID is the sender. All other Type values are activity notifications.
 type NotificationResponse struct {

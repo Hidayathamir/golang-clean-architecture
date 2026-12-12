@@ -156,6 +156,7 @@ func EntityCommentListToDtoCommentReplyResponseList(commentList entity.CommentLi
 
 func DtoImageUploadedEventToDtoNotifyFollowerOnUploadRequest(event dto.ImageUploadedEvent, req *dto.NotifyFollowerOnUploadRequest) {
 	req.UserID = event.UserID
+	req.ImageID = event.ID
 	req.URL = event.URL
 }
 

@@ -244,6 +244,31 @@ func (c *Config) GetKafkaProducerEnabled() bool {
 	return c.GetBool(KafkaProducerEnabled)
 }
 
+// GetNotificationsCelebrityFollowerThreshold returns the follower count at
+// or above which an author uses fan-out on read instead of fan-out on write.
+// Zero or negative falls back to the default.
+func (c *Config) GetNotificationsCelebrityFollowerThreshold() int64 {
+	v := c.GetInt64(NotificationsCelebrityFollowerThreshold)
+	if v > 0 {
+		return v
+	}
+	return 10000
+}
+
+// GetNotificationsCelebrityRecentDays returns how far back celebrity posts
+// are pulled into the notification list. Zero or negative falls back to the
+// default; values above one year are clamped.
+func (c *Config) GetNotificationsCelebrityRecentDays() int {
+	v := c.GetInt(NotificationsCelebrityRecentDays)
+	if v <= 0 {
+		return 30
+	}
+	if v > 365 {
+		return 365
+	}
+	return v
+}
+
 func (c *Config) GetOutboxPollIntervalSeconds() int {
 	return c.GetInt(OutboxPollIntervalSeconds)
 }

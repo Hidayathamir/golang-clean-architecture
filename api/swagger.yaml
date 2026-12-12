@@ -208,11 +208,7 @@ definitions:
       like_count:
         type: integer
       reposted_by:
-        allOf:
-        - $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse'
-        description: |-
-          RepostedBy is set only when the item reached the viewer through a repost;
-          the image itself is always the original post, never a copy.
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.PublicUserResponse'
       tagged_users:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.TaggedUserResponse'
@@ -547,24 +543,12 @@ definitions:
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UpdateUserRequest:
     properties:
       avatar_url:
-        description: |-
-          AvatarURL is the profile photo. Omit it to keep the current photo; send an
-          empty string to clear it. It is the URL returned by the presigned upload
-          flow (POST /api/images), so the bytes upload straight to S3 and no image
-          post is created.
         maxLength: 2048
         type: string
       bio:
-        description: |-
-          Bio is the profile bio. Omit it to keep the current bio; send an empty
-          string to clear it. Instagram-style limit.
         maxLength: 150
         type: string
       current_password:
-        description: |-
-          CurrentPassword is the caller's existing password, required whenever
-          Password is set: without it a stolen bearer token permanently takes over
-          the account, since there is no password-reset flow to recover from it.
         maxLength: 100
         type: string
       name:

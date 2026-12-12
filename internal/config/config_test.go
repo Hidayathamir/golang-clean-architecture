@@ -135,3 +135,19 @@ func TestConfig_IsDevelopment(t *testing.T) {
 	cfg.SetAppEnv("Production")
 	assert.False(t, cfg.IsDevelopment())
 }
+
+func TestConfig_NotificationCelebrityDefaults(t *testing.T) {
+	cfg := config.NewConfig()
+	cfg.Set(config.NotificationsCelebrityFollowerThreshold, 0)
+	cfg.Set(config.NotificationsCelebrityRecentDays, 0)
+	assert.Equal(t, int64(10000), cfg.GetNotificationsCelebrityFollowerThreshold())
+	assert.Equal(t, 30, cfg.GetNotificationsCelebrityRecentDays())
+}
+
+func TestConfig_NotificationCelebrityClamped(t *testing.T) {
+	cfg := config.NewConfig()
+	cfg.Set(config.NotificationsCelebrityFollowerThreshold, 500)
+	cfg.Set(config.NotificationsCelebrityRecentDays, 999)
+	assert.Equal(t, int64(500), cfg.GetNotificationsCelebrityFollowerThreshold())
+	assert.Equal(t, 365, cfg.GetNotificationsCelebrityRecentDays())
+}

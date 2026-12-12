@@ -21,6 +21,7 @@ type User struct {
 	AvatarURL                  string         `gorm:"column:avatar_url"`
 	Bio                        string         `gorm:"column:bio"`
 	TokenVersion               int64          `gorm:"column:token_version"`
+	NotificationPullSeenAt     *time.Time     `gorm:"column:notification_pull_seen_at"`
 	CreatedAt                  time.Time      `gorm:"column:created_at;autoCreateTime"`
 	UpdatedAt                  time.Time      `gorm:"column:updated_at;autoUpdateTime"`
 	DeletedAt                  gorm.DeletedAt `gorm:"column:deleted_at"`

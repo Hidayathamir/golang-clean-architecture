@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"gorm.io/gorm"
 	"sync"
+	"time"
 )
 
 // Ensure, that UserRepositoryMock does implement repository.UserRepository.
@@ -42,6 +43,9 @@ var _ repository.UserRepository = &UserRepositoryMock{}
 //			FindByVerificationTokenFunc: func(ctx context.Context, db *gorm.DB, user *entity.User, token string) error {
 //				panic("mock out the FindByVerificationToken method")
 //			},
+//			SetNotificationPullSeenAtByIDFunc: func(ctx context.Context, db *gorm.DB, userID int64, at time.Time) error {
+//				panic("mock out the SetNotificationPullSeenAtByID method")
+//			},
 //			UpdateFunc: func(ctx context.Context, db *gorm.DB, user *entity.User) error {
 //				panic("mock out the Update method")
 //			},
@@ -72,6 +76,9 @@ type UserRepositoryMock struct {
 
 	// FindByVerificationTokenFunc mocks the FindByVerificationToken method.
 	FindByVerificationTokenFunc func(ctx context.Context, db *gorm.DB, user *entity.User, token string) error
+
+	// SetNotificationPullSeenAtByIDFunc mocks the SetNotificationPullSeenAtByID method.
+	SetNotificationPullSeenAtByIDFunc func(ctx context.Context, db *gorm.DB, userID int64, at time.Time) error
 
 	// UpdateFunc mocks the Update method.
 	UpdateFunc func(ctx context.Context, db *gorm.DB, user *entity.User) error
@@ -151,6 +158,17 @@ type UserRepositoryMock struct {
 			// Token is the token argument value.
 			Token string
 		}
+		// SetNotificationPullSeenAtByID holds details about calls to the SetNotificationPullSeenAtByID method.
+		SetNotificationPullSeenAtByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// UserID is the userID argument value.
+			UserID int64
+			// At is the at argument value.
+			At time.Time
+		}
 		// Update holds details about calls to the Update method.
 		Update []struct {
 			// Ctx is the ctx argument value.
@@ -161,14 +179,15 @@ type UserRepositoryMock struct {
 			User *entity.User
 		}
 	}
-	lockCountByUsername         sync.RWMutex
-	lockCreate                  sync.RWMutex
-	lockFindByID                sync.RWMutex
-	lockFindByIDs               sync.RWMutex
-	lockFindByUsername          sync.RWMutex
-	lockFindByUsernames         sync.RWMutex
-	lockFindByVerificationToken sync.RWMutex
-	lockUpdate                  sync.RWMutex
+	lockCountByUsername               sync.RWMutex
+	lockCreate                        sync.RWMutex
+	lockFindByID                      sync.RWMutex
+	lockFindByIDs                     sync.RWMutex
+	lockFindByUsername                sync.RWMutex
+	lockFindByUsernames               sync.RWMutex
+	lockFindByVerificationToken       sync.RWMutex
+	lockSetNotificationPullSeenAtByID sync.RWMutex
+	lockUpdate                        sync.RWMutex
 }
 
 // CountByUsername calls CountByUsernameFunc.
@@ -468,6 +487,50 @@ func (mock *UserRepositoryMock) FindByVerificationTokenCalls() []struct {
 	mock.lockFindByVerificationToken.RLock()
 	calls = mock.calls.FindByVerificationToken
 	mock.lockFindByVerificationToken.RUnlock()
+	return calls
+}
+
+// SetNotificationPullSeenAtByID calls SetNotificationPullSeenAtByIDFunc.
+func (mock *UserRepositoryMock) SetNotificationPullSeenAtByID(ctx context.Context, db *gorm.DB, userID int64, at time.Time) error {
+	if mock.SetNotificationPullSeenAtByIDFunc == nil {
+		panic("UserRepositoryMock.SetNotificationPullSeenAtByIDFunc: method is nil but UserRepository.SetNotificationPullSeenAtByID was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		Db     *gorm.DB
+		UserID int64
+		At     time.Time
+	}{
+		Ctx:    ctx,
+		Db:     db,
+		UserID: userID,
+		At:     at,
+	}
+	mock.lockSetNotificationPullSeenAtByID.Lock()
+	mock.calls.SetNotificationPullSeenAtByID = append(mock.calls.SetNotificationPullSeenAtByID, callInfo)
+	mock.lockSetNotificationPullSeenAtByID.Unlock()
+	return mock.SetNotificationPullSeenAtByIDFunc(ctx, db, userID, at)
+}
+
+// SetNotificationPullSeenAtByIDCalls gets all the calls that were made to SetNotificationPullSeenAtByID.
+// Check the length with:
+//
+//	len(mockedUserRepository.SetNotificationPullSeenAtByIDCalls())
+func (mock *UserRepositoryMock) SetNotificationPullSeenAtByIDCalls() []struct {
+	Ctx    context.Context
+	Db     *gorm.DB
+	UserID int64
+	At     time.Time
+} {
+	var calls []struct {
+		Ctx    context.Context
+		Db     *gorm.DB
+		UserID int64
+		At     time.Time
+	}
+	mock.lockSetNotificationPullSeenAtByID.RLock()
+	calls = mock.calls.SetNotificationPullSeenAtByID
+	mock.lockSetNotificationPullSeenAtByID.RUnlock()
 	return calls
 }
 

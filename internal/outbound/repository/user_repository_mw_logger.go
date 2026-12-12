@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
@@ -172,4 +173,22 @@ func userForLog(user *entity.User) *entity.User {
 	safe.Password = ""
 	safe.VerificationToken = ""
 	return &safe
+}
+
+func (r *UserRepositoryMwLogger) SetNotificationPullSeenAtByID(ctx context.Context, db *gorm.DB, userID int64, at time.Time) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.SetNotificationPullSeenAtByID(ctx, db, userID, at)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"user_id": userID,
+		"at":      at,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
 }
