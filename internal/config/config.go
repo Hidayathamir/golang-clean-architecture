@@ -249,7 +249,35 @@ func (c *Config) GetOutboxPollIntervalSeconds() int {
 }
 
 func (c *Config) GetOutboxBatchSize() int {
-	return c.GetInt(OutboxBatchSize)
+	v := c.GetInt(OutboxBatchSize)
+	if v > 0 {
+		return v
+	}
+	return 100
+}
+
+func (c *Config) GetOutboxMaxAttempts() int {
+	v := c.GetInt(OutboxMaxAttempts)
+	if v > 0 {
+		return v
+	}
+	return 10
+}
+
+func (c *Config) GetOutboxRetryBaseSeconds() int {
+	v := c.GetInt(OutboxRetryBaseSeconds)
+	if v > 0 {
+		return v
+	}
+	return 10
+}
+
+func (c *Config) GetOutboxRetryMaxSeconds() int {
+	v := c.GetInt(OutboxRetryMaxSeconds)
+	if v > 0 {
+		return v
+	}
+	return 300
 }
 
 func (c *Config) GetIdempotencyCleanupIntervalSeconds() int {
