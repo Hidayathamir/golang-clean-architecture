@@ -97,4 +97,8 @@ const (
 	ViewerUserID      Column = "viewer_user_id"
 	IdempotencyKey    Column = "idempotency_key"
 	ConsumerGroup     Column = "consumer_group"
+	Key               Column = "key"
+	AttemptCount      Column = "attempt_count"
+	NextAttemptAt     Column = "next_attempt_at"
+	LastError         Column = "last_error"
 )

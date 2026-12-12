@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -41,45 +42,85 @@ func (p *OutboxProducerImpl) ProducePending(ctx context.Context) error {
 	}
 
 	return p.DB.Transaction(func(tx *gorm.DB) error {
-		outboxes := entity.OutboxList{}
-		err := p.OutboxRepository.FindPending(ctx, tx, &outboxes, p.Cfg.GetOutboxBatchSize())
+		return p.produceBatch(ctx, tx)
+	})
+}
+
+// produceBatch runs one poll cycle inside tx: fetch due rows, produce each,
+// record failures so a poison row backs off (and eventually goes dead)
+// instead of being re-fetched first every cycle, and skip same-key
+// successors of a row that just failed so per-entity order is preserved
+// within the batch.
+func (p *OutboxProducerImpl) produceBatch(ctx context.Context, tx *gorm.DB) error {
+	outboxes := entity.OutboxList{}
+	err := p.OutboxRepository.FindPending(ctx, tx, &outboxes, p.Cfg.GetOutboxBatchSize())
+	if err != nil {
+		return errkit.AddFuncName(err, "messaging.(*OutboxProducerImpl).ProducePending")
+	}
+
+	if len(outboxes) == 0 {
+		return nil
+	}
+
+	var producedIDs []int64
+	blockedKeys := map[string]bool{}
+	for _, outbox := range outboxes {
+		if outbox.Key != "" && blockedKeys[outbox.Topic+"\x00"+outbox.Key] {
+			continue
+		}
+
+		recordCtx := telemetry.ExtractTraceContext(ctx, outbox.TraceContext)
+		record := BuildOutboxRecord(outbox)
+
+		result := p.Client.ProduceSync(recordCtx, record)
+		err = result.FirstErr()
+		if err != nil {
+			attempts := outbox.AttemptCount + 1
+			next, dead := RetryPlan(attempts, time.Now(), p.Cfg)
+			status := entity.OutboxStatusPending
+			var nextPtr *time.Time
+			if dead {
+				status = entity.OutboxStatusDead
+			} else {
+				nextPtr = &next
+			}
+
+			if ferr := p.OutboxRepository.RecordFailure(ctx, tx, outbox.ID, status, attempts, nextPtr, truncateLastError(err.Error())); ferr != nil {
+				return errkit.AddFuncName(ferr, "messaging.(*OutboxProducerImpl).ProducePending")
+			}
+
+			entry := logkit.Logger.WithContext(ctx).WithError(err).
+				WithField("outbox_id", outbox.ID).
+				WithField("topic", outbox.Topic).
+				WithField("key", outbox.Key).
+				WithField("attempts", attempts).
+				WithField("status", status)
+			if dead {
+				entry.Error("outbox record exhausted retries, marked dead")
+			} else {
+				entry.WithField("next_attempt_at", next).Warn("failed to produce outbox record to Kafka, will retry")
+			}
+
+			if outbox.Key != "" {
+				blockedKeys[outbox.Topic+"\x00"+outbox.Key] = true
+			}
+			continue
+		}
+
+		producedIDs = append(producedIDs, outbox.ID)
+	}
+
+	if len(producedIDs) > 0 {
+		err = p.OutboxRepository.MarkProduced(ctx, tx, producedIDs)
 		if err != nil {
 			return errkit.AddFuncName(err, "messaging.(*OutboxProducerImpl).ProducePending")
 		}
+	}
 
-		if len(outboxes) == 0 {
-			return nil
-		}
+	logkit.Logger.WithContext(ctx).
+		WithField("produced", len(producedIDs)).
+		WithField("total", len(outboxes)).
+		Debug("outbox produce cycle complete")
 
-		var producedIDs []int64
-		for _, outbox := range outboxes {
-			recordCtx := telemetry.ExtractTraceContext(ctx, outbox.TraceContext)
-			record := BuildOutboxRecord(outbox)
-
-			result := p.Client.ProduceSync(recordCtx, record)
-			err = result.FirstErr()
-			if err != nil {
-				logkit.Logger.WithContext(ctx).WithError(err).
-					WithField("outbox_id", outbox.ID).
-					Error("failed to produce outbox record to Kafka")
-				continue
-			}
-
-			producedIDs = append(producedIDs, outbox.ID)
-		}
-
-		if len(producedIDs) > 0 {
-			err = p.OutboxRepository.MarkProduced(ctx, tx, producedIDs)
-			if err != nil {
-				return errkit.AddFuncName(err, "messaging.(*OutboxProducerImpl).ProducePending")
-			}
-		}
-
-		logkit.Logger.WithContext(ctx).
-			WithField("produced", len(producedIDs)).
-			WithField("total", len(outboxes)).
-			Debug("outbox produce cycle complete")
-
-		return nil
-	})
+	return nil
 }

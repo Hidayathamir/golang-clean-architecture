@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -14,6 +15,7 @@ type OutboxRepository interface {
 	Insert(ctx context.Context, db *gorm.DB, outbox *entity.Outbox) error
 	FindPending(ctx context.Context, db *gorm.DB, outboxes *entity.OutboxList, limit int) error
 	MarkProduced(ctx context.Context, db *gorm.DB, ids []int64) error
+	RecordFailure(ctx context.Context, db *gorm.DB, id int64, status string, attempts int, nextAttemptAt *time.Time, lastError string) error
 }
 
 var _ OutboxRepository = &OutboxRepositoryImpl{}

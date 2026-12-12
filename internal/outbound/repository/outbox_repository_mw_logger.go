@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
@@ -52,6 +53,25 @@ func (r *OutboxRepositoryMwLogger) FindPending(ctx context.Context, db *gorm.DB,
 
 	fields := logrus.Fields{
 		"limit": limit,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *OutboxRepositoryMwLogger) RecordFailure(ctx context.Context, db *gorm.DB, id int64, status string, attempts int, nextAttemptAt *time.Time, lastError string) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.RecordFailure(ctx, db, id, status, attempts, nextAttemptAt, lastError)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"id":       id,
+		"status":   status,
+		"attempts": attempts,
 	}
 	logkit.LogMw(ctx, fields, err)
 

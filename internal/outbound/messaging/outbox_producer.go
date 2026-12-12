@@ -5,6 +5,7 @@ import (
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/provider"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"gorm.io/gorm"
 )
@@ -20,7 +21,7 @@ var _ OutboxProducer = &OutboxProducerImpl{}
 type OutboxProducerImpl struct {
 	Cfg              *config.Config
 	DB               *gorm.DB
-	Client           *kgo.Client
+	Client           provider.SyncProducer
 	OutboxRepository repository.OutboxRepository
 }
 

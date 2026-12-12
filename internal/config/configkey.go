@@ -40,6 +40,9 @@ const (
 
 	OutboxPollIntervalSeconds = "outbox.poll_interval_seconds"
 	OutboxBatchSize           = "outbox.batch_size"
+	OutboxMaxAttempts         = "outbox.max_attempts"
+	OutboxRetryBaseSeconds    = "outbox.retry_base_seconds"
+	OutboxRetryMaxSeconds     = "outbox.retry_max_seconds"
 
 	LogLevel = "log.level"
 
