@@ -27,6 +27,7 @@ Always-on rules and workflow for this repo. Deep reference lives in skills — s
 
 ---
 
+<!-- SYNC-RULES:START -->
 # Rules (enforced by hooks)
 
 These are checked automatically. Run `make setup` once after cloning to activate the hooks.
@@ -161,6 +162,7 @@ The only approved prose form is **`The reason <X> is because <Y>`**. A comment g
 - No section-header noise (`// === helpers ===`), no commented-out code. If the code needs no reason, it needs no comment.
 
 ---
+<!-- SYNC-RULES:END -->
 
 # Workflow
 
