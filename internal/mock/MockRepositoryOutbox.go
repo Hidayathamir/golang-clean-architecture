@@ -22,6 +22,9 @@ var _ repository.OutboxRepository = &OutboxRepositoryMock{}
 //
 //		// make and configure a mocked repository.OutboxRepository
 //		mockedOutboxRepository := &OutboxRepositoryMock{
+//			DeleteProducedOlderThanFunc: func(ctx context.Context, db *gorm.DB, cutoff time.Time, limit int) (int64, error) {
+//				panic("mock out the DeleteProducedOlderThan method")
+//			},
 //			FindPendingFunc: func(ctx context.Context, db *gorm.DB, outboxes *entity.OutboxList, limit int) error {
 //				panic("mock out the FindPending method")
 //			},
@@ -41,6 +44,9 @@ var _ repository.OutboxRepository = &OutboxRepositoryMock{}
 //
 //	}
 type OutboxRepositoryMock struct {
+	// DeleteProducedOlderThanFunc mocks the DeleteProducedOlderThan method.
+	DeleteProducedOlderThanFunc func(ctx context.Context, db *gorm.DB, cutoff time.Time, limit int) (int64, error)
+
 	// FindPendingFunc mocks the FindPending method.
 	FindPendingFunc func(ctx context.Context, db *gorm.DB, outboxes *entity.OutboxList, limit int) error
 
@@ -55,6 +61,17 @@ type OutboxRepositoryMock struct {
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// DeleteProducedOlderThan holds details about calls to the DeleteProducedOlderThan method.
+		DeleteProducedOlderThan []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Cutoff is the cutoff argument value.
+			Cutoff time.Time
+			// Limit is the limit argument value.
+			Limit int
+		}
 		// FindPending holds details about calls to the FindPending method.
 		FindPending []struct {
 			// Ctx is the ctx argument value.
@@ -102,10 +119,55 @@ type OutboxRepositoryMock struct {
 			LastError string
 		}
 	}
-	lockFindPending   sync.RWMutex
-	lockInsert        sync.RWMutex
-	lockMarkProduced  sync.RWMutex
-	lockRecordFailure sync.RWMutex
+	lockDeleteProducedOlderThan sync.RWMutex
+	lockFindPending             sync.RWMutex
+	lockInsert                  sync.RWMutex
+	lockMarkProduced            sync.RWMutex
+	lockRecordFailure           sync.RWMutex
+}
+
+// DeleteProducedOlderThan calls DeleteProducedOlderThanFunc.
+func (mock *OutboxRepositoryMock) DeleteProducedOlderThan(ctx context.Context, db *gorm.DB, cutoff time.Time, limit int) (int64, error) {
+	if mock.DeleteProducedOlderThanFunc == nil {
+		panic("OutboxRepositoryMock.DeleteProducedOlderThanFunc: method is nil but OutboxRepository.DeleteProducedOlderThan was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		Db     *gorm.DB
+		Cutoff time.Time
+		Limit  int
+	}{
+		Ctx:    ctx,
+		Db:     db,
+		Cutoff: cutoff,
+		Limit:  limit,
+	}
+	mock.lockDeleteProducedOlderThan.Lock()
+	mock.calls.DeleteProducedOlderThan = append(mock.calls.DeleteProducedOlderThan, callInfo)
+	mock.lockDeleteProducedOlderThan.Unlock()
+	return mock.DeleteProducedOlderThanFunc(ctx, db, cutoff, limit)
+}
+
+// DeleteProducedOlderThanCalls gets all the calls that were made to DeleteProducedOlderThan.
+// Check the length with:
+//
+//	len(mockedOutboxRepository.DeleteProducedOlderThanCalls())
+func (mock *OutboxRepositoryMock) DeleteProducedOlderThanCalls() []struct {
+	Ctx    context.Context
+	Db     *gorm.DB
+	Cutoff time.Time
+	Limit  int
+} {
+	var calls []struct {
+		Ctx    context.Context
+		Db     *gorm.DB
+		Cutoff time.Time
+		Limit  int
+	}
+	mock.lockDeleteProducedOlderThan.RLock()
+	calls = mock.calls.DeleteProducedOlderThan
+	mock.lockDeleteProducedOlderThan.RUnlock()
+	return calls
 }
 
 // FindPending calls FindPendingFunc.

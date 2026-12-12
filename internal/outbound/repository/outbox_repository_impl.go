@@ -87,6 +87,30 @@ func (r *OutboxRepositoryImpl) RecordFailure(ctx context.Context, db *gorm.DB, i
 	return nil
 }
 
+// DeleteProducedOlderThan hard-deletes at most limit produced rows whose
+// updated_at (the MarkProduced write time) is before cutoff. Pending and
+// dead rows never match the status gate, and SKIP LOCKED skips rows an
+// in-flight poller transaction still holds, so cleanup never waits on or
+// races the produce cycle. Callers run each batch in its own transaction.
+func (r *OutboxRepositoryImpl) DeleteProducedOlderThan(ctx context.Context, db *gorm.DB, cutoff time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+
+	// Hard delete on purpose: the entity's DeletedAt would make Delete a
+	// soft delete, which does not bound table growth.
+	query := "WITH stale AS (SELECT " + column.ID.Str() + " FROM " + tableName() +
+		" WHERE " + column.Status.Str() + " = ? AND " + column.UpdatedAt.Str() + " < ? ORDER BY " +
+		column.UpdatedAt.Str() + "," + column.ID.Str() + " LIMIT ? FOR UPDATE SKIP LOCKED) DELETE FROM " +
+		tableName() + " WHERE " + column.ID.Str() + " IN (SELECT " + column.ID.Str() + " FROM stale)"
+
+	result := db.WithContext(ctx).Exec(query, entity.OutboxStatusProduced, cutoff, limit)
+	if result.Error != nil {
+		return 0, errkit.AddFuncName(result.Error, "repository.(*OutboxRepositoryImpl).DeleteProducedOlderThan")
+	}
+	return result.RowsAffected, nil
+}
+
 func (r *OutboxRepositoryImpl) MarkProduced(ctx context.Context, db *gorm.DB, ids []int64) error {
 	err := db.WithContext(ctx).
 		Model(&entity.Outbox{}).

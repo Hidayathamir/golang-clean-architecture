@@ -46,6 +46,41 @@ func (p *OutboxProducerImpl) ProducePending(ctx context.Context) error {
 	})
 }
 
+// CleanupProduced hard-deletes produced rows older than the retention
+// window, in bounded batches, each in its own transaction. It never joins
+// the produce transaction: that cycle already holds SKIP LOCKED rows across
+// Kafka sync, so a delete there would extend lock time and let a cleanup
+// failure roll back produced marks. Pending and dead rows are never
+// deleted here — dead rows stay as operator-visible failure evidence.
+func (p *OutboxProducerImpl) CleanupProduced(ctx context.Context) (int64, error) {
+	retention := p.Cfg.GetOutboxProducedRetentionSeconds()
+	if retention < 0 {
+		return 0, nil
+	}
+
+	batch := p.Cfg.GetOutboxCleanupBatchSize()
+	var total int64
+	for range p.Cfg.GetOutboxCleanupMaxBatches() {
+		cutoff := time.Now().Add(-time.Duration(retention) * time.Second)
+
+		var deleted int64
+		err := p.DB.Transaction(func(tx *gorm.DB) error {
+			var txErr error
+			deleted, txErr = p.OutboxRepository.DeleteProducedOlderThan(ctx, tx, cutoff, batch)
+			return txErr
+		})
+		if err != nil {
+			return total, errkit.AddFuncName(err, "messaging.(*OutboxProducerImpl).CleanupProduced")
+		}
+
+		total += deleted
+		if deleted < int64(batch) {
+			break
+		}
+	}
+	return total, nil
+}
+
 // produceBatch runs one poll cycle inside tx: fetch due rows, produce each,
 // record failures so a poison row backs off (and eventually goes dead)
 // instead of being re-fetched first every cycle, and skip same-key
