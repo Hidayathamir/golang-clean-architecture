@@ -730,16 +730,6 @@ func enclosingBlock(call *ast.CallExpr) *ast.BlockStmt {
 	return best
 }
 
-// txScopedDBMethods lists the usecase methods that must resolve the DB via
-// ctxtx.DB(ctx, u.DB) so their writes join the de-dup transaction. A bare u.DB
-// there silently runs outside that transaction and reintroduces the loss the
-// transactional wrapper removed.
-var txScopedDBMethods = map[string][]string{
-	"internal/usecase/notifusecase/notif_usecase_impl.go": {"createAndPush", "SyncMentions"},
-	"internal/usecase/imageusecase/image_usecase_impl.go": {"NotifyFollowerOnUpload", "reconcileLikeCount", "BatchUpdateImageCommentCount"},
-	"internal/usecase/userusecase/user_usecase_impl.go":   {"reconcileFollowStats"},
-}
-
 // checkTxScopedDB bans a bare u.DB inside the methods in txScopedDBMethods:
 // every occurrence must be the fallback argument of ctxtx.DB(ctx, u.DB).
 func checkTxScopedDB() []string {
@@ -747,6 +737,12 @@ func checkTxScopedDB() []string {
 	for path, methods := range txScopedDBMethods {
 		data, err := os.ReadFile(path)
 		if err != nil {
+			// The reason a missing file is skipped is because the list is
+			// project-owned: a synced project names its own domain methods,
+			// and a rule that crashed on an absent path would block the sync.
+			if os.IsNotExist(err) {
+				continue
+			}
 			violations = append(violations, fmt.Sprintf("read %s: %v", path, err))
 			continue
 		}
