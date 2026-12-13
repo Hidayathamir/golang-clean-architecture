@@ -3,13 +3,16 @@ package imageusecase_test
 import (
 	"context"
 	"errors"
+	"regexp"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -103,4 +106,57 @@ func TestImageUsecaseImpl_NotifyFollowerOnUpload_OneFollowerFailureDoesNotAbort(
 	err := u.NotifyFollowerOnUpload(context.Background(), dto.NotifyFollowerOnUploadRequest{UserID: 42, ImageID: 77, URL: "http://x/77.jpg"})
 	require.NoError(t, err, "one follower failure must not abort the fan-out")
 	require.Equal(t, []int64{7, 8, 9}, attempted)
+}
+
+// In-tx fan-out: a follower Notify error rolls back to its savepoint and
+// truncates that follower's after-commit hooks; survivors still notify.
+func TestImageUsecaseImpl_NotifyFollowerOnUpload_TxPoisonFollowerRollsBackToSavepoint(t *testing.T) {
+	gormDB, sqlMock := newFakeDB(t)
+	followRepository := &mock.FollowRepositoryMock{}
+	followRepository.FindByFollowingIDFunc = func(ctx context.Context, db *gorm.DB, followList *entity.FollowList, followingID int64) error {
+		require.NotSame(t, gormDB, db, "must read via the tx from ctx, not the fallback")
+		*followList = entity.FollowList{
+			{FollowerID: 7, FollowingID: 42},
+			{FollowerID: 8, FollowingID: 42},
+			{FollowerID: 9, FollowingID: 42},
+		}
+		return nil
+	}
+	var attempted []int64
+	notifUsecase := &mock.NotifUsecaseMock{
+		NotifyFunc: func(ctx context.Context, req dto.NotifyRequest) error {
+			attempted = append(attempted, req.UserID)
+			// Mimic notifusecase: register a post-commit publish hook per
+			// follower, including the poisoned one.
+			ctxtx.AfterCommit(ctx, func() {})
+			if req.UserID == 8 {
+				return errors.New("boom")
+			}
+			return nil
+		},
+	}
+	u := &imageusecase.ImageUsecaseImpl{
+		Cfg:                config.NewConfig(),
+		DB:                 gormDB,
+		UserStatRepository: celebrityStatRepo(5),
+		FollowRepository:   followRepository,
+		NotifUsecase:       notifUsecase,
+	}
+
+	sqlMock.ExpectBegin()
+	sqlMock.ExpectExec(regexp.QuoteMeta("SAVEPOINT notify_follower")).WillReturnResult(sqlmock.NewResult(0, 1))
+	sqlMock.ExpectExec(regexp.QuoteMeta("SAVEPOINT notify_follower")).WillReturnResult(sqlmock.NewResult(0, 1))
+	sqlMock.ExpectExec(regexp.QuoteMeta("ROLLBACK TO SAVEPOINT notify_follower")).WillReturnResult(sqlmock.NewResult(0, 1))
+	sqlMock.ExpectExec(regexp.QuoteMeta("SAVEPOINT notify_follower")).WillReturnResult(sqlmock.NewResult(0, 1))
+	sqlMock.ExpectCommit()
+
+	tx := gormDB.Begin()
+	require.NoError(t, tx.Error)
+	ctx := ctxtx.WithTx(context.Background(), tx)
+	err := u.NotifyFollowerOnUpload(ctx, dto.NotifyFollowerOnUploadRequest{UserID: 42, ImageID: 77, URL: "http://x/77.jpg"})
+	require.NoError(t, err, "poison follower must not abort the in-tx fan-out")
+	require.Equal(t, []int64{7, 8, 9}, attempted)
+	require.Equal(t, 2, ctxtx.HookCount(ctx), "poison follower hook truncated, survivors kept")
+	require.NoError(t, tx.Commit().Error)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
 }

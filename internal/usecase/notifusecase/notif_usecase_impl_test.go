@@ -2,6 +2,7 @@ package notifusecase_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/stretchr/testify/require"
@@ -228,6 +230,80 @@ func TestNotifUsecaseImpl_SyncMentions_IgnoresSelf(t *testing.T) {
 	require.Nil(t, err)
 	require.Empty(t, keptUserIDs)
 	require.Empty(t, notificationRepository.CreateMentionIfAbsentCalls())
+}
+
+// With a tx in ctx, Publish is deferred until RunAfterCommitHooks (post-commit).
+func TestNotifUsecaseImpl_Notify_PublishDeferredUntilAfterCommit(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	notificationRepository := &mock.NotificationRepositoryMock{}
+	userRepository := &mock.UserRepositoryMock{}
+	publisher := &mock.NotificationPublisherMock{}
+	u := &notifusecase.NotifUsecaseImpl{
+		DB:                     gormDB,
+		NotificationRepository: notificationRepository,
+		UserRepository:         userRepository,
+		NotificationPublisher:  publisher,
+	}
+	notificationRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, notification *entity.Notification) error {
+		require.Same(t, gormDB, db, "create must use the tx from ctx")
+		notification.ID = 99
+		return nil
+	}
+	userRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		*user = entity.User{ID: id, Name: "Actor"}
+		return nil
+	}
+	publisher.PublishFunc = func(ctx context.Context, userID int64, notification dto.NotificationResponse) error {
+		return nil
+	}
+
+	ctx := ctxtx.WithTx(context.Background(), gormDB)
+	err := u.Notify(ctx, dto.NotifyRequest{UserID: 2, ActorID: 7, Type: entity.NotificationTypeLike, ImageID: 9})
+	require.NoError(t, err)
+	require.Empty(t, publisher.PublishCalls(), "publish must not run before commit")
+	require.Equal(t, 1, ctxtx.HookCount(ctx))
+
+	ctxtx.RunAfterCommitHooks(ctx)
+	require.Len(t, publisher.PublishCalls(), 1)
+	require.Equal(t, int64(2), publisher.PublishCalls()[0].UserID)
+	require.Equal(t, int64(99), publisher.PublishCalls()[0].Notification.ID)
+}
+
+// Publish failure is log-only after commit: Notify still succeeds, with and
+// without a tx in ctx (immediate AfterCommit).
+func TestNotifUsecaseImpl_Notify_PublishFailureDoesNotFail(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	notificationRepository := &mock.NotificationRepositoryMock{}
+	userRepository := &mock.UserRepositoryMock{}
+	publisher := &mock.NotificationPublisherMock{}
+	u := &notifusecase.NotifUsecaseImpl{
+		DB:                     gormDB,
+		NotificationRepository: notificationRepository,
+		UserRepository:         userRepository,
+		NotificationPublisher:  publisher,
+	}
+	notificationRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, notification *entity.Notification) error {
+		notification.ID = 99
+		return nil
+	}
+	userRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+		*user = entity.User{ID: id, Name: "Actor"}
+		return nil
+	}
+	publisher.PublishFunc = func(ctx context.Context, userID int64, notification dto.NotificationResponse) error {
+		return errors.New("redis down")
+	}
+
+	err := u.Notify(context.Background(), dto.NotifyRequest{UserID: 2, ActorID: 7, Type: entity.NotificationTypeLike, ImageID: 9})
+	require.NoError(t, err)
+	require.Len(t, publisher.PublishCalls(), 1)
+
+	ctx := ctxtx.WithTx(context.Background(), gormDB)
+	err = u.Notify(ctx, dto.NotifyRequest{UserID: 2, ActorID: 7, Type: entity.NotificationTypeLike, ImageID: 9})
+	require.NoError(t, err)
+	require.Len(t, publisher.PublishCalls(), 1, "second publish deferred until hooks run")
+	ctxtx.RunAfterCommitHooks(ctx)
+	require.Len(t, publisher.PublishCalls(), 2)
 }
 
 func TestNotifUsecaseImpl_SyncMentions_UnknownSourceType(t *testing.T) {

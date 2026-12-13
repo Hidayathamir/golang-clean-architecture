@@ -52,7 +52,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	wg.Go(func() {
 		consumerGroup := consumergroup.ImageDeletedCleanupStorage
 		_topic := topic.ImageDeleted
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.CleanupDeletedImageStorage)
+		handler := consumers.ImageConsumer.CleanupDeletedImageStorage
 		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -73,7 +73,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	wg.Go(func() {
 		consumerGroup := consumergroup.EmailVerificationSend
 		_topic := topic.EmailVerification
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.EmailConsumer.SendVerificationEmail)
+		handler := messaging.IdempotencyHandlerSinglePostInsert(usecases.IdempotencyUsecase, consumerGroup, consumers.EmailConsumer.SendVerificationEmail)
 		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -136,7 +136,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	wg.Go(func() {
 		consumerGroup := consumergroup.ImageDeletedCleanupStorageRetry
 		_topic := topic.ImageDeleted
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.CleanupDeletedImageStorage)
+		handler := consumers.ImageConsumer.CleanupDeletedImageStorage
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -157,7 +157,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	wg.Go(func() {
 		consumerGroup := consumergroup.EmailVerificationSendRetry
 		_topic := topic.EmailVerification
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.EmailConsumer.SendVerificationEmail)
+		handler := messaging.IdempotencyHandlerSinglePostInsert(usecases.IdempotencyUsecase, consumerGroup, consumers.EmailConsumer.SendVerificationEmail)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
