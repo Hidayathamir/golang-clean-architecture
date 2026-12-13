@@ -576,7 +576,7 @@ func (u *UserUsecaseImpl) NotifyUserBeingFollowed(ctx context.Context, req dto.N
 
 // SendEmailVerification is the Kafka consumer entry point for the
 // email.verification topic. It maps the event to a sender request; the actual
-// provider call lives behind the outbound email.Sender interface.
+// provider call lives behind the outbound email.UserEmailSender interface.
 func (u *UserUsecaseImpl) SendEmailVerification(ctx context.Context, req dto.EmailVerificationEvent) error {
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {

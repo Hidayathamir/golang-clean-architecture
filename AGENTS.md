@@ -151,6 +151,12 @@ Bare propagation of an `err` identifier (e.g. the outer `return err` after a `DB
 
 Errors carry their HTTP status, a client-facing message, and the call site that produced them, all handled centrally by `pkg/errkit`. Non-retryable errors for Kafka are marked with `errkit.WrapNonRetryable` / read back with `errkit.IsNonRetryable` (see the `kafka-error-handling` skill → "Error Classification"). Details live in the `architecture` skill → "Error handling".
 
+## Outbound interfaces — one per domain
+
+Every outbound interface belongs to one domain: `ImageStorage`, `UserRepository`, `NotifNotificationPublisher`. A generic port shared by two domains hides domain rules in the shared code. Implementations stay thin: the domain impl forwards to one shared engine (S3, SMTP, Redis) inside the same package, so splitting the interface does not duplicate logic. `OutboxProducer` is the only exemption: it is infrastructure, one relay for all domains.
+
+**Enforced** via `make check-rules` (`scripts/checkrules`): an interface in `internal/outbound/{cache,email,search,storage}` used by more than one usecase package fails. Repository and messaging are exempt by construction (per aggregate, per topic).
+
 ## Comments — doc comments describe, inline comments explain why
 
 Two comment jobs. Mixing them is what caused the boilerplate problem.

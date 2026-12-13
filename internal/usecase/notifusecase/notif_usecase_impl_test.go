@@ -88,13 +88,13 @@ func TestNotifUsecaseImpl_SyncMentions_AddsAndRemoves(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	notificationRepository := &mock.NotificationRepositoryMock{}
 	userRepository := &mock.UserRepositoryMock{}
-	publisher := &mock.NotificationPublisherMock{}
+	publisher := &mock.NotifNotificationPublisherMock{}
 
 	u := &notifusecase.NotifUsecaseImpl{
-		DB:                     gormDB,
-		NotificationRepository: notificationRepository,
-		UserRepository:         userRepository,
-		NotificationPublisher:  publisher,
+		DB:                         gormDB,
+		NotificationRepository:     notificationRepository,
+		UserRepository:             userRepository,
+		NotifNotificationPublisher: publisher,
 	}
 
 	notificationRepository.FindMentionedUserIDsBySourceFunc = func(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64) ([]int64, error) {
@@ -166,13 +166,13 @@ func TestNotifUsecaseImpl_SyncMentions_RemovesOnly(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	notificationRepository := &mock.NotificationRepositoryMock{}
 	userRepository := &mock.UserRepositoryMock{}
-	publisher := &mock.NotificationPublisherMock{}
+	publisher := &mock.NotifNotificationPublisherMock{}
 
 	u := &notifusecase.NotifUsecaseImpl{
-		DB:                     gormDB,
-		NotificationRepository: notificationRepository,
-		UserRepository:         userRepository,
-		NotificationPublisher:  publisher,
+		DB:                         gormDB,
+		NotificationRepository:     notificationRepository,
+		UserRepository:             userRepository,
+		NotifNotificationPublisher: publisher,
 	}
 
 	notificationRepository.FindMentionedUserIDsBySourceFunc = func(ctx context.Context, db *gorm.DB, sourceType string, sourceID int64) ([]int64, error) {
@@ -237,12 +237,12 @@ func TestNotifUsecaseImpl_Notify_PublishDeferredUntilAfterCommit(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	notificationRepository := &mock.NotificationRepositoryMock{}
 	userRepository := &mock.UserRepositoryMock{}
-	publisher := &mock.NotificationPublisherMock{}
+	publisher := &mock.NotifNotificationPublisherMock{}
 	u := &notifusecase.NotifUsecaseImpl{
-		DB:                     gormDB,
-		NotificationRepository: notificationRepository,
-		UserRepository:         userRepository,
-		NotificationPublisher:  publisher,
+		DB:                         gormDB,
+		NotificationRepository:     notificationRepository,
+		UserRepository:             userRepository,
+		NotifNotificationPublisher: publisher,
 	}
 	notificationRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, notification *entity.Notification) error {
 		require.Same(t, gormDB, db, "create must use the tx from ctx")
@@ -275,12 +275,12 @@ func TestNotifUsecaseImpl_Notify_PublishFailureDoesNotFail(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	notificationRepository := &mock.NotificationRepositoryMock{}
 	userRepository := &mock.UserRepositoryMock{}
-	publisher := &mock.NotificationPublisherMock{}
+	publisher := &mock.NotifNotificationPublisherMock{}
 	u := &notifusecase.NotifUsecaseImpl{
-		DB:                     gormDB,
-		NotificationRepository: notificationRepository,
-		UserRepository:         userRepository,
-		NotificationPublisher:  publisher,
+		DB:                         gormDB,
+		NotificationRepository:     notificationRepository,
+		UserRepository:             userRepository,
+		NotifNotificationPublisher: publisher,
 	}
 	notificationRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, notification *entity.Notification) error {
 		notification.ID = 99

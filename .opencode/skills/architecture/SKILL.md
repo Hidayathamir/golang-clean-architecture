@@ -44,12 +44,20 @@ Single file: `settings/config.json`. Parsed via Viper in `internal/config/config
 1. Define entity in `internal/entity/`.
 2. Define DTOs in `internal/dto/`.
 3. Create interface + impl in `internal/usecase/<name>usecase/` — add the `//go:generate moq` directive. The interface lives in `<name>_usecase.go` and every method of the impl lives in the single sibling `<name>_usecase_impl.go` (never per-operation files); its tests live in `<name>_usecase_impl_test.go`. Enforced by `make check-rules` (`checkUsecaseImplFiles`).
-4. Create outbound interface + impl in `internal/outbound/<layer>/` — add the `//go:generate moq` directive.
+4. Create outbound interface + impl in `internal/outbound/<layer>/` — one interface per domain (see "Outbound interfaces — one per domain" below), shared client/engine behind thin impls — add the `//go:generate moq` directive.
 5. Add MwLogger decorators for **both** usecase and infra (see the `otel-architecture` skill → "Decorator pattern"; the structure itself is an enforced rule in AGENTS.md).
 6. Wire in `internal/dependency_injection/` (real impl first, then logger wrapper). Put the new type in the container for its layer — one file per layer, one field, no mixing layers (enforced rule in AGENTS.md → "Dependency injection containers").
 7. Create controller/consumer in `internal/inbound/<http|messaging>/`.
 8. Register routes in `internal/inbound/<http|messaging>/route/`.
 9. Run `make generate && make swag`.
+
+## Outbound interfaces — one per domain (enforced)
+
+Every interface in `internal/outbound/` is scoped to one domain: `UserRepository`, `ImageStorage`, `UserEmailSender`, `ChatNotificationPublisher`. Never create one generic port for several domains (no single `S3Client`, `Sender`, or `NotificationPublisher` serving image, story, and user). The domain impl is thin: it forwards to a shared engine in the same package (raw S3 client, SMTP, Redis publish), so the interface splits without duplicating logic. Wire it like any other outbound port: real impl first, then the `_mw_logger` decorator, one field in the layer container.
+
+`OutboxProducer` is the sole exemption. It is infrastructure — one relay that ships every domain's outbox rows — not a domain port.
+
+Enforced by `make check-rules` (`checkPerDomainOutbound`): an interface in `internal/outbound/{cache,email,search,storage}` referenced by more than one usecase package fails. Repository and messaging need no check: they are per aggregate and per topic by construction.
 
 ## Repository table & column names (enforced)
 

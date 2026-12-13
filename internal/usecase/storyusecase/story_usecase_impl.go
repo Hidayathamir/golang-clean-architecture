@@ -41,7 +41,7 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
 	}
 
-	exists, err := u.S3Client.ObjectExists(ctx, dto.S3ObjectExistsRequest(req))
+	exists, err := u.StoryStorage.ObjectExists(ctx, dto.S3ObjectExistsRequest(req))
 	if err != nil {
 		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
 	}
@@ -100,7 +100,7 @@ func (u *StoryUsecaseImpl) Delete(ctx context.Context, req dto.DeleteStoryReques
 			return errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Delete")
 		}
 
-		_, err = u.S3Client.DeleteObject(ctx, dto.S3DeleteObjectRequest{
+		_, err = u.StoryStorage.DeleteObject(ctx, dto.S3DeleteObjectRequest{
 			Bucket: bucketname.Image,
 			Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSBaseEndpoint(), story.ImageURL),
 		})

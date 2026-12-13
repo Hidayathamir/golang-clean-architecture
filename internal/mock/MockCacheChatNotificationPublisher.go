@@ -10,26 +10,26 @@ import (
 	"sync"
 )
 
-// Ensure, that NotificationPublisherMock does implement cache.NotificationPublisher.
+// Ensure, that ChatNotificationPublisherMock does implement cache.ChatNotificationPublisher.
 // If this is not the case, regenerate this file with moq.
-var _ cache.NotificationPublisher = &NotificationPublisherMock{}
+var _ cache.ChatNotificationPublisher = &ChatNotificationPublisherMock{}
 
-// NotificationPublisherMock is a mock implementation of cache.NotificationPublisher.
+// ChatNotificationPublisherMock is a mock implementation of cache.ChatNotificationPublisher.
 //
-//	func TestSomethingThatUsesNotificationPublisher(t *testing.T) {
+//	func TestSomethingThatUsesChatNotificationPublisher(t *testing.T) {
 //
-//		// make and configure a mocked cache.NotificationPublisher
-//		mockedNotificationPublisher := &NotificationPublisherMock{
+//		// make and configure a mocked cache.ChatNotificationPublisher
+//		mockedChatNotificationPublisher := &ChatNotificationPublisherMock{
 //			PublishFunc: func(ctx context.Context, userID int64, notification dto.NotificationResponse) error {
 //				panic("mock out the Publish method")
 //			},
 //		}
 //
-//		// use mockedNotificationPublisher in code that requires cache.NotificationPublisher
+//		// use mockedChatNotificationPublisher in code that requires cache.ChatNotificationPublisher
 //		// and then make assertions.
 //
 //	}
-type NotificationPublisherMock struct {
+type ChatNotificationPublisherMock struct {
 	// PublishFunc mocks the Publish method.
 	PublishFunc func(ctx context.Context, userID int64, notification dto.NotificationResponse) error
 
@@ -49,9 +49,9 @@ type NotificationPublisherMock struct {
 }
 
 // Publish calls PublishFunc.
-func (mock *NotificationPublisherMock) Publish(ctx context.Context, userID int64, notification dto.NotificationResponse) error {
+func (mock *ChatNotificationPublisherMock) Publish(ctx context.Context, userID int64, notification dto.NotificationResponse) error {
 	if mock.PublishFunc == nil {
-		panic("NotificationPublisherMock.PublishFunc: method is nil but NotificationPublisher.Publish was just called")
+		panic("ChatNotificationPublisherMock.PublishFunc: method is nil but ChatNotificationPublisher.Publish was just called")
 	}
 	callInfo := struct {
 		Ctx          context.Context
@@ -71,8 +71,8 @@ func (mock *NotificationPublisherMock) Publish(ctx context.Context, userID int64
 // PublishCalls gets all the calls that were made to Publish.
 // Check the length with:
 //
-//	len(mockedNotificationPublisher.PublishCalls())
-func (mock *NotificationPublisherMock) PublishCalls() []struct {
+//	len(mockedChatNotificationPublisher.PublishCalls())
+func (mock *ChatNotificationPublisherMock) PublishCalls() []struct {
 	Ctx          context.Context
 	UserID       int64
 	Notification dto.NotificationResponse

@@ -41,11 +41,11 @@ func SetupUsecases(
 	idempotencyUsecase = idempotencyusecase.NewIdempotencyUsecaseMwLogger(idempotencyUsecase)
 
 	var notifUsecase notifusecase.NotifUsecase
-	notifUsecase = notifusecase.NewNotifUsecase(cfg, db, repositories.NotificationRepository, repositories.UserRepository, caches.NotificationPublisher, repositories.ImageRepository)
+	notifUsecase = notifusecase.NewNotifUsecase(cfg, db, repositories.NotificationRepository, repositories.UserRepository, caches.NotifNotificationPublisher, repositories.ImageRepository)
 	notifUsecase = notifusecase.NewNotifUsecaseMwLogger(notifUsecase)
 
 	var userUsecase userusecase.UserUsecase
-	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, repositories.UserStatRepository, repositories.FollowRepository, messagings.UserProducer, messagings.NotifProducer, messagings.EmailProducer, storages.S3Client, emails.Sender, caches.UserCache, notifUsecase)
+	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, repositories.UserStatRepository, repositories.FollowRepository, messagings.UserProducer, messagings.NotifProducer, messagings.EmailProducer, emails.UserEmailSender, caches.UserCache, notifUsecase)
 	userUsecase = userusecase.NewUserUsecaseMwLogger(userUsecase)
 
 	var hashtagUsecase hashtagusecase.HashtagUsecase
@@ -53,15 +53,15 @@ func SetupUsecases(
 	hashtagUsecase = hashtagusecase.NewHashtagUsecaseMwLogger(hashtagUsecase)
 
 	var imageUsecase imageusecase.ImageUsecase
-	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.ImageTagRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.CommentLikeRepository, repositories.FollowRepository, repositories.UserRepository, repositories.UserStatRepository, repositories.RepostRepository, messagings.ImageProducer, messagings.NotifProducer, storages.S3Client, searches.ImageSearch, notifUsecase, hashtagUsecase)
+	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.ImageTagRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.CommentLikeRepository, repositories.FollowRepository, repositories.UserRepository, repositories.UserStatRepository, repositories.RepostRepository, messagings.ImageProducer, messagings.NotifProducer, storages.ImageStorage, searches.ImageSearch, notifUsecase, hashtagUsecase)
 	imageUsecase = imageusecase.NewImageUsecaseMwLogger(imageUsecase)
 
 	var chatUsecase chatusecase.ChatUsecase
-	chatUsecase = chatusecase.NewChatUsecase(cfg, db, repositories.ChatRepository, repositories.UserRepository, caches.NotificationPublisher)
+	chatUsecase = chatusecase.NewChatUsecase(cfg, db, repositories.ChatRepository, repositories.UserRepository, caches.ChatNotificationPublisher)
 	chatUsecase = chatusecase.NewChatUsecaseMwLogger(chatUsecase)
 
 	var storyUsecase storyusecase.StoryUsecase
-	storyUsecase = storyusecase.NewStoryUsecase(cfg, db, repositories.StoryRepository, repositories.StoryViewRepository, repositories.UserRepository, storages.S3Client)
+	storyUsecase = storyusecase.NewStoryUsecase(cfg, db, repositories.StoryRepository, repositories.StoryViewRepository, repositories.UserRepository, storages.StoryStorage)
 	storyUsecase = storyusecase.NewStoryUsecaseMwLogger(storyUsecase)
 
 	var savedUsecase savedusecase.SavedUsecase

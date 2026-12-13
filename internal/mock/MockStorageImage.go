@@ -10,16 +10,16 @@ import (
 	"sync"
 )
 
-// Ensure, that S3ClientMock does implement storage.S3Client.
+// Ensure, that ImageStorageMock does implement storage.ImageStorage.
 // If this is not the case, regenerate this file with moq.
-var _ storage.S3Client = &S3ClientMock{}
+var _ storage.ImageStorage = &ImageStorageMock{}
 
-// S3ClientMock is a mock implementation of storage.S3Client.
+// ImageStorageMock is a mock implementation of storage.ImageStorage.
 //
-//	func TestSomethingThatUsesS3Client(t *testing.T) {
+//	func TestSomethingThatUsesImageStorage(t *testing.T) {
 //
-//		// make and configure a mocked storage.S3Client
-//		mockedS3Client := &S3ClientMock{
+//		// make and configure a mocked storage.ImageStorage
+//		mockedImageStorage := &ImageStorageMock{
 //			DeleteObjectFunc: func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
 //				panic("mock out the DeleteObject method")
 //			},
@@ -34,11 +34,11 @@ var _ storage.S3Client = &S3ClientMock{}
 //			},
 //		}
 //
-//		// use mockedS3Client in code that requires storage.S3Client
+//		// use mockedImageStorage in code that requires storage.ImageStorage
 //		// and then make assertions.
 //
 //	}
-type S3ClientMock struct {
+type ImageStorageMock struct {
 	// DeleteObjectFunc mocks the DeleteObject method.
 	DeleteObjectFunc func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error)
 
@@ -89,9 +89,9 @@ type S3ClientMock struct {
 }
 
 // DeleteObject calls DeleteObjectFunc.
-func (mock *S3ClientMock) DeleteObject(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
+func (mock *ImageStorageMock) DeleteObject(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
 	if mock.DeleteObjectFunc == nil {
-		panic("S3ClientMock.DeleteObjectFunc: method is nil but S3Client.DeleteObject was just called")
+		panic("ImageStorageMock.DeleteObjectFunc: method is nil but ImageStorage.DeleteObject was just called")
 	}
 	callInfo := struct {
 		Ctx context.Context
@@ -109,8 +109,8 @@ func (mock *S3ClientMock) DeleteObject(ctx context.Context, req dto.S3DeleteObje
 // DeleteObjectCalls gets all the calls that were made to DeleteObject.
 // Check the length with:
 //
-//	len(mockedS3Client.DeleteObjectCalls())
-func (mock *S3ClientMock) DeleteObjectCalls() []struct {
+//	len(mockedImageStorage.DeleteObjectCalls())
+func (mock *ImageStorageMock) DeleteObjectCalls() []struct {
 	Ctx context.Context
 	Req dto.S3DeleteObjectRequest
 } {
@@ -125,9 +125,9 @@ func (mock *S3ClientMock) DeleteObjectCalls() []struct {
 }
 
 // ObjectExists calls ObjectExistsFunc.
-func (mock *S3ClientMock) ObjectExists(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+func (mock *ImageStorageMock) ObjectExists(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 	if mock.ObjectExistsFunc == nil {
-		panic("S3ClientMock.ObjectExistsFunc: method is nil but S3Client.ObjectExists was just called")
+		panic("ImageStorageMock.ObjectExistsFunc: method is nil but ImageStorage.ObjectExists was just called")
 	}
 	callInfo := struct {
 		Ctx context.Context
@@ -145,8 +145,8 @@ func (mock *S3ClientMock) ObjectExists(ctx context.Context, req dto.S3ObjectExis
 // ObjectExistsCalls gets all the calls that were made to ObjectExists.
 // Check the length with:
 //
-//	len(mockedS3Client.ObjectExistsCalls())
-func (mock *S3ClientMock) ObjectExistsCalls() []struct {
+//	len(mockedImageStorage.ObjectExistsCalls())
+func (mock *ImageStorageMock) ObjectExistsCalls() []struct {
 	Ctx context.Context
 	Req dto.S3ObjectExistsRequest
 } {
@@ -161,9 +161,9 @@ func (mock *S3ClientMock) ObjectExistsCalls() []struct {
 }
 
 // PresignUploadImage calls PresignUploadImageFunc.
-func (mock *S3ClientMock) PresignUploadImage(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+func (mock *ImageStorageMock) PresignUploadImage(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
 	if mock.PresignUploadImageFunc == nil {
-		panic("S3ClientMock.PresignUploadImageFunc: method is nil but S3Client.PresignUploadImage was just called")
+		panic("ImageStorageMock.PresignUploadImageFunc: method is nil but ImageStorage.PresignUploadImage was just called")
 	}
 	callInfo := struct {
 		Ctx context.Context
@@ -181,8 +181,8 @@ func (mock *S3ClientMock) PresignUploadImage(ctx context.Context, req dto.S3Pres
 // PresignUploadImageCalls gets all the calls that were made to PresignUploadImage.
 // Check the length with:
 //
-//	len(mockedS3Client.PresignUploadImageCalls())
-func (mock *S3ClientMock) PresignUploadImageCalls() []struct {
+//	len(mockedImageStorage.PresignUploadImageCalls())
+func (mock *ImageStorageMock) PresignUploadImageCalls() []struct {
 	Ctx context.Context
 	Req dto.S3PresignUploadRequest
 } {
@@ -197,9 +197,9 @@ func (mock *S3ClientMock) PresignUploadImageCalls() []struct {
 }
 
 // UploadImage calls UploadImageFunc.
-func (mock *S3ClientMock) UploadImage(ctx context.Context, req dto.S3UploadImageRequest) (string, error) {
+func (mock *ImageStorageMock) UploadImage(ctx context.Context, req dto.S3UploadImageRequest) (string, error) {
 	if mock.UploadImageFunc == nil {
-		panic("S3ClientMock.UploadImageFunc: method is nil but S3Client.UploadImage was just called")
+		panic("ImageStorageMock.UploadImageFunc: method is nil but ImageStorage.UploadImage was just called")
 	}
 	callInfo := struct {
 		Ctx context.Context
@@ -217,8 +217,8 @@ func (mock *S3ClientMock) UploadImage(ctx context.Context, req dto.S3UploadImage
 // UploadImageCalls gets all the calls that were made to UploadImage.
 // Check the length with:
 //
-//	len(mockedS3Client.UploadImageCalls())
-func (mock *S3ClientMock) UploadImageCalls() []struct {
+//	len(mockedImageStorage.UploadImageCalls())
+func (mock *ImageStorageMock) UploadImageCalls() []struct {
 	Ctx context.Context
 	Req dto.S3UploadImageRequest
 } {

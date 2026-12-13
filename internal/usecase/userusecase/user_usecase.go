@@ -9,7 +9,6 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/email"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
-	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/storage"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"gorm.io/gorm"
 )
@@ -47,9 +46,7 @@ type UserUsecaseImpl struct {
 	NotifProducer messaging.NotifProducer
 	EmailProducer messaging.EmailProducer
 
-	S3Client storage.S3Client
-
-	EmailSender email.Sender
+	EmailSender email.UserEmailSender
 
 	UserCache cache.UserCache
 
@@ -68,9 +65,7 @@ func NewUserUsecase(
 	NotifProducer messaging.NotifProducer,
 	EmailProducer messaging.EmailProducer,
 
-	S3Client storage.S3Client,
-
-	EmailSender email.Sender,
+	EmailSender email.UserEmailSender,
 
 	UserCache cache.UserCache,
 
@@ -87,8 +82,6 @@ func NewUserUsecase(
 		UserProducer:  UserProducer,
 		NotifProducer: NotifProducer,
 		EmailProducer: EmailProducer,
-
-		S3Client: S3Client,
 
 		EmailSender: EmailSender,
 

@@ -20,7 +20,7 @@ func TestS3DeleteAbsentKey(t *testing.T) {
 		t.Skip("PROBE_S3 unset: needs live MinIO")
 	}
 	cfg := config.NewConfig()
-	client := storage.NewS3Client(cfg, provider.NewAWSS3Client(cfg))
+	client := storage.NewImageStorage(cfg, provider.NewAWSS3Client(cfg))
 	for i := 0; i < 2; i++ {
 		_, err := client.DeleteObject(context.Background(), dto.S3DeleteObjectRequest{
 			Bucket: "image",

@@ -169,17 +169,17 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Fail_FindByImageID(t *testin
 
 func TestImageUsecaseImpl_CleanupDeletedImageStorage_Success(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:      cfg,
-		S3Client: s3Client,
+		Cfg:          cfg,
+		ImageStorage: imageStorage,
 	}
 
 	url := cfg.GetAWSBaseEndpoint() + "/" + bucketname.Image + "/user/123_file.jpg"
 
 	var got dto.S3DeleteObjectRequest
-	s3Client.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
+	imageStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
 		got = req
 		return dto.S3DeleteObjectResponse{Deleted: true}, nil
 	}
@@ -193,14 +193,14 @@ func TestImageUsecaseImpl_CleanupDeletedImageStorage_Success(t *testing.T) {
 
 func TestImageUsecaseImpl_CleanupDeletedImageStorage_Fail_DeleteObject(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:      cfg,
-		S3Client: s3Client,
+		Cfg:          cfg,
+		ImageStorage: imageStorage,
 	}
 
-	s3Client.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
+	imageStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
 		return dto.S3DeleteObjectResponse{}, errDeleteS3
 	}
 
@@ -1896,7 +1896,7 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 	imageTagRepository := &mock.ImageTagRepositoryMock{}
 	userRepository := &mock.UserRepositoryMock{}
 	imageProducer := &mock.ImageProducerMock{}
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 	notifUsecase := &mock.NotifUsecaseMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
@@ -1906,7 +1906,7 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 		ImageTagRepository: imageTagRepository,
 		UserRepository:     userRepository,
 		ImageProducer:      imageProducer,
-		S3Client:           s3Client,
+		ImageStorage:       imageStorage,
 		NotifUsecase:       notifUsecase,
 		HashtagUsecase: &mock.HashtagUsecaseMock{
 			SyncImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
@@ -1915,7 +1915,7 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 		},
 	}
 
-	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
 	}
 	imageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image) error {
@@ -2760,11 +2760,11 @@ func TestImageUsecaseImpl_UpdateImage_Fail_FindByID(t *testing.T) {
 
 func TestImageUsecaseImpl_PresignUpload_Success(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:      cfg,
-		S3Client: s3Client,
+		Cfg:          cfg,
+		ImageStorage: imageStorage,
 	}
 
 	req := &dto.PresignUploadImageRequest{
@@ -2773,7 +2773,7 @@ func TestImageUsecaseImpl_PresignUpload_Success(t *testing.T) {
 	}
 
 	var got dto.S3PresignUploadRequest
-	s3Client.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+	imageStorage.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
 		got = req
 		return dto.S3PresignUploadResponse{UploadURL: "http://presigned.url", Key: req.Key}, nil
 	}
@@ -2809,11 +2809,11 @@ func TestImageUsecaseImpl_PresignUpload_Fail_ValidateStruct(t *testing.T) {
 
 func TestImageUsecaseImpl_PresignUpload_Fail_Presign(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:      cfg,
-		S3Client: s3Client,
+		Cfg:          cfg,
+		ImageStorage: imageStorage,
 	}
 
 	req := &dto.PresignUploadImageRequest{
@@ -2821,7 +2821,7 @@ func TestImageUsecaseImpl_PresignUpload_Fail_Presign(t *testing.T) {
 		ContentType: "image/png",
 	}
 
-	s3Client.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+	imageStorage.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
 		return dto.S3PresignUploadResponse{}, assert.AnError
 	}
 
@@ -2840,14 +2840,14 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	ImageRepository := &mock.ImageRepositoryMock{}
 	ImageProducer := &mock.ImageProducerMock{}
-	S3Client := &mock.S3ClientMock{}
+	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		Cfg:             cfg,
 		DB:              gormDB,
 		ImageRepository: ImageRepository,
 		ImageProducer:   ImageProducer,
-		S3Client:        S3Client,
+		ImageStorage:    ImageStorage,
 		HashtagUsecase: &mock.HashtagUsecaseMock{
 			SyncImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
 				return nil
@@ -2860,7 +2860,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 		Caption: "my caption",
 	}
 
-	S3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
 	}
 
@@ -2918,17 +2918,17 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ValidateStruct(t *testing.T) {
 func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectMissing(t *testing.T) {
 	cfg := config.NewConfig()
 	gormDB, _ := newFakeDB(t)
-	S3Client := &mock.S3ClientMock{}
+	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:      cfg,
-		DB:       gormDB,
-		S3Client: S3Client,
+		Cfg:          cfg,
+		DB:           gormDB,
+		ImageStorage: ImageStorage,
 	}
 
 	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
 
-	S3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: false}, nil
 	}
 
@@ -2943,17 +2943,17 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectMissing(t *testing.T) {
 func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectExists(t *testing.T) {
 	cfg := config.NewConfig()
 	gormDB, _ := newFakeDB(t)
-	S3Client := &mock.S3ClientMock{}
+	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:      cfg,
-		DB:       gormDB,
-		S3Client: S3Client,
+		Cfg:          cfg,
+		DB:           gormDB,
+		ImageStorage: ImageStorage,
 	}
 
 	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
 
-	S3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{}, assert.AnError
 	}
 
@@ -2970,18 +2970,18 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Create(t *testing.T) {
 	cfg := config.NewConfig()
 	gormDB, mockDB := newFakeDB(t)
 	ImageRepository := &mock.ImageRepositoryMock{}
-	S3Client := &mock.S3ClientMock{}
+	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		Cfg:             cfg,
 		DB:              gormDB,
 		ImageRepository: ImageRepository,
-		S3Client:        S3Client,
+		ImageStorage:    ImageStorage,
 	}
 
 	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
 
-	S3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
 	}
 
@@ -3007,14 +3007,14 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Send(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	ImageRepository := &mock.ImageRepositoryMock{}
 	ImageProducer := &mock.ImageProducerMock{}
-	S3Client := &mock.S3ClientMock{}
+	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		Cfg:             cfg,
 		DB:              gormDB,
 		ImageRepository: ImageRepository,
 		ImageProducer:   ImageProducer,
-		S3Client:        S3Client,
+		ImageStorage:    ImageStorage,
 		HashtagUsecase: &mock.HashtagUsecaseMock{
 			SyncImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
 				return nil
@@ -3024,7 +3024,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Send(t *testing.T) {
 
 	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
 
-	S3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
 	}
 
@@ -3051,11 +3051,11 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Send(t *testing.T) {
 
 func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyNotOwnedByCaller(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
-	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
-	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
 	}
 
@@ -3068,7 +3068,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyNotOwnedByCaller(t *testing.T)
 
 func TestImageUsecaseImpl_PresignUpload_RejectsNonImageContentType(t *testing.T) {
 	cfg := config.NewConfig()
-	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: &mock.S3ClientMock{}}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: &mock.ImageStorageMock{}}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
 	_, err := u.PresignUpload(ctx, dto.PresignUploadImageRequest{
@@ -3083,10 +3083,10 @@ func TestImageUsecaseImpl_PresignUpload_RejectsNonImageContentType(t *testing.T)
 func TestImageUsecaseImpl_ConfirmUpload_RejectsOversizedObject(t *testing.T) {
 	cfg := config.NewConfig()
 	cfg.SetImageMaxUploadBytes(1024)
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
-	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
-	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
+	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true, Size: 4096}, nil
 	}
 
@@ -3099,11 +3099,11 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsOversizedObject(t *testing.T) {
 
 func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyUnderPrefixShapedUsername(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
-	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
-	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
 	}
 
@@ -3116,11 +3116,11 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyUnderPrefixShapedUsername(t *t
 
 func TestImageUsecaseImpl_ConfirmUpload_RejectsDotSegmentKey(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
-	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
-	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
 	}
 
@@ -3136,14 +3136,14 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 	gormDB, mockDB := newFakeDB(t)
 	ImageRepository := &mock.ImageRepositoryMock{}
 	ImageProducer := &mock.ImageProducerMock{}
-	S3Client := &mock.S3ClientMock{}
+	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		Cfg:             cfg,
 		DB:              gormDB,
 		ImageRepository: ImageRepository,
 		ImageProducer:   ImageProducer,
-		S3Client:        S3Client,
+		ImageStorage:    ImageStorage,
 		HashtagUsecase: &mock.HashtagUsecaseMock{
 			SyncImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.SyncImageHashtagsRequest) error {
 				return nil
@@ -3157,7 +3157,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 	}
 	url := cfg.GetAWSBaseEndpoint() + "/image/" + req.Key
 
-	S3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
 	}
 
@@ -3202,11 +3202,11 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsOverlongCaption(t *testing.T) {
 func TestImageUsecaseImpl_PresignUpload_RejectsDeclaredSizeOverCap(t *testing.T) {
 	cfg := config.NewConfig()
 	cfg.SetImageMaxUploadBytes(1024)
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
-	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
-	s3Client.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+	imageStorage.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
 		t.Error("presign must not run for an over-cap declared size")
 		return dto.S3PresignUploadResponse{}, nil
 	}
@@ -3224,12 +3224,12 @@ func TestImageUsecaseImpl_PresignUpload_RejectsDeclaredSizeOverCap(t *testing.T)
 
 func TestImageUsecaseImpl_PresignUpload_SignsDeclaredSize(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
-	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
 	var got dto.S3PresignUploadRequest
-	s3Client.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+	imageStorage.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
 		got = req
 		return dto.S3PresignUploadResponse{UploadURL: "http://presigned.url", Key: req.Key}, nil
 	}
@@ -3247,12 +3247,12 @@ func TestImageUsecaseImpl_PresignUpload_SignsDeclaredSize(t *testing.T) {
 
 func TestImageUsecaseImpl_PresignUpload_SanitisesFilename(t *testing.T) {
 	cfg := config.NewConfig()
-	s3Client := &mock.S3ClientMock{}
+	imageStorage := &mock.ImageStorageMock{}
 
-	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, S3Client: s3Client}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
 	var got dto.S3PresignUploadRequest
-	s3Client.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
+	imageStorage.PresignUploadImageFunc = func(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
 		got = req
 		return dto.S3PresignUploadResponse{UploadURL: "http://presigned.url", Key: req.Key}, nil
 	}

@@ -148,7 +148,7 @@ func (u *ChatUsecaseImpl) Send(ctx context.Context, req dto.SendChatRequest) (dt
 		Type:      "chat",
 		CreatedAt: chat.CreatedAt,
 	}
-	err = u.NotificationPublisher.Publish(ctx, chat.RecipientID, notification)
+	err = u.ChatNotificationPublisher.Publish(ctx, chat.RecipientID, notification)
 	if err != nil {
 		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
 	}

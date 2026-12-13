@@ -22,11 +22,11 @@ type ChatUsecase interface {
 var _ ChatUsecase = &ChatUsecaseImpl{}
 
 type ChatUsecaseImpl struct {
-	Config                *config.Config
-	DB                    *gorm.DB
-	ChatRepository        repository.ChatRepository
-	UserRepository        repository.UserRepository
-	NotificationPublisher cache.NotificationPublisher
+	Config                    *config.Config
+	DB                        *gorm.DB
+	ChatRepository            repository.ChatRepository
+	UserRepository            repository.UserRepository
+	ChatNotificationPublisher cache.ChatNotificationPublisher
 }
 
 func NewChatUsecase(
@@ -34,13 +34,13 @@ func NewChatUsecase(
 	DB *gorm.DB,
 	chatRepository repository.ChatRepository,
 	userRepository repository.UserRepository,
-	notificationPublisher cache.NotificationPublisher,
+	chatNotificationPublisher cache.ChatNotificationPublisher,
 ) *ChatUsecaseImpl {
 	return &ChatUsecaseImpl{
-		Config:                Cfg,
-		DB:                    DB,
-		ChatRepository:        chatRepository,
-		UserRepository:        userRepository,
-		NotificationPublisher: notificationPublisher,
+		Config:                    Cfg,
+		DB:                        DB,
+		ChatRepository:            chatRepository,
+		UserRepository:            userRepository,
+		ChatNotificationPublisher: chatNotificationPublisher,
 	}
 }

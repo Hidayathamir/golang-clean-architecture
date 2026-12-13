@@ -31,7 +31,7 @@ type StoryUsecaseImpl struct {
 	StoryViewRepository repository.StoryViewRepository
 	UserRepository      repository.UserRepository
 
-	S3Client storage.S3Client
+	StoryStorage storage.StoryStorage
 }
 
 func NewStoryUsecase(
@@ -42,7 +42,7 @@ func NewStoryUsecase(
 	StoryViewRepository repository.StoryViewRepository,
 	UserRepository repository.UserRepository,
 
-	S3Client storage.S3Client,
+	StoryStorage storage.StoryStorage,
 ) *StoryUsecaseImpl {
 	return &StoryUsecaseImpl{
 		Cfg: Config,
@@ -52,6 +52,6 @@ func NewStoryUsecase(
 		StoryViewRepository: StoryViewRepository,
 		UserRepository:      UserRepository,
 
-		S3Client: S3Client,
+		StoryStorage: StoryStorage,
 	}
 }

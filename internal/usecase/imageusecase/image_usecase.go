@@ -65,7 +65,7 @@ type ImageUsecaseImpl struct {
 	ImageProducer messaging.ImageProducer
 	NotifProducer messaging.NotifProducer
 
-	S3Client storage.S3Client
+	ImageStorage storage.ImageStorage
 
 	ImageSearch search.ImageSearch
 
@@ -90,7 +90,7 @@ func NewImageUsecase(
 	ImageProducer messaging.ImageProducer,
 	NotifProducer messaging.NotifProducer,
 
-	S3Client storage.S3Client,
+	ImageStorage storage.ImageStorage,
 
 	ImageSearch search.ImageSearch,
 
@@ -114,7 +114,7 @@ func NewImageUsecase(
 		ImageProducer: ImageProducer,
 		NotifProducer: NotifProducer,
 
-		S3Client: S3Client,
+		ImageStorage: ImageStorage,
 
 		ImageSearch: ImageSearch,
 

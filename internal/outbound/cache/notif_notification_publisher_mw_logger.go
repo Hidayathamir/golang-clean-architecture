@@ -10,19 +10,19 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-var _ NotificationPublisher = &NotificationPublisherMwLogger{}
+var _ NotifNotificationPublisher = &NotifNotificationPublisherMwLogger{}
 
-type NotificationPublisherMwLogger struct {
-	Next NotificationPublisher
+type NotifNotificationPublisherMwLogger struct {
+	Next NotifNotificationPublisher
 }
 
-func NewNotificationPublisherMwLogger(next NotificationPublisher) *NotificationPublisherMwLogger {
-	return &NotificationPublisherMwLogger{
+func NewNotifNotificationPublisherMwLogger(next NotifNotificationPublisher) *NotifNotificationPublisherMwLogger {
+	return &NotifNotificationPublisherMwLogger{
 		Next: next,
 	}
 }
 
-func (p *NotificationPublisherMwLogger) Publish(ctx context.Context, userID int64, notification dto.NotificationResponse) error {
+func (p *NotifNotificationPublisherMwLogger) Publish(ctx context.Context, userID int64, notification dto.NotificationResponse) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 

@@ -95,7 +95,7 @@ func (u *ImageUsecaseImpl) CleanupDeletedImageStorage(ctx context.Context, req d
 		Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSBaseEndpoint(), req.URL),
 	}
 
-	_, err := u.S3Client.DeleteObject(ctx, s3DeleteReq)
+	_, err := u.ImageStorage.DeleteObject(ctx, s3DeleteReq)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).CleanupDeletedImageStorage")
 	}
@@ -1466,7 +1466,7 @@ func (u *ImageUsecaseImpl) PresignUpload(ctx context.Context, req dto.PresignUpl
 	s3PresignReq := dto.S3PresignUploadRequest{ExpiresIn: presignUploadExpiry}
 	converter.DtoPresignUploadImageRequestToDtoS3PresignUploadRequest(ctx, req, &s3PresignReq)
 
-	presigned, err := u.S3Client.PresignUploadImage(ctx, s3PresignReq)
+	presigned, err := u.ImageStorage.PresignUploadImage(ctx, s3PresignReq)
 	if err != nil {
 		return dto.PresignUploadImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).PresignUpload")
 	}
@@ -1494,7 +1494,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 	}
 
-	exists, err := u.S3Client.ObjectExists(ctx, dto.S3ObjectExistsRequest{Key: req.Key})
+	exists, err := u.ImageStorage.ObjectExists(ctx, dto.S3ObjectExistsRequest{Key: req.Key})
 	if err != nil {
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 	}

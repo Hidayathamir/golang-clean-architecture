@@ -14,8 +14,9 @@ import (
 )
 
 type Caches struct {
-	UserCache             cache.UserCache
-	NotificationPublisher cache.NotificationPublisher
+	UserCache                  cache.UserCache
+	ChatNotificationPublisher  cache.ChatNotificationPublisher
+	NotifNotificationPublisher cache.NotifNotificationPublisher
 }
 
 func SetupCaches(redisClient *redis.Client) *Caches {
@@ -23,13 +24,18 @@ func SetupCaches(redisClient *redis.Client) *Caches {
 	userCache = cache.NewUserCache(redisClient)
 	userCache = cache.NewUserCacheMwLogger(userCache)
 
-	var notificationPublisher cache.NotificationPublisher
-	notificationPublisher = cache.NewNotificationPublisher(redisClient)
-	notificationPublisher = cache.NewNotificationPublisherMwLogger(notificationPublisher)
+	var chatNotificationPublisher cache.ChatNotificationPublisher
+	chatNotificationPublisher = cache.NewChatNotificationPublisher(redisClient)
+	chatNotificationPublisher = cache.NewChatNotificationPublisherMwLogger(chatNotificationPublisher)
+
+	var notifNotificationPublisher cache.NotifNotificationPublisher
+	notifNotificationPublisher = cache.NewNotifNotificationPublisher(redisClient)
+	notifNotificationPublisher = cache.NewNotifNotificationPublisherMwLogger(notifNotificationPublisher)
 
 	return &Caches{
-		UserCache:             userCache,
-		NotificationPublisher: notificationPublisher,
+		UserCache:                  userCache,
+		ChatNotificationPublisher:  chatNotificationPublisher,
+		NotifNotificationPublisher: notifNotificationPublisher,
 	}
 }
 
@@ -189,29 +195,35 @@ func SetupSearches(elasticsearchClient *elasticsearch.Client) *Searches {
 }
 
 type Storages struct {
-	S3Client storage.S3Client
+	ImageStorage storage.ImageStorage
+	StoryStorage storage.StoryStorage
 }
 
 func SetupStorages(cfg *config.Config, awsS3Client *s3.Client) *Storages {
-	var s3Client storage.S3Client
-	s3Client = storage.NewS3Client(cfg, awsS3Client)
-	s3Client = storage.NewS3ClientMwLogger(s3Client)
+	var imageStorage storage.ImageStorage
+	imageStorage = storage.NewImageStorage(cfg, awsS3Client)
+	imageStorage = storage.NewImageStorageMwLogger(imageStorage)
+
+	var storyStorage storage.StoryStorage
+	storyStorage = storage.NewStoryStorage(cfg, awsS3Client)
+	storyStorage = storage.NewStoryStorageMwLogger(storyStorage)
 
 	return &Storages{
-		S3Client: s3Client,
+		ImageStorage: imageStorage,
+		StoryStorage: storyStorage,
 	}
 }
 
 type Emails struct {
-	Sender email.Sender
+	UserEmailSender email.UserEmailSender
 }
 
 func SetupEmails(cfg *config.Config) *Emails {
-	var sender email.Sender
-	sender = email.NewSender(cfg)
-	sender = email.NewSenderMwLogger(sender)
+	var userEmailSender email.UserEmailSender
+	userEmailSender = email.NewUserEmailSender(cfg)
+	userEmailSender = email.NewUserEmailSenderMwLogger(userEmailSender)
 
 	return &Emails{
-		Sender: sender,
+		UserEmailSender: userEmailSender,
 	}
 }

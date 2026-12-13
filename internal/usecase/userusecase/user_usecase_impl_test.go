@@ -18,7 +18,6 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/email"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
-	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/storage"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
@@ -1396,7 +1395,7 @@ func TestUserUsecaseImpl_NotifyUserBeingFollowed_EmitsNotif(t *testing.T) {
 }
 
 func TestUserUsecaseImpl_SendEmailVerification_Success(t *testing.T) {
-	emailSender := &mock.SenderMock{}
+	emailSender := &mock.UserEmailSenderMock{}
 	u := &userusecase.UserUsecaseImpl{
 		EmailSender: emailSender,
 	}
@@ -1422,7 +1421,7 @@ func TestUserUsecaseImpl_SendEmailVerification_Success(t *testing.T) {
 
 func TestUserUsecaseImpl_SendEmailVerification_Fail_ValidateStruct(t *testing.T) {
 	u := &userusecase.UserUsecaseImpl{
-		EmailSender: &mock.SenderMock{},
+		EmailSender: &mock.UserEmailSenderMock{},
 	}
 
 	err := u.SendEmailVerification(context.Background(), dto.EmailVerificationEvent{})
@@ -1431,7 +1430,7 @@ func TestUserUsecaseImpl_SendEmailVerification_Fail_ValidateStruct(t *testing.T)
 }
 
 func TestUserUsecaseImpl_SendEmailVerification_Fail_Sender(t *testing.T) {
-	emailSender := &mock.SenderMock{}
+	emailSender := &mock.UserEmailSenderMock{}
 	u := &userusecase.UserUsecaseImpl{
 		EmailSender: emailSender,
 	}
@@ -1992,12 +1991,11 @@ func TestNewUserUsecase(t *testing.T) {
 	var NotifProducer messaging.NotifProducer = &mock.NotifProducerMock{}
 	var EmailProducer messaging.EmailProducer = &mock.EmailProducerMock{}
 
-	var S3Client storage.S3Client = &mock.S3ClientMock{}
-	var EmailSender email.Sender = &mock.SenderMock{}
+	var EmailSender email.UserEmailSender = &mock.UserEmailSenderMock{}
 	var UserCache cache.UserCache = &mock.UserCacheMock{}
 	var NotifUsecase notifusecase.NotifUsecase = &mock.NotifUsecaseMock{}
 
-	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, NotifProducer, EmailProducer, S3Client, EmailSender, UserCache, NotifUsecase)
+	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, NotifProducer, EmailProducer, EmailSender, UserCache, NotifUsecase)
 
 	require.NotEmpty(t, u)
 }

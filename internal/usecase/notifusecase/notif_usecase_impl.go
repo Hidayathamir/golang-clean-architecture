@@ -53,7 +53,7 @@ func (u *NotifUsecaseImpl) createAndPush(ctx context.Context, req dto.NotifyRequ
 	res.IsRead = notification.IsRead
 	res.CreatedAt = notification.CreatedAt
 	ctxtx.AfterCommit(ctx, func() {
-		if err := u.NotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
+		if err := u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
 			// Post-commit: the row is durable; a push failure must never
 			// surface (returning it would redeliver under a new dedupe
 			// scope and duplicate the row). Log-only per decision §7 Q3.
@@ -346,7 +346,7 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 			CreatedAt: notification.CreatedAt,
 		}
 		ctxtx.AfterCommit(ctx, func() {
-			if err := u.NotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
+			if err := u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
 				// Log-only, same post-commit rule as createAndPush.
 				logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("mention notification publish failed after commit")
 				return
@@ -451,7 +451,7 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 			IsRead:    notification.IsRead,
 			CreatedAt: notification.CreatedAt,
 		}
-		err = u.NotificationPublisher.Publish(ctx, notification.UserID, res)
+		err = u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res)
 		if err != nil {
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 		}

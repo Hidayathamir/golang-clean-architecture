@@ -24,12 +24,12 @@ type NotifUsecase interface {
 var _ NotifUsecase = &NotifUsecaseImpl{}
 
 type NotifUsecaseImpl struct {
-	Config                 *config.Config
-	DB                     *gorm.DB
-	NotificationRepository repository.NotificationRepository
-	UserRepository         repository.UserRepository
-	NotificationPublisher  cache.NotificationPublisher
-	ImageRepository        repository.ImageRepository
+	Config                     *config.Config
+	DB                         *gorm.DB
+	NotificationRepository     repository.NotificationRepository
+	UserRepository             repository.UserRepository
+	NotifNotificationPublisher cache.NotifNotificationPublisher
+	ImageRepository            repository.ImageRepository
 }
 
 func NewNotifUsecase(
@@ -37,15 +37,15 @@ func NewNotifUsecase(
 	DB *gorm.DB,
 	notificationRepository repository.NotificationRepository,
 	userRepository repository.UserRepository,
-	notificationPublisher cache.NotificationPublisher,
+	notifNotificationPublisher cache.NotifNotificationPublisher,
 	imageRepository repository.ImageRepository,
 ) *NotifUsecaseImpl {
 	return &NotifUsecaseImpl{
-		Config:                 Cfg,
-		DB:                     DB,
-		NotificationRepository: notificationRepository,
-		UserRepository:         userRepository,
-		NotificationPublisher:  notificationPublisher,
-		ImageRepository:        imageRepository,
+		Config:                     Cfg,
+		DB:                         DB,
+		NotificationRepository:     notificationRepository,
+		UserRepository:             userRepository,
+		NotifNotificationPublisher: notifNotificationPublisher,
+		ImageRepository:            imageRepository,
 	}
 }

@@ -98,12 +98,12 @@ func TestChatUsecaseImpl_Send_Success(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	chatRepository := &mock.ChatRepositoryMock{}
 	userRepository := &mock.UserRepositoryMock{}
-	publisher := &mock.NotificationPublisherMock{}
+	publisher := &mock.ChatNotificationPublisherMock{}
 	u := &chatusecase.ChatUsecaseImpl{
-		DB:                    gormDB,
-		ChatRepository:        chatRepository,
-		UserRepository:        userRepository,
-		NotificationPublisher: publisher,
+		DB:                        gormDB,
+		ChatRepository:            chatRepository,
+		UserRepository:            userRepository,
+		ChatNotificationPublisher: publisher,
 	}
 	userRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
 		user.ID = id
@@ -134,10 +134,10 @@ func TestChatUsecaseImpl_Send_Success(t *testing.T) {
 func TestChatUsecaseImpl_Send_SelfFails(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	u := &chatusecase.ChatUsecaseImpl{
-		DB:                    gormDB,
-		ChatRepository:        &mock.ChatRepositoryMock{},
-		UserRepository:        &mock.UserRepositoryMock{},
-		NotificationPublisher: &mock.NotificationPublisherMock{},
+		DB:                        gormDB,
+		ChatRepository:            &mock.ChatRepositoryMock{},
+		UserRepository:            &mock.UserRepositoryMock{},
+		ChatNotificationPublisher: &mock.ChatNotificationPublisherMock{},
 	}
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
 	_, err := u.Send(ctx, dto.SendChatRequest{RecipientID: 7, Content: "hi"})

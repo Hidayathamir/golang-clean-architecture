@@ -24,16 +24,16 @@ import (
 func TestStoryUsecaseImpl_Create_Success(t *testing.T) {
 	cfg := config.NewConfig()
 	storyRepository := &mock.StoryRepositoryMock{}
-	s3Client := &mock.S3ClientMock{}
+	storyStorage := &mock.StoryStorageMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
 		Cfg:             cfg,
 		StoryRepository: storyRepository,
-		S3Client:        s3Client,
+		StoryStorage:    storyStorage,
 	}
 
 	var existsReq dto.S3ObjectExistsRequest
-	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	storyStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		existsReq = req
 		return dto.S3ObjectExistsResponse{Exists: true, Size: 1024}, nil
 	}
@@ -83,14 +83,14 @@ func TestStoryUsecaseImpl_Create_Fail_KeyNotOwnedByCaller(t *testing.T) {
 }
 
 func TestStoryUsecaseImpl_Create_Fail_ObjectMissingInStorage(t *testing.T) {
-	s3Client := &mock.S3ClientMock{}
-	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	storyStorage := &mock.StoryStorageMock{}
+	storyStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: false}, nil
 	}
 
 	u := &storyusecase.StoryUsecaseImpl{
-		Cfg:      config.NewConfig(),
-		S3Client: s3Client,
+		Cfg:          config.NewConfig(),
+		StoryStorage: storyStorage,
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
@@ -102,8 +102,8 @@ func TestStoryUsecaseImpl_Create_Fail_ObjectMissingInStorage(t *testing.T) {
 }
 
 func TestStoryUsecaseImpl_Create_Fail_Repository(t *testing.T) {
-	s3Client := &mock.S3ClientMock{}
-	s3Client.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+	storyStorage := &mock.StoryStorageMock{}
+	storyStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true, Size: 10}, nil
 	}
 	storyRepository := &mock.StoryRepositoryMock{}
@@ -114,7 +114,7 @@ func TestStoryUsecaseImpl_Create_Fail_Repository(t *testing.T) {
 	u := &storyusecase.StoryUsecaseImpl{
 		Cfg:             config.NewConfig(),
 		StoryRepository: storyRepository,
-		S3Client:        s3Client,
+		StoryStorage:    storyStorage,
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
@@ -127,14 +127,14 @@ func TestStoryUsecaseImpl_Create_Fail_Repository(t *testing.T) {
 func TestStoryUsecaseImpl_Delete_Success(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	storyRepository := &mock.StoryRepositoryMock{}
-	s3Client := &mock.S3ClientMock{}
+	storyStorage := &mock.StoryStorageMock{}
 	cfg := config.NewConfig()
 
 	u := &storyusecase.StoryUsecaseImpl{
 		Cfg:             cfg,
 		DB:              gormDB,
 		StoryRepository: storyRepository,
-		S3Client:        s3Client,
+		StoryStorage:    storyStorage,
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
@@ -153,7 +153,7 @@ func TestStoryUsecaseImpl_Delete_Success(t *testing.T) {
 	}
 
 	var deletedKey string
-	s3Client.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
+	storyStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
 		deletedKey = req.Key
 		return dto.S3DeleteObjectResponse{Deleted: true}, nil
 	}
@@ -205,13 +205,13 @@ func TestStoryUsecaseImpl_Delete_Fail_NotOwner(t *testing.T) {
 func TestStoryUsecaseImpl_Delete_Fail_DeleteObject(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	storyRepository := &mock.StoryRepositoryMock{}
-	s3Client := &mock.S3ClientMock{}
+	storyStorage := &mock.StoryStorageMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
 		Cfg:             config.NewConfig(),
 		DB:              gormDB,
 		StoryRepository: storyRepository,
-		S3Client:        s3Client,
+		StoryStorage:    storyStorage,
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
@@ -223,7 +223,7 @@ func TestStoryUsecaseImpl_Delete_Fail_DeleteObject(t *testing.T) {
 	storyRepository.DeleteByIDFunc = func(ctx context.Context, db *gorm.DB, story *entity.Story) error {
 		return nil
 	}
-	s3Client.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
+	storyStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
 		return dto.S3DeleteObjectResponse{}, errors.New("s3 delete failed")
 	}
 
