@@ -35,7 +35,9 @@ func countLikeNotifications(userID int64) int {
 
 func countDedupeRows(key string) int {
 	var c int64
-	_ = db.Model(&entity.MessageIdempotency{}).Where("idempotency_key = ?", key).Count(&c).Error
+	// Scope to the notify consumer group: the batch-count consumer also
+	// dedupes the same topic and treats a missing image as a skip-success.
+	_ = db.Model(&entity.MessageIdempotency{}).Where("idempotency_key = ? AND consumer_group = ?", key, "image.liked.notify-owner").Count(&c).Error
 	return int(c)
 }
 
