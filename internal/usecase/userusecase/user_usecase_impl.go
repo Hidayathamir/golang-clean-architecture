@@ -15,6 +15,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
@@ -49,7 +50,7 @@ func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIn
 	}
 
 	userStat := entity.UserStat{}
-	err := u.UserStatRepository.FindByUserID(ctx, u.DB, &userStat, v.UserID)
+	err := u.UserStatRepository.FindByUserID(ctx, ctxtx.DB(ctx, u.DB), &userStat, v.UserID)
 	if err != nil {
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
 	}
@@ -58,7 +59,7 @@ func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIn
 
 	if v.HasFollowerCount() {
 		followerList := entity.FollowList{}
-		err = u.FollowRepository.FindFollowersByFollowingID(ctx, u.DB, &followerList, v.UserID, time.Time{}, 0, -1)
+		err = u.FollowRepository.FindFollowersByFollowingID(ctx, ctxtx.DB(ctx, u.DB), &followerList, v.UserID, time.Time{}, 0, -1)
 		if err != nil {
 			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
 		}
@@ -67,7 +68,7 @@ func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIn
 
 	if v.HasFollowingCount() {
 		followingList := entity.FollowList{}
-		err = u.FollowRepository.FindFollowingsByFollowerID(ctx, u.DB, &followingList, v.UserID, time.Time{}, 0, -1)
+		err = u.FollowRepository.FindFollowingsByFollowerID(ctx, ctxtx.DB(ctx, u.DB), &followingList, v.UserID, time.Time{}, 0, -1)
 		if err != nil {
 			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
 		}
@@ -76,11 +77,11 @@ func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIn
 
 	switch {
 	case followerDelta != 0 && followingDelta != 0:
-		err = u.UserStatRepository.IncrementFollowerCountAndFollowingCountByID(ctx, u.DB, v.UserID, followerDelta, followingDelta)
+		err = u.UserStatRepository.IncrementFollowerCountAndFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followerDelta, followingDelta)
 	case followerDelta != 0:
-		err = u.UserStatRepository.IncrementFollowerCountByID(ctx, u.DB, v.UserID, followerDelta)
+		err = u.UserStatRepository.IncrementFollowerCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followerDelta)
 	case followingDelta != 0:
-		err = u.UserStatRepository.IncrementFollowingCountByID(ctx, u.DB, v.UserID, followingDelta)
+		err = u.UserStatRepository.IncrementFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followingDelta)
 	default:
 		return nil
 	}

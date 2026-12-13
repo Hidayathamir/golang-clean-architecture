@@ -14,6 +14,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/bucketname"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
@@ -30,7 +31,7 @@ func (u *ImageUsecaseImpl) BatchUpdateImageCommentCount(ctx context.Context, req
 	}
 
 	for _, v := range req.ImageIncreaseCommentCountList {
-		err = u.ImageRepository.IncrementCommentCountByID(ctx, u.DB, v.ImageID, v.Count)
+		err = u.ImageRepository.IncrementCommentCountByID(ctx, ctxtx.DB(ctx, u.DB), v.ImageID, v.Count)
 		if err != nil {
 			logkit.Logger.WithContext(ctx).WithError(err).WithField("v", v).Warn()
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).BatchUpdateImageCommentCount")
@@ -60,7 +61,7 @@ func (u *ImageUsecaseImpl) BatchUpdateImageLikeCount(ctx context.Context, req dt
 
 func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64) error {
 	image := entity.Image{}
-	err := u.ImageRepository.FindByID(ctx, u.DB, &image, imageID)
+	err := u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &image, imageID)
 	if err != nil {
 		if errkit.GetHTTPError(err).HTTPCode == http.StatusNotFound {
 			logkit.Logger.WithContext(ctx).WithField("image_id", imageID).Warn("image not found, skip like count reconcile")
@@ -70,7 +71,7 @@ func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64
 	}
 
 	likeList := entity.LikeList{}
-	err = u.LikeRepository.FindByImageID(ctx, u.DB, &likeList, imageID, time.Time{}, 0, -1)
+	err = u.LikeRepository.FindByImageID(ctx, ctxtx.DB(ctx, u.DB), &likeList, imageID, time.Time{}, 0, -1)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
 	}
@@ -80,7 +81,7 @@ func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64
 		return nil
 	}
 
-	err = u.ImageRepository.IncrementLikeCountByID(ctx, u.DB, imageID, delta)
+	err = u.ImageRepository.IncrementLikeCountByID(ctx, ctxtx.DB(ctx, u.DB), imageID, delta)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
 	}
@@ -990,7 +991,7 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
 	}
 	userStat := entity.UserStat{}
-	err = u.UserStatRepository.FindByUserID(ctx, u.DB, &userStat, req.UserID)
+	err = u.UserStatRepository.FindByUserID(ctx, ctxtx.DB(ctx, u.DB), &userStat, req.UserID)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
 	}
@@ -999,7 +1000,7 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 		return nil
 	}
 	followList := entity.FollowList{}
-	err = u.FollowRepository.FindByFollowingID(ctx, u.DB, &followList, req.UserID)
+	err = u.FollowRepository.FindByFollowingID(ctx, ctxtx.DB(ctx, u.DB), &followList, req.UserID)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
 	}
@@ -1010,10 +1011,30 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 			Type:    entity.NotificationTypeNewPost,
 			ImageID: req.ImageID,
 		}
+		// One follower must not abort the rest: a returned error would
+		// redeliver the whole message and duplicate rows already sent.
+		if ctxtx.HasTx(ctx) {
+			// Inside the dedupe tx a failed statement aborts it (PG 25P02),
+			// so swallow-and-continue needs a savepoint per follower;
+			// rolled-back followers also drop their after-commit hooks.
+			spName := "notify_follower"
+			snap := ctxtx.HookCount(ctx)
+			if spErr := ctxtx.DB(ctx, u.DB).SavePoint(spName).Error; spErr != nil {
+				logkit.Logger.WithContext(ctx).WithError(spErr).WithField("follower_id", followList[i].FollowerID).Warn("notify follower savepoint failed, continuing fan-out")
+				continue
+			}
+			if err = u.NotifUsecase.Notify(ctx, notifReq); err != nil {
+				if rbErr := ctxtx.DB(ctx, u.DB).RollbackTo(spName).Error; rbErr != nil {
+					logkit.Logger.WithContext(ctx).WithError(rbErr).WithField("follower_id", followList[i].FollowerID).Warn("notify follower rollback to savepoint failed")
+				}
+				ctxtx.TruncateHooks(ctx, snap)
+				logkit.Logger.WithContext(ctx).WithError(err).WithField("follower_id", followList[i].FollowerID).Warn("notify follower failed, continuing fan-out")
+				continue
+			}
+			continue
+		}
 		err = u.NotifUsecase.Notify(ctx, notifReq)
 		if err != nil {
-			// One follower must not abort the rest: a returned error would
-			// redeliver the whole message and duplicate rows already sent.
 			logkit.Logger.WithContext(ctx).WithError(err).WithField("follower_id", followList[i].FollowerID).Warn("notify follower failed, continuing fan-out")
 			continue
 		}
@@ -1028,7 +1049,7 @@ func (u *ImageUsecaseImpl) NotifyUserImageCommented(ctx context.Context, req dto
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyUserImageCommented")
 	}
 	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ImageID)
+	err = u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &image, req.ImageID)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyUserImageCommented")
 	}
@@ -1052,7 +1073,7 @@ func (u *ImageUsecaseImpl) NotifyUserImageLiked(ctx context.Context, req dto.Not
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyUserImageLiked")
 	}
 	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ImageID)
+	err = u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &image, req.ImageID)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyUserImageLiked")
 	}

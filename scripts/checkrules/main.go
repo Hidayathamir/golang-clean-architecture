@@ -121,6 +121,7 @@ func main() {
 	violations = append(violations, checkComments()...)
 	violations = append(violations, checkMigrationPath()...)
 	violations = append(violations, checkLayerImports()...)
+	violations = append(violations, checkTxScopedDB()...)
 
 	if len(violations) > 0 {
 		fmt.Fprintln(os.Stderr, "❌ check-rules failed:")
@@ -596,8 +597,10 @@ var routeFile *ast.File
 // Elasticsearch upsert that converges under repeated writes). Any new unwrapped
 // consumer fails the check until it is either wrapped or added here.
 var idempotencyAllowlist = map[string]bool{
-	"ImageUploadedSyncSearch":      true,
-	"ImageUploadedSyncSearchRetry": true,
+	"ImageUploadedSyncSearch":         true,
+	"ImageUploadedSyncSearchRetry":    true,
+	"ImageDeletedCleanupStorage":      true,
+	"ImageDeletedCleanupStorageRetry": true,
 }
 
 // consumeEventFns are the loop functions whose handler argument must be wrapped.
@@ -718,9 +721,73 @@ func enclosingBlock(call *ast.CallExpr) *ast.BlockStmt {
 	return best
 }
 
+// txScopedDBMethods lists the usecase methods that must resolve the DB via
+// ctxtx.DB(ctx, u.DB) so their writes join the de-dup transaction. A bare u.DB
+// there silently runs outside that transaction and reintroduces the loss the
+// transactional wrapper removed.
+var txScopedDBMethods = map[string][]string{
+	"internal/usecase/notifusecase/notif_usecase_impl.go": {"createAndPush", "SyncMentions"},
+	"internal/usecase/imageusecase/image_usecase_impl.go": {"NotifyFollowerOnUpload", "reconcileLikeCount", "BatchUpdateImageCommentCount"},
+	"internal/usecase/userusecase/user_usecase_impl.go":   {"reconcileFollowStats"},
+}
+
+// checkTxScopedDB bans a bare u.DB inside the methods in txScopedDBMethods:
+// every occurrence must be the fallback argument of ctxtx.DB(ctx, u.DB).
+func checkTxScopedDB() []string {
+	var violations []string
+	for path, methods := range txScopedDBMethods {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			violations = append(violations, fmt.Sprintf("read %s: %v", path, err))
+			continue
+		}
+		lines := strings.Split(string(data), "\n")
+		for _, method := range methods {
+			start, end := funcSpan(lines, method)
+			if start < 0 {
+				violations = append(violations, fmt.Sprintf("%s: method %s not found", path, method))
+				continue
+			}
+			for i := start; i < end && i < len(lines); i++ {
+				// Drop the allowed ctxtx.DB(ctx, u.DB) form before testing, so
+				// any u.DB left over is a bare resolve outside the tx context.
+				line := strings.ReplaceAll(lines[i], "ctxtx.DB(ctx, u.DB)", "")
+				if strings.Contains(line, "u.DB") {
+					violations = append(violations, fmt.Sprintf(
+						"%s:%d %s uses bare u.DB; resolve via ctxtx.DB(ctx, u.DB) so the write joins the de-dup tx", path, i+1, method))
+				}
+			}
+		}
+	}
+	return violations
+}
+
+// funcSpan returns the half-open line span [start, end) of the func declaration
+// named name, bounded by the next top-level func or EOF.
+func funcSpan(lines []string, name string) (int, int) {
+	start := -1
+	for i, line := range lines {
+		if strings.HasPrefix(line, "func ") && strings.Contains(line, ") "+name+"(") {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return -1, -1
+	}
+	end := len(lines)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "func ") {
+			end = i
+			break
+		}
+	}
+	return start, end
+}
+
 // isIdempotencyWrapperName reports whether a function name is a de-dup wrapper.
 func isIdempotencyWrapperName(name string) bool {
-	return name == "IdempotencyHandlerSingle" || name == "IdempotencyHandlerBatch"
+	return name == "IdempotencyHandlerSingle" || name == "IdempotencyHandlerBatch" || name == "IdempotencyHandlerSinglePostInsert"
 }
 
 // calleeName returns the final identifier of a call's function expression,

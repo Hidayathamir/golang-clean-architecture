@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
@@ -34,12 +35,12 @@ func (u *NotifUsecaseImpl) createAndPush(ctx context.Context, req dto.NotifyRequ
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).createAndPush")
 	}
-	err := u.NotificationRepository.Create(ctx, u.DB, &notification)
+	err := u.NotificationRepository.Create(ctx, ctxtx.DB(ctx, u.DB), &notification)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).createAndPush")
 	}
 	actor := entity.User{}
-	err = u.UserRepository.FindByID(ctx, u.DB, &actor, req.ActorID)
+	err = u.UserRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &actor, req.ActorID)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).createAndPush")
 	}
@@ -51,11 +52,16 @@ func (u *NotifUsecaseImpl) createAndPush(ctx context.Context, req dto.NotifyRequ
 	res.ImageID = notification.ImageID
 	res.IsRead = notification.IsRead
 	res.CreatedAt = notification.CreatedAt
-	err = u.NotificationPublisher.Publish(ctx, notification.UserID, res)
-	if err != nil {
-		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).createAndPush")
-	}
-	logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("notification published")
+	ctxtx.AfterCommit(ctx, func() {
+		if err := u.NotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
+			// Post-commit: the row is durable; a push failure must never
+			// surface (returning it would redeliver under a new dedupe
+			// scope and duplicate the row). Log-only per decision §7 Q3.
+			logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("notification publish failed after commit")
+			return
+		}
+		logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("notification published")
+	})
 	return nil
 }
 
@@ -292,12 +298,12 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 
 	desired := mentionedUserIDs(req.UserIDs, req.ActorID)
 
-	existing, err := u.NotificationRepository.FindMentionedUserIDsBySource(ctx, u.DB, req.SourceType, req.SourceID)
+	existing, err := u.NotificationRepository.FindMentionedUserIDsBySource(ctx, ctxtx.DB(ctx, u.DB), req.SourceType, req.SourceID)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncMentions")
 	}
 
-	err = u.NotificationRepository.DeleteMentionsExceptUsers(ctx, u.DB, req.SourceType, req.SourceID, desired)
+	err = u.NotificationRepository.DeleteMentionsExceptUsers(ctx, ctxtx.DB(ctx, u.DB), req.SourceType, req.SourceID, desired)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncMentions")
 	}
@@ -308,7 +314,7 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 	}
 
 	actor := entity.User{}
-	err = u.UserRepository.FindByID(ctx, u.DB, &actor, req.ActorID)
+	err = u.UserRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &actor, req.ActorID)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncMentions")
 	}
@@ -322,7 +328,7 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 			SourceType: req.SourceType,
 			SourceID:   req.SourceID,
 		}
-		inserted, err := u.NotificationRepository.CreateMentionIfAbsent(ctx, u.DB, &notification)
+		inserted, err := u.NotificationRepository.CreateMentionIfAbsent(ctx, ctxtx.DB(ctx, u.DB), &notification)
 		if err != nil {
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncMentions")
 		}
@@ -339,11 +345,14 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 			IsRead:    notification.IsRead,
 			CreatedAt: notification.CreatedAt,
 		}
-		err = u.NotificationPublisher.Publish(ctx, notification.UserID, res)
-		if err != nil {
-			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncMentions")
-		}
-		logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("mention notification published")
+		ctxtx.AfterCommit(ctx, func() {
+			if err := u.NotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
+				// Log-only, same post-commit rule as createAndPush.
+				logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("mention notification publish failed after commit")
+				return
+			}
+			logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("mention notification published")
+		})
 	}
 
 	return nil
