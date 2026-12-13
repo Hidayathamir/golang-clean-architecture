@@ -12,14 +12,15 @@ import (
 
 // countNewPostRows counts persisted new_post rows for one follower/author
 // pair (all images when imageID is 0).
-func countNewPostRows(followerID, actorID, imageID int64) int64 {
+func countNewPostRows(t *testing.T, followerID, actorID, imageID int64) int64 {
+	t.Helper()
 	var n int64
 	q := db.Unscoped().Model(&entity.Notification{}).
 		Where("user_id = ? AND actor_id = ? AND type = ?", followerID, actorID, entity.NotificationTypeNewPost)
 	if imageID != 0 {
 		q = q.Where("image_id = ?", imageID)
 	}
-	require.Nil(nil, q.Count(&n).Error)
+	require.NoError(t, q.Count(&n).Error)
 	return n
 }
 
@@ -90,7 +91,7 @@ func TestNormalAuthorFanoutRow(t *testing.T) {
 	waitConsumerProcessed(t, before)
 
 	// The row must exist in the DB (push-on-write regression proof).
-	require.Equal(t, int64(1), countNewPostRows(follower.ID, author.ID, imageID))
+	require.Equal(t, int64(1), countNewPostRows(t, follower.ID, author.ID, imageID))
 
 	list := listNotifications(t, followerToken, 10)
 	item := findNotification(list, imageID)
@@ -117,8 +118,8 @@ func TestCelebrityFanoutPullAndZeroRows(t *testing.T) {
 	waitConsumerProcessed(t, before)
 
 	// Write-skip proof: consumer ran, yet zero rows were persisted.
-	require.Zero(t, countNewPostRows(follower.ID, author.ID, imageID))
-	require.Zero(t, countNewPostRows(follower.ID, author.ID, 0))
+	require.Zero(t, countNewPostRows(t, follower.ID, author.ID, imageID))
+	require.Zero(t, countNewPostRows(t, follower.ID, author.ID, 0))
 
 	// Read-pull proof: the post still surfaces in the follower list.
 	eventually(t, func() bool {
@@ -147,7 +148,7 @@ func TestCelebrityMarkReadFlow(t *testing.T) {
 	imageID1 := uploadImageWithCaption(t, authorToken, "Celebrity post one")
 	before := time.Now().Add(-time.Minute)
 	waitConsumerProcessed(t, before)
-	require.Zero(t, countNewPostRows(follower.ID, author.ID, imageID1))
+	require.Zero(t, countNewPostRows(t, follower.ID, author.ID, imageID1))
 
 	// Mark the pull item read via its synthetic id.
 	markNotificationRead(t, followerToken, -imageID1)
@@ -160,9 +161,10 @@ func TestCelebrityMarkReadFlow(t *testing.T) {
 
 	// A second post is unread again; the first stays read. Ensure distinct
 	// timestamps so the watermark comparison is strict.
+	before = time.Now()
 	imageID2 := uploadImageWithCaption(t, authorToken, "Celebrity post two")
 	waitConsumerProcessed(t, before)
-	require.Zero(t, countNewPostRows(follower.ID, author.ID, imageID2))
+	require.Zero(t, countNewPostRows(t, follower.ID, author.ID, imageID2))
 
 	eventually(t, func() bool {
 		item := findNotification(listNotifications(t, followerToken, 10), imageID2)
@@ -176,5 +178,5 @@ func TestCelebrityMarkReadFlow(t *testing.T) {
 	item2 := findNotification(listNotifications(t, followerToken, 10), imageID2)
 	require.NotNil(t, item2)
 	require.True(t, item2.IsRead)
-	require.Zero(t, countNewPostRows(follower.ID, author.ID, 0))
+	require.Zero(t, countNewPostRows(t, follower.ID, author.ID, 0))
 }
