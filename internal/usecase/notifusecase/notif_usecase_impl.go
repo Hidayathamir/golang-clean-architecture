@@ -54,9 +54,9 @@ func (u *NotifUsecaseImpl) createAndPush(ctx context.Context, req dto.NotifyRequ
 	res.CreatedAt = notification.CreatedAt
 	ctxtx.AfterCommit(ctx, func() {
 		if err := u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
-			// Post-commit: the row is durable; a push failure must never
-			// surface (returning it would redeliver under a new dedupe
-			// scope and duplicate the row). Log-only per decision §7 Q3.
+			// The reason a post-commit push failure must never surface is because
+			// the row is durable; returning the error would redeliver under a new
+			// dedupe scope and duplicate the row. Log-only per decision \u00a77 Q3.
 			logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("notification publish failed after commit")
 			return
 		}
@@ -347,7 +347,8 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 		}
 		ctxtx.AfterCommit(ctx, func() {
 			if err := u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
-				// Log-only, same post-commit rule as createAndPush.
+				// The reason this publish failure is log-only is because it follows
+				// the same post-commit rule as createAndPush.
 				logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("mention notification publish failed after commit")
 				return
 			}

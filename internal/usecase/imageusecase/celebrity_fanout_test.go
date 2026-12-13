@@ -21,7 +21,8 @@ import (
 func celebrityStatRepo(count int) *mock.UserStatRepositoryMock {
 	return &mock.UserStatRepositoryMock{
 		FindByUserIDFunc: func(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
-			// follower count source only; author asserted by callers
+			// The reason only follower count is set here is because this fake is
+			// the follower count source only; the author is asserted by callers.
 			*userStat = entity.UserStat{UserID: userID, FollowerCount: count}
 			return nil
 		},
@@ -108,8 +109,10 @@ func TestImageUsecaseImpl_NotifyFollowerOnUpload_OneFollowerFailureDoesNotAbort(
 	require.Equal(t, []int64{7, 8, 9}, attempted)
 }
 
-// In-tx fan-out: a follower Notify error rolls back to its savepoint and
-// truncates that follower's after-commit hooks; survivors still notify.
+// TestImageUsecaseImpl_NotifyFollowerOnUpload_TxPoisonFollowerRollsBackToSavepoint
+// proves in-tx fan-out: a follower Notify error rolls back to its
+// savepoint and truncates that follower's after-commit hooks, while
+// survivors still notify.
 func TestImageUsecaseImpl_NotifyFollowerOnUpload_TxPoisonFollowerRollsBackToSavepoint(t *testing.T) {
 	gormDB, sqlMock := newFakeDB(t)
 	followRepository := &mock.FollowRepositoryMock{}
@@ -126,8 +129,9 @@ func TestImageUsecaseImpl_NotifyFollowerOnUpload_TxPoisonFollowerRollsBackToSave
 	notifUsecase := &mock.NotifUsecaseMock{
 		NotifyFunc: func(ctx context.Context, req dto.NotifyRequest) error {
 			attempted = append(attempted, req.UserID)
-			// Mimic notifusecase: register a post-commit publish hook per
-			// follower, including the poisoned one.
+			// The reason a post-commit publish hook is registered per follower is
+			// because the fake mimics notifusecase, including for the poisoned
+			// follower.
 			ctxtx.AfterCommit(ctx, func() {})
 			if req.UserID == 8 {
 				return errors.New("boom")

@@ -15,7 +15,8 @@ import (
 )
 
 func (p *NotifProducerImpl) SendNotif(ctx context.Context, db *gorm.DB, event *dto.NotifEvent) error {
-	// Key by recipient user: a user's notifications keep their order.
+	// The reason the key is the recipient user is because a user's
+	// notifications then keep their order.
 	err := p.send(ctx, db, topic.Notif, event, strconv.FormatInt(event.UserID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*NotifProducerImpl).SendNotif")

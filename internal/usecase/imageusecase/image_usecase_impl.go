@@ -1011,12 +1011,14 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 			Type:    entity.NotificationTypeNewPost,
 			ImageID: req.ImageID,
 		}
-		// One follower must not abort the rest: a returned error would
-		// redeliver the whole message and duplicate rows already sent.
+		// The reason one follower must not abort the rest is because a
+		// returned error would redeliver the whole message and duplicate
+		// rows already sent.
 		if ctxtx.HasTx(ctx) {
-			// Inside the dedupe tx a failed statement aborts it (PG 25P02),
-			// so swallow-and-continue needs a savepoint per follower;
-			// rolled-back followers also drop their after-commit hooks.
+			// The reason swallow-and-continue uses a savepoint per follower is
+			// because inside the dedupe tx a failed statement aborts it
+			// (PG 25P02), and rolled-back followers also drop their after-commit
+			// hooks.
 			spName := "notify_follower"
 			snap := ctxtx.HookCount(ctx)
 			if spErr := ctxtx.DB(ctx, u.DB).SavePoint(spName).Error; spErr != nil {

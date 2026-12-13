@@ -15,7 +15,8 @@ import (
 )
 
 func (p *ImageProducerImpl) SendImageUploaded(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error {
-	// Key by image id: upload events for one image stay on one partition.
+	// The reason the key is the image id is because upload events for one
+	// image then stay on one partition.
 	err := p.send(ctx, db, topic.ImageUploaded, event, strconv.FormatInt(event.ID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*ImageProducerImpl).SendImageUploaded")
@@ -24,9 +25,10 @@ func (p *ImageProducerImpl) SendImageUploaded(ctx context.Context, db *gorm.DB, 
 }
 
 func (p *ImageProducerImpl) SendImageLiked(ctx context.Context, db *gorm.DB, event *dto.ImageLikedEvent) error {
-	// Key by image id, the aggregate the batch consumer sums counts over.
-	// Event ID is unusable: unlike events carry ID 0 and would all pin to
-	// one partition, and like-row ids scatter one image across partitions.
+	// The reason the key is the image id is because the batch consumer
+	// sums counts over the image aggregate. The reason the event ID is not
+	// used is because unlike events carry ID 0 and would all pin to one
+	// partition, and like-row ids scatter one image across partitions.
 	err := p.send(ctx, db, topic.ImageLiked, event, strconv.FormatInt(event.ImageID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*ImageProducerImpl).SendImageLiked")
@@ -35,7 +37,8 @@ func (p *ImageProducerImpl) SendImageLiked(ctx context.Context, db *gorm.DB, eve
 }
 
 func (p *ImageProducerImpl) SendImageCommented(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error {
-	// Key by image id, the aggregate the batch consumer sums counts over.
+	// The reason the key is the image id is because the batch consumer
+	// sums counts over the image aggregate.
 	err := p.send(ctx, db, topic.ImageCommented, event, strconv.FormatInt(event.ImageID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*ImageProducerImpl).SendImageCommented")
@@ -44,7 +47,8 @@ func (p *ImageProducerImpl) SendImageCommented(ctx context.Context, db *gorm.DB,
 }
 
 func (p *ImageProducerImpl) SendImageDeleted(ctx context.Context, db *gorm.DB, event *dto.ImageDeletedEvent) error {
-	// Key by image id: delete cleanup for one image stays ordered.
+	// The reason the key is the image id is because delete cleanup for one
+	// image then stays ordered.
 	err := p.send(ctx, db, topic.ImageDeleted, event, strconv.FormatInt(event.ID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*ImageProducerImpl).SendImageDeleted")
@@ -53,9 +57,10 @@ func (p *ImageProducerImpl) SendImageDeleted(ctx context.Context, db *gorm.DB, e
 }
 
 func (p *ImageProducerImpl) SendMentionSync(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
-	// Key by source: the consumer re-reads current text, so delivery order
-	// does not matter, but same-source syncs serialize for free. SourceType
-	// is part of the key because ids overlap across source types.
+	// The reason the key is the source is because the consumer re-reads
+	// current text, so delivery order does not matter, but same-source
+	// syncs then serialize for free. The reason SourceType is part of the
+	// key is because ids overlap across source types.
 	err := p.send(ctx, db, topic.Mention, event, event.SourceType+":"+strconv.FormatInt(event.SourceID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*ImageProducerImpl).SendMentionSync")

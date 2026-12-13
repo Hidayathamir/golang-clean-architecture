@@ -55,7 +55,9 @@ func newCelebNotif(t *testing.T, watermark *time.Time, rows entity.NotificationL
 }
 
 func TestNotifUsecaseImpl_List_IncludesCelebrityPullMergedSorted(t *testing.T) {
-	seenAt := celebBase.Add(90 * time.Minute) // between pull images 8 and 9
+	// The reason the watermark is 90 minutes after the base is because
+	// it sits between pull images 8 and 9.
+	seenAt := celebBase.Add(90 * time.Minute)
 	u, _, _, _ := newCelebNotif(t, &seenAt,
 		entity.NotificationList{{ID: 50, UserID: 7, ActorID: 4, Type: entity.NotificationTypeLike, ImageID: 10, CreatedAt: celebBase.Add(2 * time.Hour)}},
 		entity.ImageList{
@@ -95,7 +97,8 @@ func TestNotifUsecaseImpl_List_PaginationAcrossSources(t *testing.T) {
 	require.True(t, hasCursor)
 	require.Equal(t, int64(50), cursor.ID, "page 1 ends on a row, cursor stays positive")
 
-	// Page 2: row repo returns nothing new; pull repo returns the older post.
+	// The reason page 2 is asserted this way is because the row repo
+	// returns nothing new and the pull repo returns the older post.
 	u2, _, _, _ := newCelebNotif(t, nil, entity.NotificationList{},
 		entity.ImageList{{ID: 8, UserID: 99, CreatedAt: celebBase.Add(1 * time.Hour)}})
 	page2, err := u2.List(ctx, dto.NotificationsRequest{Page: dto.PageRequest{Limit: 2, Cursor: page1.NextCursor}})

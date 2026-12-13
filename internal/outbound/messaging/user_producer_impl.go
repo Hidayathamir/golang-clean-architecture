@@ -15,9 +15,10 @@ import (
 )
 
 func (p *UserProducerImpl) SendUserFollowed(ctx context.Context, db *gorm.DB, event *dto.UserFollowedEvent) error {
-	// Key by the followed user, the user whose follower count and follow
-	// notification this event changes. Event ID is unusable: unfollow
-	// events carry ID 0 and would all pin to one partition.
+	// The reason the key is the followed user is because that user is
+	// whose follower count and follow notification this event changes.
+	// The reason the event ID is not used is because unfollow events carry
+	// ID 0 and would all pin to one partition.
 	err := p.send(ctx, db, topic.UserFollowed, event, strconv.FormatInt(event.FollowingID, 10))
 	if err != nil {
 		return errkit.AddFuncName(err, "messaging.(*UserProducerImpl).SendUserFollowed")

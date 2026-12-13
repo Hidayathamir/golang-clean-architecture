@@ -162,10 +162,9 @@ Every outbound interface belongs to one domain: `ImageStorage`, `UserRepository`
 Two comment jobs. Mixing them is what caused the boilerplate problem.
 
 - **Doc comments** (on exported `func`/`type`/`var`/`const`, starting with the declaration name per godoc convention) describe the API contract.
-- **Inline/body comments** state a why in plain words (hazard, invariant, tradeoff). If it adds nothing, delete it.
-- **Banned form:** `The reason ... is because ...` — the forced prefix replaced the reason instead of stating it. The check rejects any inline group using it.
+- **Inline/body comments** must use the required form `The reason <choice> is because <hazard, invariant, or tradeoff>`. If it adds nothing, delete it.
 - **Tool directives are exempt** — `//go:generate`, `//go:build`, `//nolint`, swag `//@tag`.
-- **Enforced** via `make check-rules`: godoc convention above; banned prefix anywhere inline. No baseline.
+- **Enforced** via `make check-rules`: godoc convention above; every inline group must use the reason form. No baseline.
 - No section-header noise, no commented-out code.
 ---
 <!-- SYNC-RULES:END -->

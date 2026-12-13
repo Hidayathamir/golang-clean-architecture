@@ -23,7 +23,8 @@ func transactionalFake(t *testing.T, committed map[string]bool) *mock.Idempotenc
 		if committed[m.Key] {
 			return true, nil
 		}
-		// No commit on error or panic: fn must return nil first.
+		// The reason there is no commit on error or panic is because fn must
+		// return nil first.
 		if err := fn(context.Background()); err != nil {
 			return false, err
 		}

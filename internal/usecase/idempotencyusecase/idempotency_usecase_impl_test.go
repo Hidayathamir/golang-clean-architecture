@@ -246,8 +246,9 @@ func TestIdempotencyUsecaseImpl_RunDedupeTx_PanicRollsBack(t *testing.T) {
 		return true, nil
 	}
 
-	// NOTE: panic path is exercised via deferred rollback; the mock tx may
-	// not consume ExpectRollback on panic, so assert panic propagates only.
+	// The reason only panic propagation is asserted here is because the
+	// panic path is exercised via deferred rollback, and the mock tx may
+	// not consume ExpectRollback on panic.
 	assert.Panics(t, func() {
 		_, _ = f.Usecase.RunDedupeTx(context.Background(), dedupeMetaValue, func(ctx context.Context) error {
 			panic("handler boom")

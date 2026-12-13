@@ -45,7 +45,8 @@ func TestEmailProducer_SendVerificationEmail_SetsOutboxKey(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, captured, "outbox row must be inserted")
-	// Per-user key: verification mails for one user stay ordered/partitioned.
+	// The reason the per-user key is asserted is because verification
+	// mails for one user then stay ordered and partitioned.
 	assert.Equal(t, "11", captured.Key)
 }
 
@@ -72,8 +73,9 @@ func TestImageProducer_SetsOutboxKeyPerEvent(t *testing.T) {
 		{
 			name: "unlike carries no like id but still keys by image id",
 			send: func(p messaging.ImageProducer) error {
-				// Unlike builds the event without ID (imageusecase Unlike);
-				// keying by ID would pin every unlike to partition "0".
+				// The reason the key is not the event ID is because Unlike builds the
+				// event without ID (imageusecase Unlike), so keying by ID would pin
+				// every unlike to partition "0".
 				return p.SendImageLiked(context.Background(), nil, &dto.ImageLikedEvent{UserID: 5, ImageID: 21, Count: -1})
 			},
 			key: "21",
@@ -126,8 +128,9 @@ func TestUserProducer_SendUserFollowed_SetsOutboxKey(t *testing.T) {
 		},
 		{
 			name: "unfollow carries no follow id but still keys by following user",
-			// Unfollow builds the event without ID (userusecase Unfollow);
-			// keying by ID would pin every unfollow to partition "0".
+			// The reason the key is not the event ID is because Unfollow builds
+			// the event without ID (userusecase Unfollow), so keying by ID would
+			// pin every unfollow to partition "0".
 			event: &dto.UserFollowedEvent{FollowerID: 3, FollowingID: 9, Count: -1},
 			key:   "9",
 		},
@@ -152,6 +155,7 @@ func TestNotifProducer_SendNotif_SetsOutboxKey(t *testing.T) {
 	err := producer.SendNotif(context.Background(), nil, &dto.NotifEvent{UserID: 31, Message: "hello"})
 	require.NoError(t, err)
 	require.NotNil(t, captured, "outbox row must be inserted")
-	// Recipient key: a user's notifications stay on one partition, in order.
+	// The reason the recipient key is asserted is because a user's
+	// notifications then stay on one partition, in order.
 	assert.Equal(t, "31", captured.Key)
 }

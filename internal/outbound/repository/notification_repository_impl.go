@@ -39,8 +39,8 @@ func (r *NotificationRepositoryImpl) FindByUserID(ctx context.Context, db *gorm.
 		whereKeyset, argCreatedAt, argID := column.KeysetBefore(cursorCreatedAt, cursorID)
 		query = query.Where(whereKeyset, argCreatedAt, argID)
 	} else if cursorID < 0 {
-		// Page ended on a celebrity item: rows at that timestamp were
-		// already emitted (they sort first), so only older rows remain.
+		// The reason only older rows remain after a celebrity page is because
+		// rows at that timestamp were already emitted (they sort first).
 		whereTs, argTs := column.CreatedAt.Lt(cursorCreatedAt)
 		query = query.Where(whereTs, argTs)
 	}

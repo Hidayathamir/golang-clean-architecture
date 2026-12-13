@@ -18,9 +18,10 @@ import (
 func TestIdempotencyCrashAfterDedupeInsert_RedeliveryMustExecute(t *testing.T) {
 	committed := map[string]bool{}
 	usecase := transactionalFake(t, committed)
-	// The crash path needs RunDedupeTx to propagate the panic without
-	// committing; transactionalFake already has that shape. Restate it here
-	// so the crash semantics stay local to this test.
+	// The reason the transactional fake shape is restated here is because
+	// the crash path needs RunDedupeTx to propagate the panic without
+	// committing, and the restated shape keeps the crash semantics local
+	// to this test.
 	usecase.RunDedupeTxFunc = func(_ context.Context, m idempotencyusecase.Meta, fn func(ctx context.Context) error) (bool, error) {
 		if committed[m.Key] {
 			return true, nil

@@ -232,7 +232,9 @@ func TestNotifUsecaseImpl_SyncMentions_IgnoresSelf(t *testing.T) {
 	require.Empty(t, notificationRepository.CreateMentionIfAbsentCalls())
 }
 
-// With a tx in ctx, Publish is deferred until RunAfterCommitHooks (post-commit).
+// TestNotifUsecaseImpl_Notify_PublishDeferredUntilAfterCommit proves
+// that with a tx in ctx, Publish is deferred until
+// RunAfterCommitHooks (post-commit).
 func TestNotifUsecaseImpl_Notify_PublishDeferredUntilAfterCommit(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	notificationRepository := &mock.NotificationRepositoryMock{}
@@ -269,7 +271,8 @@ func TestNotifUsecaseImpl_Notify_PublishDeferredUntilAfterCommit(t *testing.T) {
 	require.Equal(t, int64(99), publisher.PublishCalls()[0].Notification.ID)
 }
 
-// Publish failure is log-only after commit: Notify still succeeds, with and
+// TestNotifUsecaseImpl_Notify_PublishFailureDoesNotFail proves publish
+// failure is log-only after commit: Notify still succeeds, with and
 // without a tx in ctx (immediate AfterCommit).
 func TestNotifUsecaseImpl_Notify_PublishFailureDoesNotFail(t *testing.T) {
 	gormDB, _ := newFakeDB(t)

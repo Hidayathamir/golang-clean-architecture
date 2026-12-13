@@ -147,9 +147,10 @@ func (r *ImageRepositoryImpl) FindCelebrityPostsForFollower(ctx context.Context,
 		Limit(limit)
 
 	if cursorID != 0 {
-		// Negative cursor ids encode celebrity items; translate to the
-		// positive image id. Positive ids mean the page ended on a row, so
-		// every image at that timestamp is still ahead on the pull stream.
+		// The reason negative cursor ids are translated is because they encode
+		// celebrity items, so they must become the positive image id. Positive
+		// ids mean the page ended on a row, so every image at that timestamp
+		// is still ahead on the pull stream.
 		if cursorID < 0 {
 			whereKeyset, argCreatedAt, argID := column.KeysetBefore(cursorCreatedAt, -cursorID)
 			query = query.Where(whereKeyset, argCreatedAt, argID)
