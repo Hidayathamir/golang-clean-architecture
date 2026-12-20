@@ -93,7 +93,7 @@ func getUserByUsername(t *testing.T, username string) *entity.User {
 func listNotifications(t *testing.T, token string, limit int) dto.NotificationsResponse {
 	t.Helper()
 
-	url := "http://127.0.0.1:3000/api/notifications?limit=" + strconv.Itoa(limit)
+	url := apiURL("/api/notifications?limit=") + strconv.Itoa(limit)
 
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	require.Nil(t, err)
@@ -139,7 +139,7 @@ func waitForNotification(t *testing.T, token, notificationType string) dto.Notif
 func getUnreadCount(t *testing.T, token string) int64 {
 	t.Helper()
 
-	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/notifications/_unread_count", nil)
+	req, err := http.NewRequest(http.MethodGet, apiURL("/api/notifications/_unread_count"), nil)
 	require.Nil(t, err)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", bearerToken(token))
@@ -182,7 +182,7 @@ func markNotificationRead(t *testing.T, token string, notificationID int64) {
 	bodyJson, err := json.Marshal(reqBody)
 	require.Nil(t, err)
 
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/notifications/_read", bytes.NewReader(bodyJson))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/notifications/_read"), bytes.NewReader(bodyJson))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -198,7 +198,7 @@ func markNotificationRead(t *testing.T, token string, notificationID int64) {
 func markAllNotificationsRead(t *testing.T, token string) {
 	t.Helper()
 
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/notifications/_read_all", nil)
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/notifications/_read_all"), nil)
 	require.Nil(t, err)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", bearerToken(token))

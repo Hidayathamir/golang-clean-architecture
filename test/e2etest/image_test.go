@@ -127,7 +127,7 @@ func TestLikeImage(t *testing.T) {
 	require.Nil(t, err)
 
 	// Send like request
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/images/_like", bytes.NewReader(bodyJson))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/images/_like"), bytes.NewReader(bodyJson))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", bearerToken(token))
@@ -164,7 +164,7 @@ func TestCommentImage(t *testing.T) {
 	require.Nil(t, err)
 
 	// Send comment request
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/images/_comment", bytes.NewReader(bodyJson))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/images/_comment"), bytes.NewReader(bodyJson))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", bearerToken(token))
@@ -198,7 +198,7 @@ func TestGetLikes(t *testing.T) {
 	}
 	bodyJson, err := json.Marshal(reqBody)
 	require.Nil(t, err)
-	reqLike, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/images/_like", bytes.NewReader(bodyJson))
+	reqLike, err := http.NewRequest(http.MethodPost, apiURL("/api/images/_like"), bytes.NewReader(bodyJson))
 	require.Nil(t, err)
 	reqLike.Header.Set("Content-Type", "application/json")
 	reqLike.Header.Set("Authorization", bearerToken(token))
@@ -207,7 +207,7 @@ func TestGetLikes(t *testing.T) {
 	require.Nil(t, resLike.Body.Close())
 
 	// Send get likes request
-	url := fmt.Sprintf("http://127.0.0.1:3000/api/images/%d/likes", imageID)
+	url := fmt.Sprintf("%s/api/images/%d/likes", e2eBaseURL(), imageID)
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	require.Nil(t, err)
 	req.Header.Set("Authorization", bearerToken(token))
@@ -243,7 +243,7 @@ func TestGetComments(t *testing.T) {
 	}
 	bodyJson, err := json.Marshal(reqBody)
 	require.Nil(t, err)
-	reqComm, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/images/_comment", bytes.NewReader(bodyJson))
+	reqComm, err := http.NewRequest(http.MethodPost, apiURL("/api/images/_comment"), bytes.NewReader(bodyJson))
 	require.Nil(t, err)
 	reqComm.Header.Set("Content-Type", "application/json")
 	reqComm.Header.Set("Authorization", bearerToken(token))
@@ -252,7 +252,7 @@ func TestGetComments(t *testing.T) {
 	require.Nil(t, resComm.Body.Close())
 
 	// Send get comments request
-	url := fmt.Sprintf("http://127.0.0.1:3000/api/images/%d/comments", imageID)
+	url := fmt.Sprintf("%s/api/images/%d/comments", e2eBaseURL(), imageID)
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	require.Nil(t, err)
 	req.Header.Set("Authorization", bearerToken(token))
@@ -292,7 +292,7 @@ func TestImageFlow(t *testing.T) {
 	bodyJsonFollow, err := json.Marshal(reqBodyFollow)
 	require.Nil(t, err)
 
-	reqFollow2, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/users/_follow", bytes.NewReader(bodyJsonFollow))
+	reqFollow2, err := http.NewRequest(http.MethodPost, apiURL("/api/users/_follow"), bytes.NewReader(bodyJsonFollow))
 	require.Nil(t, err)
 	reqFollow2.Header.Set("Content-Type", "application/json")
 	reqFollow2.Header.Set("Authorization", bearerToken(token2))
@@ -303,7 +303,7 @@ func TestImageFlow(t *testing.T) {
 	require.Equal(t, http.StatusOK, resFollow2.StatusCode)
 
 	// User 3 follows User 1
-	reqFollow3, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/users/_follow", bytes.NewReader(bodyJsonFollow))
+	reqFollow3, err := http.NewRequest(http.MethodPost, apiURL("/api/users/_follow"), bytes.NewReader(bodyJsonFollow))
 	require.Nil(t, err)
 	reqFollow3.Header.Set("Content-Type", "application/json")
 	reqFollow3.Header.Set("Authorization", bearerToken(token3))
@@ -335,7 +335,7 @@ func TestMultipleUsersCommentImage(t *testing.T) {
 	commentImage(t, tokenC, imageID, "Comment from C")
 
 	// Verify comments
-	url := fmt.Sprintf("http://127.0.0.1:3000/api/images/%d/comments", imageID)
+	url := fmt.Sprintf("%s/api/images/%d/comments", e2eBaseURL(), imageID)
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	require.Nil(t, err)
 	req.Header.Set("Authorization", bearerToken(tokenA))
@@ -371,7 +371,7 @@ func TestMultipleUsersLikeImage(t *testing.T) {
 	likeImage(t, tokenC, imageID)
 
 	// Verify likes
-	url := fmt.Sprintf("http://127.0.0.1:3000/api/images/%d/likes", imageID)
+	url := fmt.Sprintf("%s/api/images/%d/likes", e2eBaseURL(), imageID)
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	require.Nil(t, err)
 	req.Header.Set("Authorization", bearerToken(tokenA))

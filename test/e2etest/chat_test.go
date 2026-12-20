@@ -49,7 +49,7 @@ func sendChat(t *testing.T, token string, recipientID int64, content string) {
 	body, err := json.Marshal(reqBody)
 	require.Nil(t, err)
 
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/chats", bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/chats"), bytes.NewReader(body))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -64,7 +64,7 @@ func sendChat(t *testing.T, token string, recipientID int64, content string) {
 
 func listConversations(t *testing.T, token string) dto.ConversationsResponse {
 	t.Helper()
-	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/chats/conversations", nil)
+	req, err := http.NewRequest(http.MethodGet, apiURL("/api/chats/conversations"), nil)
 	require.Nil(t, err)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", bearerToken(token))
@@ -84,7 +84,7 @@ func listConversations(t *testing.T, token string) dto.ConversationsResponse {
 
 func getThread(t *testing.T, token string, peerID int64) dto.ThreadResponse {
 	t.Helper()
-	url := "http://127.0.0.1:3000/api/chats/" + strconv.FormatInt(peerID, 10)
+	url := apiURL("/api/chats/") + strconv.FormatInt(peerID, 10)
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	require.Nil(t, err)
 	req.Header.Set("Accept", "application/json")
@@ -108,7 +108,7 @@ func markChatRead(t *testing.T, token string, peerID int64) {
 	body, err := json.Marshal(dto.MarkChatReadRequest{PeerID: peerID})
 	require.Nil(t, err)
 
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/chats/_read", bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/chats/_read"), bytes.NewReader(body))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -123,7 +123,7 @@ func markChatRead(t *testing.T, token string, peerID int64) {
 
 func getUnreadChatCount(t *testing.T, token string) int64 {
 	t.Helper()
-	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1:3000/api/chats/_unread_count", nil)
+	req, err := http.NewRequest(http.MethodGet, apiURL("/api/chats/_unread_count"), nil)
 	require.Nil(t, err)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", bearerToken(token))

@@ -49,7 +49,7 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 		err = errkit.SetCode(errors.New("upload not found in storage"), http.StatusBadRequest)
 		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
 	}
-	if exists.Size > u.Cfg.GetImageMaxUploadBytes() {
+	if exists.Size > u.Cfg.GetEffectiveImageMaxUploadBytes() {
 		err := errors.New("uploaded object exceeds the maximum size")
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
@@ -57,7 +57,7 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 
 	story := entity.Story{
 		UserID:    userAuth.ID,
-		ImageURL:  s3key.ImageURL(u.Cfg.GetAWSBaseEndpoint(), req.Key),
+		ImageURL:  s3key.ImageURL(u.Cfg.GetAWSBrowserEndpoint(), req.Key),
 		ExpiresAt: time.Now().Add(storyTTL),
 	}
 
@@ -102,7 +102,7 @@ func (u *StoryUsecaseImpl) Delete(ctx context.Context, req dto.DeleteStoryReques
 
 		_, err = u.StoryStorage.DeleteObject(ctx, dto.S3DeleteObjectRequest{
 			Bucket: bucketname.Image,
-			Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSBaseEndpoint(), story.ImageURL),
+			Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSEndpoints(), story.ImageURL),
 		})
 		if err != nil {
 			return errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Delete")

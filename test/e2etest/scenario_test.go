@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const baseURL = "http://127.0.0.1:3000"
+var baseURL = e2eBaseURL()
 
 // getUserID looks up a user's id by username from the database.
 func getUserID(t *testing.T, username string) int64 {

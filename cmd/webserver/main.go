@@ -71,7 +71,7 @@ func main() {
 
 func runHTTPServer(cfg *config.Config, controllers *dependency_injection.Controllers, middlewares *dependency_injection.Middlewares) {
 	app := provider.NewFiber(cfg)
-	route.Setup(app, controllers, middlewares)
+	route.Setup(app, controllers, middlewares, cfg.GetAWSProxyEndpoint(), cfg.GetEffectiveImageMaxUploadBytes())
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()

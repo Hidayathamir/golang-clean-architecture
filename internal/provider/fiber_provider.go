@@ -7,11 +7,13 @@ import (
 )
 
 func NewFiber(cfg *config.Config) *fiber.App {
+	// The reason BodyLimit derives from the upload cap is because a fixed larger limit buffers oversized proxy bodies before the usecase limit applies.
+	bodyLimit := int(cfg.GetEffectiveImageMaxUploadBytes()) + 1024*1024
 	app := fiber.New(fiber.Config{
 		AppName:      cfg.GetAppName(),
 		ErrorHandler: response.NewErrorHandler(cfg),
 		Prefork:      cfg.GetWebPrefork(),
-		BodyLimit:    15 * 1024 * 1024,
+		BodyLimit:    bodyLimit,
 	})
 
 	return app

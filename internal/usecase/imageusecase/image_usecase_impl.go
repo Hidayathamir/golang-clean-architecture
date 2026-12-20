@@ -92,7 +92,7 @@ func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64
 func (u *ImageUsecaseImpl) CleanupDeletedImageStorage(ctx context.Context, req dto.CleanupDeletedImageStorageRequest) error {
 	s3DeleteReq := dto.S3DeleteObjectRequest{
 		Bucket: bucketname.Image,
-		Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSBaseEndpoint(), req.URL),
+		Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSEndpoints(), req.URL),
 	}
 
 	_, err := u.ImageStorage.DeleteObject(ctx, s3DeleteReq)
@@ -1459,7 +1459,7 @@ func (u *ImageUsecaseImpl) PresignUpload(ctx context.Context, req dto.PresignUpl
 		return dto.PresignUploadImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).PresignUpload")
 	}
 
-	if maxBytes := u.Cfg.GetImageMaxUploadBytes(); maxBytes > 0 && req.Size > maxBytes {
+	if req.Size > u.Cfg.GetEffectiveImageMaxUploadBytes() {
 		err := errors.New("declared upload size exceeds the maximum")
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.PresignUploadImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).PresignUpload")
@@ -1476,7 +1476,7 @@ func (u *ImageUsecaseImpl) PresignUpload(ctx context.Context, req dto.PresignUpl
 	res := dto.PresignUploadImageResponse{
 		UploadURL: presigned.UploadURL,
 		Key:       presigned.Key,
-		URL:       s3key.ImageURL(u.Cfg.GetAWSBaseEndpoint(), presigned.Key),
+		URL:       s3key.ImageURL(u.Cfg.GetAWSBrowserEndpoint(), presigned.Key),
 	}
 
 	return res, nil
@@ -1504,7 +1504,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 		err = errkit.SetCode(errors.New("upload not found in storage"), http.StatusBadRequest)
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 	}
-	if exists.Size > u.Cfg.GetImageMaxUploadBytes() {
+	if exists.Size > u.Cfg.GetEffectiveImageMaxUploadBytes() {
 		err := errors.New("uploaded object exceeds the maximum size")
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
@@ -1513,7 +1513,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	image := entity.Image{
 		UserID:  userAuth.ID,
 		Caption: req.Caption,
-		URL:     s3key.ImageURL(u.Cfg.GetAWSBaseEndpoint(), req.Key),
+		URL:     s3key.ImageURL(u.Cfg.GetAWSBrowserEndpoint(), req.Key),
 	}
 
 	tags := imageTagsFromRequest(req.TaggedUserIDs, req.Tags)

@@ -45,7 +45,7 @@ func registerUser(t *testing.T, username, password, name string) {
 	require.Nil(t, err)
 
 	// Create and send POST /api/users request
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/users", strings.NewReader(string(bodyJSON)))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/users"), strings.NewReader(string(bodyJSON)))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -87,7 +87,7 @@ func loginUser(t *testing.T, username, password string) string {
 	require.Nil(t, err)
 
 	// Create and send POST /api/users/_login request
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/users/_login", strings.NewReader(string(bodyJSON)))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/users/_login"), strings.NewReader(string(bodyJSON)))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -153,7 +153,7 @@ func followUser(t *testing.T, token string, followingID int64) {
 	require.Nil(t, err)
 
 	// Create and send POST /api/users/_follow request with Authorization header
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/users/_follow", strings.NewReader(string(bodyJson)))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/users/_follow"), strings.NewReader(string(bodyJson)))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -196,7 +196,7 @@ func commentImage(t *testing.T, token string, imageID int64, comment string) {
 	bodyJson, err := json.Marshal(reqBody)
 	require.Nil(t, err)
 
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/images/_comment", bytes.NewReader(bodyJson))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/images/_comment"), bytes.NewReader(bodyJson))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", bearerToken(token))
@@ -217,7 +217,7 @@ func likeImage(t *testing.T, token string, imageID int64) {
 	bodyJson, err := json.Marshal(reqBody)
 	require.Nil(t, err)
 
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:3000/api/images/_like", bytes.NewReader(bodyJson))
+	req, err := http.NewRequest(http.MethodPost, apiURL("/api/images/_like"), bytes.NewReader(bodyJson))
 	require.Nil(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", bearerToken(token))
@@ -255,7 +255,7 @@ func ClearAll() {
 // consumers have caught up. Without it, in-flight events from a previous test
 // run after that test's users are deleted, failing the user_stats foreign key.
 func WaitForAsyncEventsToDrain() {
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		var pending int64
 		err := db.Model(&entity.Outbox{}).

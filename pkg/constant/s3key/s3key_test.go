@@ -40,3 +40,44 @@ func TestImageKeepsClientFilenameInsideTheUserPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestRewritePresignURLSwapsEndpoint(t *testing.T) {
+	url := "http://minio:9000/image/bob/photo.jpg?X-Amz-Signature=abc"
+	got := s3key.RewritePresignURL(url, "http://minio:9000", "http://localhost:23001/image")
+	want := "http://localhost:23001/image/image/bob/photo.jpg?X-Amz-Signature=abc"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestKeyFromImageURLAcceptsBrowserEndpoint(t *testing.T) {
+	key := "bob/photo.jpg"
+	browserURL := s3key.ImageURL("http://localhost:23001/image", key)
+	got := s3key.KeyFromImageURL([]string{"http://localhost:23001/image", "http://minio:9000"}, browserURL)
+	if got != key {
+		t.Fatalf("got %q, want %q", got, key)
+	}
+}
+
+func TestKeyFromImageURLAcceptsInternalEndpoint(t *testing.T) {
+	key := "bob/photo.jpg"
+	internalURL := s3key.ImageURL("http://minio:9000", key)
+	got := s3key.KeyFromImageURL([]string{"http://localhost:23001/image", "http://minio:9000"}, internalURL)
+	if got != key {
+		t.Fatalf("got %q, want %q", got, key)
+	}
+}
+
+func TestKeyFromImageURLFallbackBrowserShape(t *testing.T) {
+	got := s3key.KeyFromImageURL([]string{"http://minio:9000"}, "http://localhost:9999/image/image/bob/x.jpg")
+	if got != "bob/x.jpg" {
+		t.Fatalf("got %q, want bob/x.jpg", got)
+	}
+}
+
+func TestKeyFromImageURLFallbackKeepsNestedKey(t *testing.T) {
+	got := s3key.KeyFromImageURL([]string{"http://other:9000"}, "http://localhost:9100/image/bob/image/x.jpg")
+	if got != "bob/image/x.jpg" {
+		t.Fatalf("got %q, want bob/image/x.jpg", got)
+	}
+}

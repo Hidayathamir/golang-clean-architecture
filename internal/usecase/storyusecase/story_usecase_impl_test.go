@@ -165,7 +165,7 @@ func TestStoryUsecaseImpl_Delete_Success(t *testing.T) {
 
 	require.Nil(t, err)
 	require.Equal(t, int64(5), deletedID)
-	require.Equal(t, s3key.KeyFromImageURL(cfg.GetAWSBaseEndpoint(), imageURL), deletedKey)
+	require.Equal(t, s3key.KeyFromImageURL(cfg.GetAWSEndpoints(), imageURL), deletedKey)
 }
 
 func TestStoryUsecaseImpl_Delete_Fail_ValidateStruct(t *testing.T) {
