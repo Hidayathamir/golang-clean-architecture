@@ -151,3 +151,21 @@ func TestConfig_NotificationCelebrityClamped(t *testing.T) {
 	assert.Equal(t, int64(500), cfg.GetNotificationsCelebrityFollowerThreshold())
 	assert.Equal(t, 365, cfg.GetNotificationsCelebrityRecentDays())
 }
+
+func TestConfig_GetWebCORSAllowedOrigins_EmptyStaysEmpty(t *testing.T) {
+	t.Setenv("CORS_ALLOWED_ORIGINS", "")
+
+	cfg := config.NewConfig()
+	cfg.SetWebCORSAllowedOrigins("")
+
+	assert.Equal(t, "", cfg.GetWebCORSAllowedOrigins())
+	assert.Empty(t, cfg.GetWebCORSAllowedOriginList())
+}
+
+func TestConfig_GetWebCORSAllowedOrigins_FromEnv(t *testing.T) {
+	t.Setenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+
+	cfg := config.NewConfig()
+
+	assert.Equal(t, "http://localhost:5173", cfg.GetWebCORSAllowedOrigins())
+}

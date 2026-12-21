@@ -22,12 +22,14 @@ type TokenVerifier interface {
 type NotificationHandler struct {
 	Hub           *Hub
 	TokenVerifier TokenVerifier
+	Origins       []string
 }
 
-func NewNotificationHandler(hub *Hub, tokenVerifier TokenVerifier) *NotificationHandler {
+func NewNotificationHandler(hub *Hub, tokenVerifier TokenVerifier, origins []string) *NotificationHandler {
 	return &NotificationHandler{
 		Hub:           hub,
 		TokenVerifier: tokenVerifier,
+		Origins:       origins,
 	}
 }
 
@@ -39,6 +41,13 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 	}
 	userID := userAuth.ID
 
+	origins := h.Origins
+	// The reason an empty allow-list swaps in a never-matching origin is because the upgrader treats empty Origins as "*", which would reopen hijacking exactly when HTTP fails closed.
+	if len(origins) == 0 {
+		origins = []string{"https://invalid.invalid"}
+	}
+
+	// The reason the upgrader shares the HTTP CORS allow-list is because tightening that list must also stop cross-site websocket hijacking from unlisted origins.
 	return websocket.New(func(conn *websocket.Conn) {
 		client := NewClient(userID)
 		h.Hub.Register(userID, client)
@@ -80,5 +89,5 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 				return
 			}
 		}
-	})(ctx)
+	}, websocket.Config{Origins: origins})(ctx)
 }

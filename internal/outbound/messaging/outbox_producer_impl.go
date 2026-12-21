@@ -118,7 +118,7 @@ func (p *OutboxProducerImpl) produceBatch(ctx context.Context, tx *gorm.DB) (int
 	outboxes := entity.OutboxList{}
 	err := p.OutboxRepository.FindPending(ctx, tx, &outboxes, p.Cfg.GetOutboxBatchSize())
 	if err != nil {
-		return 0, errkit.AddFuncName(err, "messaging.(*OutboxProducerImpl).ProducePending")
+		return 0, errkit.AddFuncName(err, "messaging.(*OutboxProducerImpl).produceBatch")
 	}
 
 	if len(outboxes) == 0 {
@@ -196,7 +196,7 @@ func (p *OutboxProducerImpl) produceBatch(ctx context.Context, tx *gorm.DB) (int
 				}
 
 				if ferr := p.OutboxRepository.RecordFailure(ctx, tx, outbox.ID, status, attempts, nextPtr, truncateLastError(err.Error())); ferr != nil {
-					return 0, errkit.AddFuncName(ferr, "messaging.(*OutboxProducerImpl).ProducePending")
+					return 0, errkit.AddFuncName(ferr, "messaging.(*OutboxProducerImpl).produceBatch")
 				}
 
 				entry := logkit.Logger.WithContext(ctx).WithError(err).
@@ -224,7 +224,7 @@ func (p *OutboxProducerImpl) produceBatch(ctx context.Context, tx *gorm.DB) (int
 	if len(producedIDs) > 0 {
 		err = p.OutboxRepository.MarkProduced(ctx, tx, producedIDs)
 		if err != nil {
-			return 0, errkit.AddFuncName(err, "messaging.(*OutboxProducerImpl).ProducePending")
+			return 0, errkit.AddFuncName(err, "messaging.(*OutboxProducerImpl).produceBatch")
 		}
 	}
 

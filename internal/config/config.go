@@ -612,3 +612,30 @@ func (c *Config) GetWebExposeErrorDetail() bool {
 func (c *Config) SetWebExposeErrorDetail(value bool) {
 	c.Set(WebExposeErrorDetail, value)
 }
+
+// GetWebCORSAllowedOrigins returns the comma-separated CORS allow-list.
+// The reason an empty value yields no origins is because a typo or missing variable must fail closed, not silently allow every site; "*" stays available as an explicit value.
+func (c *Config) GetWebCORSAllowedOrigins() string {
+	return strings.TrimSpace(c.GetString(WebCORSAllowedOrigins))
+}
+
+// GetWebCORSAllowedOriginList splits the allow-list for consumers that take a slice, such as the websocket upgrader.
+// The reason "*" expands to a single wildcard entry is because those consumers share the same wildcard convention as the HTTP middleware.
+func (c *Config) GetWebCORSAllowedOriginList() []string {
+	origins := c.GetWebCORSAllowedOrigins()
+	if origins == "" {
+		return nil
+	}
+	parts := strings.Split(origins, ",")
+	list := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part = strings.TrimSpace(part); part != "" {
+			list = append(list, part)
+		}
+	}
+	return list
+}
+
+func (c *Config) SetWebCORSAllowedOrigins(value string) {
+	c.Set(WebCORSAllowedOrigins, value)
+}

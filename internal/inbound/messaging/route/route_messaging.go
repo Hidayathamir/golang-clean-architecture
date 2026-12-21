@@ -13,7 +13,6 @@ import (
 )
 
 func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consumers *dependency_injection.Consumers, usecases *dependency_injection.Usecases, wg *sync.WaitGroup) {
-
 	wg.Go(func() {
 		consumerGroup := consumergroup.UserFollowedNotifyUser
 		_topic := topic.UserFollowed

@@ -153,7 +153,7 @@ func (u *IdempotencyUsecaseImpl) runDedupeBatchBare(ctx context.Context, metas [
 	}
 
 	if fnErr := fn(ctx, fresh); fnErr != nil {
-		return errkit.AddFuncName(fnErr, "idempotencyusecase.(*IdempotencyUsecaseImpl).RunDedupeTxBatch")
+		return errkit.AddFuncName(fnErr, "idempotencyusecase.(*IdempotencyUsecaseImpl).runDedupeBatchBare")
 	}
 	return nil
 }
