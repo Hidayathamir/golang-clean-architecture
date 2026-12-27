@@ -15,6 +15,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -659,6 +660,16 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 	}
 
 	var password string
+	fields := make([]string, 0, 5)
+	if req.Name != "" {
+		fields = append(fields, column.Name.Str())
+	}
+	if req.AvatarURL != nil {
+		fields = append(fields, column.AvatarURL.Str())
+	}
+	if req.Bio != nil {
+		fields = append(fields, column.Bio.Str())
+	}
 	if req.Password != "" {
 		if req.CurrentPassword == "" {
 			err := errors.New("current password is required to change password")
@@ -676,10 +687,14 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 		}
 		password = string(hashedPassword)
+		expected := user.TokenVersion
+		user.ExpectedTokenVersion = &expected
 		user.TokenVersion++
+		fields = append(fields, column.Password.Str(), column.TokenVersion.Str())
 	}
 
 	converter.DtoUpdateUserRequestToEntityUser(req, &user, password)
+	user.UpdateFields = fields
 
 	err = u.UserRepository.Update(ctx, u.DB, &user)
 	if err != nil {
@@ -763,6 +778,7 @@ func (u *UserUsecaseImpl) VerifyEmail(ctx context.Context, req dto.VerifyEmailRe
 
 	now := time.Now()
 	user.EmailVerifiedAt = &now
+	user.UpdateFields = []string{column.EmailVerifiedAt.Str()}
 	err = u.UserRepository.Update(ctx, u.DB, &user)
 	if err != nil {
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).VerifyEmail")
