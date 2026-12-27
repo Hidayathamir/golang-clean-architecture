@@ -49,6 +49,9 @@ go-test:
 go-e2e-test e2e-full:
 	bash scripts/dev/e2e.sh
 
+smoke:
+	bash scripts/dev/e2e.sh smoke
+
 #################################### 
 
 migrate:

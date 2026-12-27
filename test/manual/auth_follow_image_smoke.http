@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:3000
+@baseUrl = {{isolatedTestOrigin}}
 @contentType = application/json
 @username = joko-{{$guid}}
 @email = joko-{{$guid}}@example.com

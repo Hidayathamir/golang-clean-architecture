@@ -97,6 +97,11 @@ if ! compose exec -T minio sh -c 'mc alias set h http://127.0.0.1:9000 "$MINIO_R
 fi
 echo "    storage bucket ready"
 
+if [[ ${1:-} == smoke ]]; then
+	bash scripts/dev/smoke.sh
+	exit
+fi
+
 log "running e2e suite"
 mkdir -p logs
 if [[ ${PROBE_PG:-} == 1 ]]; then
