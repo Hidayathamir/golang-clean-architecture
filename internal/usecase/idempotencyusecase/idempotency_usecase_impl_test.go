@@ -175,7 +175,7 @@ func TestIdempotencyUsecaseImpl_RunDedupeTx_HandlerErrorRollsBackAndRedeliveryRe
 	require.NoError(t, f.DB.ExpectationsWereMet())
 }
 
-func TestIdempotencyUsecaseImpl_RunDedupeTx_InsertErrorFailOpenBare(t *testing.T) {
+func TestIdempotencyUsecaseImpl_RunDedupeTx_InsertErrorFailsClosed(t *testing.T) {
 	f := newIdempotencyUsecase(t)
 	f.DB.ExpectBegin()
 	f.DB.ExpectRollback()
@@ -187,30 +187,28 @@ func TestIdempotencyUsecaseImpl_RunDedupeTx_InsertErrorFailOpenBare(t *testing.T
 	fnRan := false
 	dup, err := f.Usecase.RunDedupeTx(context.Background(), dedupeMetaValue, func(ctx context.Context) error {
 		fnRan = true
-		assert.False(t, ctxtx.HasTx(ctx))
 		return nil
 	})
 
-	require.NoError(t, err)
+	require.Error(t, err)
 	assert.False(t, dup)
-	assert.True(t, fnRan)
+	assert.False(t, fnRan)
 	require.NoError(t, f.DB.ExpectationsWereMet())
 }
 
-func TestIdempotencyUsecaseImpl_RunDedupeTx_BeginErrorFailOpenBare(t *testing.T) {
+func TestIdempotencyUsecaseImpl_RunDedupeTx_BeginErrorFailsClosed(t *testing.T) {
 	f := newIdempotencyUsecase(t)
 	f.DB.ExpectBegin().WillReturnError(errors.New("begin failed"))
 
 	fnRan := false
 	dup, err := f.Usecase.RunDedupeTx(context.Background(), dedupeMetaValue, func(ctx context.Context) error {
 		fnRan = true
-		assert.False(t, ctxtx.HasTx(ctx))
 		return nil
 	})
 
-	require.NoError(t, err)
+	require.Error(t, err)
 	assert.False(t, dup)
-	assert.True(t, fnRan)
+	assert.False(t, fnRan)
 	require.NoError(t, f.DB.ExpectationsWereMet())
 }
 
@@ -339,7 +337,7 @@ func TestIdempotencyUsecaseImpl_RunDedupeTxBatch_HandlerErrorRollsBack(t *testin
 	require.NoError(t, f.DB.ExpectationsWereMet())
 }
 
-func TestIdempotencyUsecaseImpl_RunDedupeTxBatch_InsertErrorPerRecordBareFallback(t *testing.T) {
+func TestIdempotencyUsecaseImpl_RunDedupeTxBatch_InsertErrorFailsClosed(t *testing.T) {
 	f := newIdempotencyUsecase(t)
 	f.DB.ExpectBegin()
 	f.DB.ExpectRollback()
@@ -348,27 +346,17 @@ func TestIdempotencyUsecaseImpl_RunDedupeTxBatch_InsertErrorPerRecordBareFallbac
 		{Key: "key-1", ConsumerGroup: "group-a", Topic: "topic-a", Partition: 1, Offset: 10},
 		{Key: "key-2", ConsumerGroup: "group-a", Topic: "topic-a", Partition: 1, Offset: 11},
 	}
-	calls := 0
 	f.Repo.InsertIfNotExistsFunc = func(ctx context.Context, db *gorm.DB, key string, consumerGroup string, topic string, partition int32, offset int64) (bool, error) {
-		calls++
-		if calls == 1 && ctxtx.HasTx(ctx) {
-			return false, errors.New("tx insert failed")
-		}
-		return key == "key-2", nil
+		return false, errors.New("tx insert failed")
 	}
 
 	fnRan := false
-	var gotFresh []idempotencyusecase.Meta
 	err := f.Usecase.RunDedupeTxBatch(context.Background(), metas, func(ctx context.Context, fresh []idempotencyusecase.Meta) error {
 		fnRan = true
-		assert.False(t, ctxtx.HasTx(ctx))
-		gotFresh = fresh
 		return nil
 	})
 
-	require.NoError(t, err)
-	assert.True(t, fnRan)
-	require.Len(t, gotFresh, 1)
-	assert.Equal(t, "key-2", gotFresh[0].Key)
+	require.Error(t, err)
+	assert.False(t, fnRan)
 	require.NoError(t, f.DB.ExpectationsWereMet())
 }

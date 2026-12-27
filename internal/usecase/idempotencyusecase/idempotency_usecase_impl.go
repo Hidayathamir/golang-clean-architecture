@@ -28,16 +28,14 @@ func (u *IdempotencyUsecaseImpl) InsertIfNotExists(ctx context.Context, key, con
 
 // RunDedupeTx inserts the de-dup row and runs fn inside one transaction, so a
 // crash or handler error rolls both back together and redelivery re-runs fn.
-// Begin/insert infra errors fail open: fn runs on the bare ctx and its error
-// is returned. Hooks registered via ctxtx.AfterCommit run after commit.
+// Transaction or insert failures return an error so only idempotent handlers
+// retain their effects and redelivery can retry. Hooks registered via
+// ctxtx.AfterCommit run after commit.
 func (u *IdempotencyUsecaseImpl) RunDedupeTx(ctx context.Context, m Meta, fn func(ctx context.Context) error) (bool, error) {
 	tx := u.DB.Begin()
 	if tx.Error != nil {
-		logkit.Logger.WithContext(ctx).WithError(tx.Error).WithFields(m.logFields()).Error("idempotency tx begin failed, processing without tx")
-		if fnErr := fn(ctx); fnErr != nil {
-			return false, errkit.AddFuncName(fnErr, "idempotencyusecase.(*IdempotencyUsecaseImpl).RunDedupeTx")
-		}
-		return false, nil
+		logkit.Logger.WithContext(ctx).WithError(tx.Error).WithFields(m.logFields()).Error("idempotency tx begin failed")
+		return false, errkit.AddFuncName(tx.Error, "idempotencyusecase.(*IdempotencyUsecaseImpl).RunDedupeTx")
 	}
 
 	finished := false
@@ -50,13 +48,8 @@ func (u *IdempotencyUsecaseImpl) RunDedupeTx(ctx context.Context, m Meta, fn fun
 	txCtx := ctxtx.WithTx(ctx, tx)
 	isNew, err := u.IdempotencyRepository.InsertIfNotExists(txCtx, tx, m.Key, m.ConsumerGroup, m.Topic, m.Partition, m.Offset)
 	if err != nil {
-		logkit.Logger.WithContext(ctx).WithError(err).WithFields(m.logFields()).Error("idempotency insert failed, processing without tx")
-		_ = tx.Rollback().Error
-		finished = true
-		if fnErr := fn(ctx); fnErr != nil {
-			return false, errkit.AddFuncName(fnErr, "idempotencyusecase.(*IdempotencyUsecaseImpl).RunDedupeTx")
-		}
-		return false, nil
+		logkit.Logger.WithContext(ctx).WithError(err).WithFields(m.logFields()).Error("idempotency insert failed")
+		return false, errkit.AddFuncName(err, "idempotencyusecase.(*IdempotencyUsecaseImpl).RunDedupeTx")
 	}
 
 	if !isNew {
@@ -78,9 +71,9 @@ func (u *IdempotencyUsecaseImpl) RunDedupeTx(ctx context.Context, m Meta, fn fun
 }
 
 // RunDedupeTxBatch inserts every de-dup row in one transaction and runs fn
-// once with only the fresh metas. Zero fresh rolls back and skips fn. An
-// insert infra error rolls back and falls back to per-record autocommit
-// de-dup, running fn on the bare ctx.
+// once with only the fresh metas. Zero fresh rolls back and skips fn.
+// Transaction or insert failures return an error; no durable marker is written
+// outside the transaction.
 func (u *IdempotencyUsecaseImpl) RunDedupeTxBatch(ctx context.Context, metas []Meta, fn func(ctx context.Context, fresh []Meta) error) error {
 	if len(metas) == 0 {
 		return nil
@@ -88,8 +81,8 @@ func (u *IdempotencyUsecaseImpl) RunDedupeTxBatch(ctx context.Context, metas []M
 
 	tx := u.DB.Begin()
 	if tx.Error != nil {
-		logkit.Logger.WithContext(ctx).WithError(tx.Error).WithFields(logrus.Fields{"count": len(metas)}).Error("idempotency tx begin failed, processing without tx")
-		return u.runDedupeBatchBare(ctx, metas, fn)
+		logkit.Logger.WithContext(ctx).WithError(tx.Error).WithFields(logrus.Fields{"count": len(metas)}).Error("idempotency tx begin failed")
+		return errkit.AddFuncName(tx.Error, "idempotencyusecase.(*IdempotencyUsecaseImpl).RunDedupeTxBatch")
 	}
 
 	finished := false
@@ -104,10 +97,8 @@ func (u *IdempotencyUsecaseImpl) RunDedupeTxBatch(ctx context.Context, metas []M
 	for _, m := range metas {
 		isNew, err := u.IdempotencyRepository.InsertIfNotExists(txCtx, tx, m.Key, m.ConsumerGroup, m.Topic, m.Partition, m.Offset)
 		if err != nil {
-			logkit.Logger.WithContext(ctx).WithError(err).WithFields(m.logFields()).Error("idempotency insert failed, processing without tx")
-			_ = tx.Rollback().Error
-			finished = true
-			return u.runDedupeBatchBare(ctx, metas, fn)
+			logkit.Logger.WithContext(ctx).WithError(err).WithFields(m.logFields()).Error("idempotency insert failed")
+			return errkit.AddFuncName(err, "idempotencyusecase.(*IdempotencyUsecaseImpl).RunDedupeTxBatch")
 		}
 		if isNew {
 			fresh = append(fresh, m)
@@ -129,32 +120,6 @@ func (u *IdempotencyUsecaseImpl) RunDedupeTxBatch(ctx context.Context, metas []M
 	finished = true
 
 	ctxtx.RunAfterCommitHooks(txCtx)
-	return nil
-}
-
-// runDedupeBatchBare is the fail-open batch path: per-record autocommit
-// de-dup on u.DB, then fn on the bare ctx with the fresh metas.
-func (u *IdempotencyUsecaseImpl) runDedupeBatchBare(ctx context.Context, metas []Meta, fn func(ctx context.Context, fresh []Meta) error) error {
-	fresh := make([]Meta, 0, len(metas))
-	for _, m := range metas {
-		isNew, err := u.InsertIfNotExists(ctx, m.Key, m.ConsumerGroup, m.Topic, m.Partition, m.Offset)
-		if err != nil {
-			logkit.Logger.WithContext(ctx).WithError(err).WithFields(m.logFields()).Error("idempotency check failed, including record without idempotency")
-			fresh = append(fresh, m)
-			continue
-		}
-		if isNew {
-			fresh = append(fresh, m)
-		}
-	}
-
-	if len(fresh) == 0 {
-		return nil
-	}
-
-	if fnErr := fn(ctx, fresh); fnErr != nil {
-		return errkit.AddFuncName(fnErr, "idempotencyusecase.(*IdempotencyUsecaseImpl).runDedupeBatchBare")
-	}
 	return nil
 }
 
