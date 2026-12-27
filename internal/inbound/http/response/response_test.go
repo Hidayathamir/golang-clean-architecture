@@ -36,7 +36,7 @@ func TestErrorHandlerHidesDetailOn5xx(t *testing.T) {
 	assert.Contains(t, string(body), "internal server error")
 }
 
-func TestErrorHandlerShowsDetailOn4xx(t *testing.T) {
+func TestErrorHandlerHidesDetailOn4xx(t *testing.T) {
 	cfg := config.NewConfig()
 	cfg.SetWebExposeErrorDetail(false)
 
@@ -49,7 +49,8 @@ func TestErrorHandlerShowsDetailOn4xx(t *testing.T) {
 
 	body, err := io.ReadAll(res.Body)
 	require.NoError(t, err)
-	assert.Contains(t, string(body), "image 42 not found")
+	assert.NotContains(t, string(body), "image 42 not found")
+	assert.Contains(t, string(body), "internal server error")
 }
 
 func TestErrorHandlerShowsDetailOn5xxWhenEnabled(t *testing.T) {

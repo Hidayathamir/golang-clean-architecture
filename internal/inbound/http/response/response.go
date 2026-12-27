@@ -47,7 +47,7 @@ func NewErrorHandler(cfg *config.Config) func(*fiber.Ctx, error) error {
 
 		res := WebResponse[any]{}
 		res.ErrorMessage = httpErr.Message
-		if httpErr.HTTPCode < http.StatusInternalServerError || cfg.GetWebExposeErrorDetail() {
+		if cfg.GetWebExposeErrorDetail() {
 			res.ErrorDetail = err.Error()
 		}
 

@@ -63,7 +63,9 @@ func (r *UserRepositoryImpl) CountByUsername(ctx context.Context, db *gorm.DB, u
 func (r *UserRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
 	err := db.WithContext(ctx).Where(column.ID.Eq(id)).Take(user).Error
 	if err != nil {
-		err = errkit.SetCode(err, http.StatusNotFound)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			err = errkit.SetCode(err, http.StatusNotFound)
+		}
 		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByID")
 	}
 	return nil
@@ -72,7 +74,9 @@ func (r *UserRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, user *en
 func (r *UserRepositoryImpl) FindByUsername(ctx context.Context, db *gorm.DB, user *entity.User, username string) error {
 	err := db.WithContext(ctx).Where(column.Username.Eq(username)).Take(user).Error
 	if err != nil {
-		err = errkit.SetCode(err, http.StatusNotFound)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			err = errkit.SetCode(err, http.StatusNotFound)
+		}
 		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByUsername")
 	}
 	return nil
@@ -81,7 +85,9 @@ func (r *UserRepositoryImpl) FindByUsername(ctx context.Context, db *gorm.DB, us
 func (r *UserRepositoryImpl) FindByVerificationToken(ctx context.Context, db *gorm.DB, user *entity.User, token string) error {
 	err := db.WithContext(ctx).Where(column.VerificationToken.Eq(token)).Take(user).Error
 	if err != nil {
-		err = errkit.SetCode(err, http.StatusNotFound)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			err = errkit.SetCode(err, http.StatusNotFound)
+		}
 		return errkit.AddFuncName(err, "repository.(*UserRepositoryImpl).FindByVerificationToken")
 	}
 	return nil
