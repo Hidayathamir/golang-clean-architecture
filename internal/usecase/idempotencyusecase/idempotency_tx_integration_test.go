@@ -3,7 +3,6 @@ package idempotencyusecase_test
 import (
 	"context"
 	"errors"
-	"os"
 	"strconv"
 	"testing"
 
@@ -23,18 +22,20 @@ func itoa(i int) string { return strconv.Itoa(i) }
 // against real Postgres: a handler that writes then fails (or panics)
 // leaves NEITHER the de-dup row NOR the handler row visible, so redelivery
 // re-runs. Success commits both; duplicate skips fn.
-// Requires: PROBE_PG=1 and `make docker-compose-up && make migrate`.
+// Requires the disposable test runner and PROBE_PG=1.
 func TestRunDedupeTx_RealPostgresRollbackInvisibility(t *testing.T) {
-	if os.Getenv("PROBE_PG") == "" {
-		t.Skip("PROBE_PG unset: needs live Postgres (docker-compose + migrate)")
+	cfg := config.DisposableTestConfig(true)
+	if cfg == nil {
+		t.Skip("requires a disposable PostgreSQL test project")
 	}
-	cfg := config.NewConfig()
 	dsn := "host=" + cfg.GetDatabaseHost() + " port=" + itoa(cfg.GetDatabasePort()) +
 		" user=" + cfg.GetDatabaseUsername() + " password=" + cfg.GetDatabasePassword() +
 		" dbname=" + cfg.GetDatabaseName() + " sslmode=disable"
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&entity.MessageIdempotency{}, &entity.Notification{}))
+	var name string
+	require.NoError(t, db.Raw("SELECT current_database()").Row().Scan(&name))
+	require.Equal(t, cfg.GetDatabaseName(), name)
 
 	repo := repository.NewIdempotencyRepository(cfg)
 	u := idempotencyusecase.NewIdempotencyUsecase(cfg, db, repo)

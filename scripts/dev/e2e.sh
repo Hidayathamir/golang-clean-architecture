@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
-# Full e2e run from a clean slate: fresh volumes, build, servers, then the
-# end-to-end suite. Use it when you want to prove the whole system works, not
-# just the unit tests.
 set -euo pipefail
 
+if [[ ${E2E_DISPOSABLE:-} != 1 ]]; then
+	echo "BLOCKED: isolated tests require E2E_DISPOSABLE=1" >&2
+	exit 2
+fi
+if [[ -n ${DOCKER_HOST:-} || -n ${DOCKER_CONTEXT:-} ]]; then
+	echo "BLOCKED: disposable tests require the local default Docker context" >&2
+	exit 2
+fi
 cd "$(dirname "$0")/../.."
 
-export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-golang-clean-architecture}"
-export COMPOSE_FILES="${COMPOSE_FILES:-docker-compose.yml -f docker-compose.dev.yml}"
-export COMPOSE_PROFILES="${COMPOSE_PROFILES:---profile dev-ui}"
-export E2E_DATABASE_PORT="${E2E_DATABASE_PORT:-${DB_HOST_PORT:-25432}}"
-export E2E_REDIS_PORT="${E2E_REDIS_PORT:-${REDIS_HOST_PORT:-26379}}"
-export E2E_KAFKA_BOOTSTRAP="${E2E_KAFKA_BOOTSTRAP:-127.0.0.1:${KAFKA_HOST_PORT:-29093}}"
+printf -v E2E_RUN_ID '%04x%04x%04x%04x' "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM"
+export E2E_RUN_ID DOCKER_CONTEXT=default
+export COMPOSE_PROJECT_NAME="e2e_${E2E_RUN_ID}"
+export COMPOSE_FILES="docker-compose.yml -f docker-compose.e2e.yml"
+export COMPOSE_PROFILES=""
+export APP_PORT=33001 KAFKA_HOST_PORT=39093 RATELIMIT_ENABLED=false
+export AWS_EXTERNAL_ENDPOINT="http://127.0.0.1:${APP_PORT}"
 # The reason a wrapper builds the Compose args is because make, e2e scripts, and trace-logs must all select the same project, files, and profiles.
 compose() {
 	local args=(compose -p "$COMPOSE_PROJECT_NAME")
@@ -24,10 +30,7 @@ compose() {
 	done
 	docker "${args[@]}" "$@"
 }
-export APP_PORT="${APP_PORT:-23001}"
 BASE="http://127.0.0.1:${APP_PORT}"
-export E2E_BASE_URL="${BASE}"
-export E2E_MAILPIT_URL="http://127.0.0.1:${MAILPIT_UI_PORT:-28025}/api/v1"
 
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 
@@ -45,9 +48,15 @@ wait_http() {
 	return 1
 }
 
-log "recreating the stack (compose down -v + up --build)"
-make docker-compose-up-clean >/dev/null 2>&1 || true
-make run-all
+log "starting isolated project ${COMPOSE_PROJECT_NAME}"
+volumes=$(docker volume ls --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}" -q)
+if [[ -n $volumes ]]; then
+	echo "BLOCKED: existing project volumes" >&2
+	exit 2
+fi
+trap 'compose down' EXIT
+make run-all COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" COMPOSE_FILES="$COMPOSE_FILES" COMPOSE_PROFILES= APP_PORT=33001 KAFKA_HOST_PORT=39093
+compose exec -T redis redis-cli -a "$E2E_RUN_ID" SET e2e:owner "$COMPOSE_PROJECT_NAME"
 
 log "waiting for the API"
 wait_http "${BASE}/swagger/index.html" "webserver" 300
@@ -73,7 +82,7 @@ wait_startup_probe() {
 
 if ! wait_startup_probe workerconsumer || ! wait_startup_probe workerproducer; then
 	log "a worker died during startup; restarting once"
-	make run-all
+	make run-all COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" COMPOSE_FILES="$COMPOSE_FILES" COMPOSE_PROFILES= APP_PORT=33001 KAFKA_HOST_PORT=39093
 	wait_http "${BASE}/swagger/index.html" "webserver" 180
 	wait_startup_probe workerconsumer
 	wait_startup_probe workerproducer
@@ -89,17 +98,18 @@ fi
 echo "    storage bucket ready"
 
 log "running e2e suite"
+mkdir -p logs
+if [[ ${PROBE_PG:-} == 1 ]]; then
+	go test -count=1 -run '^TestRunDedupeTx_RealPostgresRollbackInvisibility$' ./internal/usecase/idempotencyusecase
+fi
 set +e
-make go-e2e-test
+go test -count=1 -v ./test/e2etest/... > logs/go_e2e_test.jsonl 2>&1
 test_status=$?
 set -e
 
 if grep -q -- '--- FAIL' logs/go_e2e_test.jsonl 2>/dev/null; then
 	test_status=1
 fi
-
-log "stopping app servers"
-make stop-all >/dev/null 2>&1 || true
 
 if [[ $test_status -ne 0 ]]; then
 	log "E2E FAILED — see logs/go_e2e_test.jsonl"
