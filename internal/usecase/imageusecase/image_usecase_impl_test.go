@@ -53,7 +53,7 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success(t *testing.T) {
 	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		incremented++
 		require.Equal(t, int64(100), id)
-		require.Equal(t, 2, count)
+		require.Equal(t, 0, count)
 		return nil
 	}
 
@@ -86,8 +86,9 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_AlreadyInSync(t *tes
 		return nil
 	}
 
+	incremented := 0
 	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
-		t.Fatal("like count should not be incremented when already in sync")
+		incremented++
 		return nil
 	}
 
@@ -96,6 +97,7 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_AlreadyInSync(t *tes
 	})
 
 	require.Nil(t, err)
+	require.Equal(t, 1, incremented)
 }
 
 func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_ImageNotFound(t *testing.T) {
@@ -141,22 +143,21 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Fail_FindByID(t *testing.T) 
 	require.ErrorIs(t, err, assert.AnError)
 }
 
-func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Fail_FindByImageID(t *testing.T) {
+func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Fail_Increment(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
-	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:              gormDB,
 		ImageRepository: imageRepository,
-		LikeRepository:  likeRepository,
+		LikeRepository:  &mock.LikeRepositoryMock{},
 	}
 
 	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		return nil
 	}
 
-	likeRepository.FindByImageIDFunc = func(ctx context.Context, db *gorm.DB, likeList *entity.LikeList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		return assert.AnError
 	}
 

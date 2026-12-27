@@ -50,41 +50,14 @@ func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIn
 		return nil
 	}
 
-	userStat := entity.UserStat{}
-	err := u.UserStatRepository.FindByUserID(ctx, ctxtx.DB(ctx, u.DB), &userStat, v.UserID)
-	if err != nil {
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-	}
-
-	var followerDelta, followingDelta int
-
-	if v.HasFollowerCount() {
-		followerList := entity.FollowList{}
-		err = u.FollowRepository.FindFollowersByFollowingID(ctx, ctxtx.DB(ctx, u.DB), &followerList, v.UserID, time.Time{}, 0, -1)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-		}
-		followerDelta = len(followerList) - userStat.FollowerCount
-	}
-
-	if v.HasFollowingCount() {
-		followingList := entity.FollowList{}
-		err = u.FollowRepository.FindFollowingsByFollowerID(ctx, ctxtx.DB(ctx, u.DB), &followingList, v.UserID, time.Time{}, 0, -1)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-		}
-		followingDelta = len(followingList) - userStat.FollowingCount
-	}
-
+	var err error
 	switch {
-	case followerDelta != 0 && followingDelta != 0:
-		err = u.UserStatRepository.IncrementFollowerCountAndFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followerDelta, followingDelta)
-	case followerDelta != 0:
-		err = u.UserStatRepository.IncrementFollowerCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followerDelta)
-	case followingDelta != 0:
-		err = u.UserStatRepository.IncrementFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followingDelta)
+	case v.HasFollowerCount() && v.HasFollowingCount():
+		err = u.UserStatRepository.IncrementFollowerCountAndFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, 0, 0)
+	case v.HasFollowerCount():
+		err = u.UserStatRepository.IncrementFollowerCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, 0)
 	default:
-		return nil
+		err = u.UserStatRepository.IncrementFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, 0)
 	}
 	if err != nil {
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")

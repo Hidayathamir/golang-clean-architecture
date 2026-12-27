@@ -70,18 +70,7 @@ func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
 	}
 
-	likeList := entity.LikeList{}
-	err = u.LikeRepository.FindByImageID(ctx, ctxtx.DB(ctx, u.DB), &likeList, imageID, time.Time{}, 0, -1)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
-	}
-
-	delta := len(likeList) - image.LikeCount
-	if delta == 0 {
-		return nil
-	}
-
-	err = u.ImageRepository.IncrementLikeCountByID(ctx, ctxtx.DB(ctx, u.DB), imageID, delta)
+	err = u.ImageRepository.IncrementLikeCountByID(ctx, ctxtx.DB(ctx, u.DB), imageID, 0)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
 	}

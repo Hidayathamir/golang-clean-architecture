@@ -59,7 +59,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_FollowerCount(t *tes
 	userStatRepository.IncrementFollowerCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		incremented++
 		require.Equal(t, int64(9), id)
-		require.Equal(t, 2, count)
+		require.Equal(t, 0, count)
 		return nil
 	}
 
@@ -98,7 +98,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_FollowingCount(t *te
 	incremented := 0
 	userStatRepository.IncrementFollowingCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		incremented++
-		require.Equal(t, 2, count)
+		require.Equal(t, 0, count)
 		return nil
 	}
 
@@ -133,8 +133,9 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_AlreadyInSync(t *tes
 		return nil
 	}
 
+	incremented := 0
 	userStatRepository.IncrementFollowerCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
-		t.Fatal("stats should not be incremented when already in sync")
+		incremented++
 		return nil
 	}
 
@@ -145,6 +146,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_AlreadyInSync(t *tes
 	})
 
 	require.Nil(t, err)
+	require.Equal(t, 1, incremented)
 }
 
 func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_NoCount(t *testing.T) {
@@ -181,7 +183,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Fail_FindByUserID(t *testing
 		FollowRepository:   &mock.FollowRepositoryMock{},
 	}
 
-	userStatRepository.FindByUserIDFunc = func(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
+	userStatRepository.IncrementFollowerCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		return assert.AnError
 	}
 

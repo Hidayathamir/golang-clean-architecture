@@ -101,7 +101,7 @@ func (r *ImageRepositoryImpl) IncrementCommentCountByID(ctx context.Context, db 
 		Table(table.Image).
 		Where(column.ID.Eq(id)).
 		Updates(map[string]any{
-			column.CommentCount.Str(): gorm.Expr(column.CommentCount.Plus(count)),
+			column.CommentCount.Str(): gorm.Expr("(SELECT count(*) FROM "+table.Comment+" WHERE "+column.ImageID.Str()+" = ? AND "+column.DeletedAt.Str()+" IS NULL)", id),
 		}).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).IncrementCommentCountByID")
@@ -114,7 +114,7 @@ func (r *ImageRepositoryImpl) IncrementLikeCountByID(ctx context.Context, db *go
 		Table(table.Image).
 		Where(column.ID.Eq(id)).
 		Updates(map[string]any{
-			column.LikeCount.Str(): gorm.Expr(column.LikeCount.Plus(count)),
+			column.LikeCount.Str(): gorm.Expr("(SELECT count(*) FROM "+table.Like+" WHERE "+column.ImageID.Str()+" = ? AND "+column.DeletedAt.Str()+" IS NULL)", id),
 		}).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).IncrementLikeCountByID")
