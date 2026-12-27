@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"runtime/debug"
@@ -274,6 +275,16 @@ func consumeEventBatch(ctx context.Context, producer Producer, client ConsumerCl
 			})
 			if err != nil {
 				localLogger.WithError(err).Error("handler got error processing message")
+				var preAck *BatchPreAckError
+				if errors.As(err, &preAck) {
+					rewindOffsets(client, _topic.Primary, snapshots)
+					backoff.wait(ctx, localLogger, nil)
+					if ctx.Err() != nil {
+						localLogger.WithError(ctx.Err()).Info("context cancelled, stopping consumer")
+						break
+					}
+					continue
+				}
 				if errkit.IsNonRetryable(err) {
 					for _, record := range records {
 						if perr := produceToDLQ(ctx, producer, _topic, record, consumerGroup); perr != nil {

@@ -3,6 +3,7 @@ package converter
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -187,6 +188,28 @@ func DtoSyncImageToElasticsearchRequestToDtoImageDocument(req dto.SyncImageToEla
 func DtoImageCommentedEventToDtoNotifyUserImageCommentedRequest(event dto.ImageCommentedEvent, req *dto.NotifyUserImageCommentedRequest) {
 	req.ImageID = event.ImageID
 	req.CommenterUserID = event.UserID
+}
+
+func ValidateImageCommentedEventRecord(record *kgo.Record) error {
+	event := dto.ImageCommentedEvent{}
+	if err := json.Unmarshal(record.Value, &event); err != nil {
+		return fmt.Errorf("invalid image commented event: %w", err)
+	}
+	if event.ImageID <= 0 || event.UserID <= 0 {
+		return fmt.Errorf("invalid image commented event identifiers")
+	}
+	return nil
+}
+
+func ValidateImageLikedEventRecord(record *kgo.Record) error {
+	event := dto.ImageLikedEvent{}
+	if err := json.Unmarshal(record.Value, &event); err != nil {
+		return fmt.Errorf("invalid image liked event: %w", err)
+	}
+	if event.ImageID <= 0 || event.UserID <= 0 {
+		return fmt.Errorf("invalid image liked event identifiers")
+	}
+	return nil
 }
 
 func KGoRecordListToDtoBatchUpdateImageCommentCountRequest(ctx context.Context, records []*kgo.Record, req *dto.BatchUpdateImageCommentCountRequest) {

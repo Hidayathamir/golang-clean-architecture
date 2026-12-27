@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dependency_injection"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/inbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/consumergroup"
@@ -80,6 +81,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.UserFollowedBatchStats
 		_topic := topic.UserFollowed
 		handler := messaging.IdempotencyHandlerBatch(usecases.IdempotencyUsecase, consumerGroup, consumers.UserConsumer.BatchUpdateUserFollowStats)
+		handler = messaging.QuarantineInvalidBatch(producer, _topic, consumerGroup, converter.ValidateUserFollowedEventRecord, handler)
 		messaging.ConsumeEventBatch(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -87,6 +89,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageLikedBatchCount
 		_topic := topic.ImageLiked
 		handler := messaging.IdempotencyHandlerBatch(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.BatchUpdateImageLikeCount)
+		handler = messaging.QuarantineInvalidBatch(producer, _topic, consumerGroup, converter.ValidateImageLikedEventRecord, handler)
 		messaging.ConsumeEventBatch(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -94,6 +97,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageCommentedBatchCount
 		_topic := topic.ImageCommented
 		handler := messaging.IdempotencyHandlerBatch(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.BatchUpdateImageCommentCount)
+		handler = messaging.QuarantineInvalidBatch(producer, _topic, consumerGroup, converter.ValidateImageCommentedEventRecord, handler)
 		messaging.ConsumeEventBatch(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
