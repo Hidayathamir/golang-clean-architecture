@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func (r *CommentRepositoryImpl) Create(ctx context.Context, db *gorm.DB, comment *entity.Comment) error {
@@ -21,7 +22,7 @@ func (r *CommentRepositoryImpl) Create(ctx context.Context, db *gorm.DB, comment
 }
 
 func (r *CommentRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
-	err := db.WithContext(ctx).Where(column.ID.Eq(id)).Take(comment).Error
+	err := db.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where(column.ID.Eq(id)).Take(comment).Error
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusNotFound)
 		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).FindByID")
@@ -69,8 +70,12 @@ func (r *CommentRepositoryImpl) FindRepliesByParentIDs(ctx context.Context, db *
 }
 
 func (r *CommentRepositoryImpl) DeleteByID(ctx context.Context, db *gorm.DB, comment *entity.Comment) error {
-	err := db.WithContext(ctx).Delete(comment).Error
-	if err != nil {
+	res := db.WithContext(ctx).Delete(comment)
+	if res.Error != nil {
+		return errkit.AddFuncName(res.Error, "repository.(*CommentRepositoryImpl).DeleteByID")
+	}
+	if res.RowsAffected == 0 {
+		err := errkit.SetCode(gorm.ErrRecordNotFound, http.StatusNotFound)
 		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).DeleteByID")
 	}
 	return nil
