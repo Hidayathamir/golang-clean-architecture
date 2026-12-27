@@ -7,6 +7,7 @@ import (
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -33,6 +34,7 @@ func (r *LikeRepositoryImpl) Create(ctx context.Context, db *gorm.DB, like *enti
 
 func (r *LikeRepositoryImpl) FindByImageID(ctx context.Context, db *gorm.DB, likeList *entity.LikeList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	query := db.WithContext(ctx).
+		Joins("JOIN " + table.Image + " ON " + table.Image + "." + column.ID.Str() + " = " + table.Like + "." + column.ImageID.Str() + " AND " + table.Image + "." + column.DeletedAt.Str() + " IS NULL").
 		Where(column.ImageID.Eq(imageID)).
 		Order(column.CreatedAt.Desc()).
 		Order(column.ID.Desc()).

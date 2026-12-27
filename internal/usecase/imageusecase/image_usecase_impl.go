@@ -106,6 +106,10 @@ func (u *ImageUsecaseImpl) Comment(ctx context.Context, req dto.CommentImageRequ
 	converter.EntityCommentToDtoImageCommentedEvent(comment, &event)
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		image := entity.Image{}
+		if err := u.ImageRepository.FindByID(ctx, tx, &image, req.ImageID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Comment")
+		}
 		if req.ParentCommentID != nil {
 			err := u.validateParentComment(ctx, tx, req.ImageID, *req.ParentCommentID)
 			if err != nil {
@@ -951,6 +955,10 @@ func (u *ImageUsecaseImpl) Like(ctx context.Context, req dto.LikeImageRequest) e
 	converter.EntityLikeToDtoImageLikedEvent(like, &event)
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		image := entity.Image{}
+		if err := u.ImageRepository.FindByID(ctx, tx, &image, req.ImageID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Like")
+		}
 		err := u.LikeRepository.Create(ctx, tx, &like)
 		if errors.Is(err, repository.ErrAlreadyExists) {
 			return nil

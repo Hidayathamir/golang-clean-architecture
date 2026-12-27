@@ -7,6 +7,7 @@ import (
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 )
@@ -30,6 +31,7 @@ func (r *CommentRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, comme
 
 func (r *CommentRepositoryImpl) FindTopLevelByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	query := db.WithContext(ctx).
+		Joins("JOIN " + table.Image + " ON " + table.Image + "." + column.ID.Str() + " = " + table.Comment + "." + column.ImageID.Str() + " AND " + table.Image + "." + column.DeletedAt.Str() + " IS NULL").
 		Where(column.ImageID.Eq(imageID)).
 		Where(column.ParentCommentID.IsNull()).
 		Order(column.CreatedAt.Desc()).
