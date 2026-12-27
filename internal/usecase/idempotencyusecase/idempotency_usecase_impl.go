@@ -10,6 +10,20 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+func (u *IdempotencyUsecaseImpl) IsMarked(ctx context.Context, key, consumerGroup string) (bool, error) {
+	reader, ok := u.IdempotencyRepository.(interface {
+		Exists(context.Context, *gorm.DB, string, string) (bool, error)
+	})
+	if !ok {
+		return false, nil
+	}
+	marked, err := reader.Exists(ctx, u.DB, key, consumerGroup)
+	if err != nil {
+		return false, errkit.AddFuncName(err, "idempotencyusecase.(*IdempotencyUsecaseImpl).IsMarked")
+	}
+	return marked, nil
+}
+
 func (u *IdempotencyUsecaseImpl) DeleteOlderThan(ctx context.Context, age time.Duration) (int64, error) {
 	deleted, err := u.IdempotencyRepository.DeleteOlderThan(ctx, u.DB, age)
 	if err != nil {
