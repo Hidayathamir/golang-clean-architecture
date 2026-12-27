@@ -60,7 +60,7 @@ func (u *NotifUsecaseImpl) createAndPush(ctx context.Context, req dto.NotifyRequ
 			logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("notification publish failed after commit")
 			return
 		}
-		logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("notification published")
+		logkit.Logger.WithContext(ctx).Debug("notification published")
 	})
 	return nil
 }
@@ -352,7 +352,7 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 				logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("mention notification publish failed after commit")
 				return
 			}
-			logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("mention notification published")
+			logkit.Logger.WithContext(ctx).Debug("mention notification published")
 		})
 	}
 
@@ -456,7 +456,7 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 		if err != nil {
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 		}
-		logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("tag notification published")
+		logkit.Logger.WithContext(ctx).Debug("tag notification published")
 	}
 
 	return nil

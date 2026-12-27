@@ -152,6 +152,6 @@ func (u *ChatUsecaseImpl) Send(ctx context.Context, req dto.SendChatRequest) (dt
 	if err != nil {
 		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
 	}
-	logkit.Logger.WithContext(ctx).WithField("chat", res).Debug("chat published")
+	logkit.Logger.WithContext(ctx).Debug("chat published")
 	return res, nil
 }
