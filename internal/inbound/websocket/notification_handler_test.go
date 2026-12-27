@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/assert"
@@ -18,7 +19,7 @@ import (
 type stubVerifier struct{}
 
 func (stubVerifier) Verify(_ context.Context, _ dto.VerifyUserRequest) (dto.UserAuth, error) {
-	return dto.UserAuth{ID: 7}, nil
+	return dto.UserAuth{ID: 7, ExpiresAt: time.Now().Add(time.Minute)}, nil
 }
 
 func upgradeRequest(origin string) *http.Request {

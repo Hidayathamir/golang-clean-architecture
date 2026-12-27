@@ -464,26 +464,24 @@ func (u *UserUsecaseImpl) signAccessToken(_ context.Context, user entity.User) (
 	return tokenString, nil
 }
 
-func (u *UserUsecaseImpl) parseAccessToken(_ context.Context, tokenString string) (int64, int64, error) {
+func (u *UserUsecaseImpl) parseAccessToken(_ context.Context, tokenString string) (int64, int64, time.Time, error) {
 	if tokenString == "" {
 		err := fmt.Errorf("token is empty")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
 	secret := u.Config.GetAuthJWTSecret()
 	if secret == "" {
 		err := fmt.Errorf("jwt secret is not configured")
 		err = errkit.SetCode(err, http.StatusInternalServerError)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
 	claims := &accessTokenClaims{}
 	issuer := strings.TrimSpace(u.Config.GetAuthJWTIssuer())
 	if issuer == "" {
 		err := fmt.Errorf("jwt issuer is not configured")
 		err = errkit.SetCode(err, http.StatusInternalServerError)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (any, error) {
 		if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
@@ -493,29 +491,25 @@ func (u *UserUsecaseImpl) parseAccessToken(_ context.Context, tokenString string
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(issuer), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
 	if !token.Valid {
 		err := fmt.Errorf("token is invalid")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
-	if claims.Subject == "" {
+	if claims.Subject == "" || claims.ExpiresAt == nil {
 		err := fmt.Errorf("token subject is empty")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
 	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
 	if err != nil || userID <= 0 {
 		err := fmt.Errorf("token subject is invalid")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
-	return userID, claims.Ver, nil
+	return userID, claims.Ver, claims.ExpiresAt.Time, nil
 }
 
 // dummyPasswordHash is compared against when the username does not exist, so a
@@ -729,7 +723,7 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
-	userID, tokenVersion, err := u.parseAccessToken(ctx, req.Token)
+	userID, tokenVersion, tokenExpiry, err := u.parseAccessToken(ctx, req.Token)
 	if err != nil {
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
@@ -747,6 +741,7 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 	converter.EntityUserToDtoUserAuth(user, &userAuth)
+	userAuth.ExpiresAt = tokenExpiry
 	err = u.UserCache.Set(ctx, &userAuth)
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusServiceUnavailable)

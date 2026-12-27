@@ -39,6 +39,9 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusUnauthorized, "unauthorized")
 	}
+	if userAuth.ExpiresAt.IsZero() || !userAuth.ExpiresAt.After(time.Now()) {
+		return fiber.NewError(fiber.StatusUnauthorized, "unauthorized")
+	}
 	userID := userAuth.ID
 
 	origins := h.Origins
@@ -60,6 +63,10 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 		go func() {
 			ticker := time.NewTicker(pingPeriod)
 			defer ticker.Stop()
+			recheck := time.NewTicker(15 * time.Second)
+			defer recheck.Stop()
+			expiry := time.NewTimer(time.Until(userAuth.ExpiresAt))
+			defer expiry.Stop()
 			for {
 				select {
 				case payload, ok := <-client.Send:
@@ -76,6 +83,21 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 					if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 						return
 					}
+				case <-recheck.C:
+					checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					current, err := h.TokenVerifier.Verify(checkCtx, dto.VerifyUserRequest{Token: token})
+					cancel()
+					if err != nil || current.ID != userID || current.TokenVersion != userAuth.TokenVersion || !current.ExpiresAt.After(time.Now()) {
+						_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+						_ = conn.WriteMessage(websocket.CloseMessage, []byte("authorization expired"))
+						_ = conn.Close()
+						return
+					}
+				case <-expiry.C:
+					_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+					_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "authorization expired"))
+					_ = conn.Close()
+					return
 				}
 			}
 		}()
