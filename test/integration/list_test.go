@@ -99,7 +99,7 @@ func TestConversationPagesPostgres(t *testing.T) {
 	for _, table := range []string{"chats", "users"} {
 		require.NoError(t, db.Exec("CREATE TABLE "+table+" (LIKE public."+table+" INCLUDING ALL)").Error)
 	}
-	require.NoError(t, db.Exec("INSERT INTO chats(sender_id, recipient_id, content, created_at) SELECT CASE WHEN i % 2 = 0 THEN 7 ELSE 100 + i % 5000 END, CASE WHEN i % 2 = 0 THEN 100 + i % 5000 ELSE 7 END, 'x', now() - (i / 40) * interval '1 second' FROM generate_series(1, 10000) i").Error)
+	require.NoError(t, db.Exec("INSERT INTO chats(id, sender_id, recipient_id, content, created_at) SELECT 3000000000 + i, CASE WHEN i % 2 = 0 THEN 7 ELSE 100 + i % 5000 END, CASE WHEN i % 2 = 0 THEN 100 + i % 5000 ELSE 7 END, 'x', now() - (i / 40) * interval '1 second' FROM generate_series(1, 10000) i").Error)
 	u := &chatusecase.ChatUsecaseImpl{DB: db, ChatRepository: repository.NewChatRepository(cfg), UserRepository: boundedUsers{repository.NewUserRepository(cfg), t}}
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
 	peers := map[int64]bool{}

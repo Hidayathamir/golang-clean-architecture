@@ -81,7 +81,7 @@ join (
     where deleted_at is null and (sender_id = ? or recipient_id = ?)
     group by peer_id
 ) t on t.last_id = c.id
-where c.deleted_at is null and (? = 0 or (c.created_at, c.id) < (?, ?))
+where c.deleted_at is null and (?::bigint = 0 or (c.created_at, c.id) < (?, ?))
 order by c.created_at desc, c.id desc
 limit ?`
 	*conversations = entity.ConversationList{}
