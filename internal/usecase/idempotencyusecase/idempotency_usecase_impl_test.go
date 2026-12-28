@@ -341,22 +341,35 @@ func TestIdempotencyUsecaseImpl_RunDedupeTxBatch_InsertErrorFailsClosed(t *testi
 	f := newIdempotencyUsecase(t)
 	f.DB.ExpectBegin()
 	f.DB.ExpectRollback()
+	f.DB.ExpectBegin()
+	f.DB.ExpectCommit()
 
 	metas := []idempotencyusecase.Meta{
 		{Key: "key-1", ConsumerGroup: "group-a", Topic: "topic-a", Partition: 1, Offset: 10},
 		{Key: "key-2", ConsumerGroup: "group-a", Topic: "topic-a", Partition: 1, Offset: 11},
 	}
+	inserts := 0
 	f.Repo.InsertIfNotExistsFunc = func(ctx context.Context, db *gorm.DB, key string, consumerGroup string, topic string, partition int32, offset int64) (bool, error) {
-		return false, errors.New("tx insert failed")
+		require.True(t, ctxtx.HasTx(ctx))
+		require.Same(t, db, ctxtx.DB(ctx, nil))
+		inserts++
+		if inserts == 2 {
+			return false, errors.New("second insert failed")
+		}
+		return true, nil
 	}
 
-	fnRan := false
-	err := f.Usecase.RunDedupeTxBatch(context.Background(), metas, func(ctx context.Context, fresh []idempotencyusecase.Meta) error {
-		fnRan = true
+	runs := 0
+	handler := func(ctx context.Context, fresh []idempotencyusecase.Meta) error {
+		require.Equal(t, metas, fresh)
+		runs++
 		return nil
-	})
+	}
 
-	require.Error(t, err)
-	assert.False(t, fnRan)
+	require.Error(t, f.Usecase.RunDedupeTxBatch(context.Background(), metas, handler))
+	require.Zero(t, runs)
+	require.NoError(t, f.Usecase.RunDedupeTxBatch(context.Background(), metas, handler))
+	require.Equal(t, 1, runs)
+	require.Equal(t, 4, inserts)
 	require.NoError(t, f.DB.ExpectationsWereMet())
 }
