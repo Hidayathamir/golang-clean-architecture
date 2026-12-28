@@ -47,14 +47,14 @@ func QuarantineInvalidBatch(producer Producer, _topic topic.Topic, consumerGroup
 				// The reason valid records retry individually is because a batch failure cannot identify a bad record.
 				for _, record := range valid {
 					if publishErr := produceToRetry(ctx, producer, _topic, record, 1, consumerGroup); publishErr != nil {
-						return &BatchPreAckError{Err: publishErr}
+						return errkit.AddFuncName(&BatchPreAckError{Err: publishErr}, "messaging.QuarantineInvalidBatch")
 					}
 				}
 			}
 		}
 		for _, record := range invalid {
 			if err := produceToDLQ(ctx, producer, _topic, record, consumerGroup); err != nil {
-				return &BatchPreAckError{Err: err}
+				return errkit.AddFuncName(&BatchPreAckError{Err: err}, "messaging.QuarantineInvalidBatch")
 			}
 		}
 		return nil
