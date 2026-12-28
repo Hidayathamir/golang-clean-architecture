@@ -10,7 +10,7 @@ package main
 // all projects: syncrules skips this file, so a synced project keeps its own
 // list instead of inheriting the template's demo domain.
 var txScopedDBMethods = map[string][]string{
-	"internal/usecase/notifusecase/notif_usecase_impl.go": {"createAndPush", "SyncMentions"},
+	"internal/usecase/notifusecase/notif_usecase_impl.go": {"createAndPush", "SyncMentions", "SyncTags"},
 	"internal/usecase/imageusecase/image_usecase_impl.go": {"NotifyFollowerOnUpload", "reconcileLikeCount", "BatchUpdateImageCommentCount"},
 	"internal/usecase/userusecase/user_usecase_impl.go":   {"reconcileFollowStats"},
 }
