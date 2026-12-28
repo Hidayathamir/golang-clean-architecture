@@ -13,6 +13,8 @@ cd "$(dirname "$0")/../.."
 
 printf -v E2E_RUN_ID '%04x%04x%04x%04x' "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM"
 export E2E_RUN_ID DOCKER_CONTEXT=default
+printf -v AUTH_JWT_SECRET '%04x' "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM"
+export AUTH_JWT_SECRET AUTH_JWT_ISSUER="e2e_${E2E_RUN_ID}"
 export COMPOSE_PROJECT_NAME="e2e_${E2E_RUN_ID}"
 export COMPOSE_FILES="docker-compose.yml -f docker-compose.e2e.yml"
 export COMPOSE_PROFILES=""
@@ -54,7 +56,7 @@ if [[ -n $volumes ]]; then
 	echo "BLOCKED: existing project volumes" >&2
 	exit 2
 fi
-trap 'compose down' EXIT
+trap 'compose down --volumes' EXIT
 make run-all COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" COMPOSE_FILES="$COMPOSE_FILES" COMPOSE_PROFILES= APP_PORT=33001 KAFKA_HOST_PORT=39093
 compose exec -T redis redis-cli -a "$E2E_RUN_ID" SET e2e:owner "$COMPOSE_PROJECT_NAME"
 
