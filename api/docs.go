@@ -2341,6 +2341,12 @@ const docTemplate = `{
                 "key": {
                     "type": "string"
                 },
+                "upload_headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "upload_url": {
                     "type": "string"
                 },

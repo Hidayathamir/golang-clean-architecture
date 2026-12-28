@@ -326,6 +326,10 @@ definitions:
     properties:
       key:
         type: string
+      upload_headers:
+        additionalProperties:
+          type: string
+        type: object
       upload_url:
         type: string
       url:

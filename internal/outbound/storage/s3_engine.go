@@ -3,12 +3,15 @@ package storage
 import (
 	"context"
 	"errors"
+	"io"
+	"strings"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/bucketname"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/imagekit"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/smithy-go"
 )
@@ -37,10 +40,13 @@ func (c *s3Engine) UploadImage(ctx context.Context, req dto.S3UploadImageRequest
 func (c *s3Engine) PresignUploadImage(ctx context.Context, req dto.S3PresignUploadRequest) (dto.S3PresignUploadResponse, error) {
 	presigner := s3.NewPresignClient(c.AWSS3Client)
 
+	// The reason uploads are create-only is because the signed URL outlives confirmation, so a second PUT could replace validated bytes.
+	createOnly := "*"
 	input := &s3.PutObjectInput{
 		Bucket:      &bucketname.Image,
 		Key:         &req.Key,
 		ContentType: &req.ContentType,
+		IfNoneMatch: &createOnly,
 	}
 	if req.ContentLength > 0 {
 		input.ContentLength = &req.ContentLength
@@ -60,24 +66,36 @@ func (c *s3Engine) PresignUploadImage(ctx context.Context, req dto.S3PresignUplo
 }
 
 func (c *s3Engine) ObjectExists(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-	out, err := c.AWSS3Client.HeadObject(ctx, &s3.HeadObjectInput{
+	out, err := c.AWSS3Client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: &bucketname.Image,
 		Key:    &req.Key,
 	})
-	if err == nil {
-		var size int64
-		if out.ContentLength != nil {
-			size = *out.ContentLength
+	if err != nil {
+		var apiErr smithy.APIError
+		if errors.As(err, &apiErr) && (apiErr.ErrorCode() == "NoSuchKey" || apiErr.ErrorCode() == "NotFound") {
+			return dto.S3ObjectExistsResponse{Exists: false}, nil
 		}
-		return dto.S3ObjectExistsResponse{Exists: true, Size: size}, nil
+		return dto.S3ObjectExistsResponse{}, errkit.AddFuncName(err, "storage.(*s3Engine).ObjectExists")
+	}
+	defer func() { _ = out.Body.Close() }()
+
+	res := dto.S3ObjectExistsResponse{Exists: true}
+	if out.ContentLength != nil {
+		res.Size = *out.ContentLength
+	}
+	maxBytes := c.Cfg.GetEffectiveImageMaxUploadBytes()
+	if res.Size > maxBytes {
+		return res, nil
 	}
 
-	var apiErr smithy.APIError
-	if errors.As(err, &apiErr) && apiErr.ErrorCode() == "NotFound" {
-		return dto.S3ObjectExistsResponse{Exists: false}, nil
+	data, err := io.ReadAll(io.LimitReader(out.Body, maxBytes+1))
+	if err != nil {
+		return dto.S3ObjectExistsResponse{}, errkit.AddFuncName(err, "storage.(*s3Engine).ObjectExists")
 	}
-
-	return dto.S3ObjectExistsResponse{}, errkit.AddFuncName(err, "storage.(*s3Engine).ObjectExists")
+	res.Size = int64(len(data))
+	detected := imagekit.DetectType(data)
+	res.ValidImage = detected != "" && out.ContentType != nil && strings.EqualFold(detected, *out.ContentType)
+	return res, nil
 }
 
 func (c *s3Engine) DeleteObject(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {

@@ -11,6 +11,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/inbound/http/response"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,7 +19,7 @@ func uploadImageWithTags(t *testing.T, token, caption string, tags dto.ImageTagI
 	t.Helper()
 
 	presigned := presignImage(t, token, "tagged.jpg")
-	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", []byte("dummy image content"))
+	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", testkit.SampleJPEG())
 
 	bodyJSON, err := json.Marshal(dto.ConfirmUploadImageRequest{
 		Key:           presigned.Key,

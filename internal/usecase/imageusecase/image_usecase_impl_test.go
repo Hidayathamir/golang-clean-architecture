@@ -1948,7 +1948,7 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 	}
 
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 	imageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 		image.ID = 11
@@ -2908,7 +2908,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 	}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
@@ -3029,7 +3029,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Create(t *testing.T) {
 	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
@@ -3072,7 +3072,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Send(t *testing.T) {
 	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
@@ -3103,7 +3103,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyNotOwnedByCaller(t *testing.T)
 	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
@@ -3134,7 +3134,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsOversizedObject(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true, Size: 4096}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true, Size: 4096}, nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
@@ -3151,7 +3151,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyUnderPrefixShapedUsername(t *t
 	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "vic"})
@@ -3168,7 +3168,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsDotSegmentKey(t *testing.T) {
 	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
@@ -3205,7 +3205,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 	url := cfg.GetAWSBaseEndpoint() + "/image/" + req.Key
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
@@ -3314,4 +3314,17 @@ func TestImageUsecaseImpl_PresignUpload_SanitisesFilename(t *testing.T) {
 	require.True(t, strings.HasPrefix(got.Key, "users/1/"))
 	require.Equal(t, 3, len(strings.Split(got.Key, "/")))
 	require.NotContains(t, got.Key, "..")
+}
+
+func TestImageUsecaseImpl_ConfirmUpload_RejectsInvalidImage(t *testing.T) {
+	imageStorage := &mock.ImageStorageMock{ObjectExistsFunc: func(context.Context, dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true, Size: 19}, nil
+	}}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: config.NewConfig(), ImageStorage: imageStorage}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "users/1/1700000000_photo.png"})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
 }

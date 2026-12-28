@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/inbound/http/response"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/stretchr/testify/require"
 )
 
@@ -86,7 +87,7 @@ func uploadImage(t *testing.T, token string) int64 {
 	t.Helper()
 
 	presigned := presignImage(t, token, "test.jpg")
-	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", []byte("dummy image content"))
+	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", testkit.SampleJPEG())
 	return confirmImage(t, token, presigned.Key, "")
 }
 
@@ -99,7 +100,7 @@ func TestUploadImage(t *testing.T) {
 	// Presign, upload bytes directly to S3, then confirm
 	presigned := presignImage(t, token, "test.jpg")
 	require.NotEmpty(t, presigned.URL)
-	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", []byte("dummy image content"))
+	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", testkit.SampleJPEG())
 	imageID := confirmImage(t, token, presigned.Key, "My Caption")
 
 	// Verify database record

@@ -57,9 +57,10 @@ type PresignUploadImageRequest struct {
 }
 
 type PresignUploadImageResponse struct {
-	UploadURL string `json:"upload_url"`
-	Key       string `json:"key"`
-	URL       string `json:"url"`
+	UploadURL     string            `json:"upload_url"`
+	Key           string            `json:"key"`
+	URL           string            `json:"url"`
+	UploadHeaders map[string]string `json:"upload_headers"`
 }
 
 // ConfirmUploadImageRequest finalizes a client-side upload after the bytes have

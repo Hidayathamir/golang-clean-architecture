@@ -34,7 +34,7 @@ func TestStoryUsecaseImpl_Create_Success(t *testing.T) {
 	var existsReq dto.S3ObjectExistsRequest
 	storyStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		existsReq = req
-		return dto.S3ObjectExistsResponse{Exists: true, Size: 1024}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true, Size: 1024}, nil
 	}
 
 	var created entity.Story
@@ -103,7 +103,7 @@ func TestStoryUsecaseImpl_Create_Fail_ObjectMissingInStorage(t *testing.T) {
 func TestStoryUsecaseImpl_Create_Fail_Repository(t *testing.T) {
 	storyStorage := &mock.StoryStorageMock{}
 	storyStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true, Size: 10}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true, Size: 10}, nil
 	}
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, story *entity.Story) error {
@@ -730,4 +730,17 @@ func TestStoryUsecaseImpl_MarkSeen_Fail_Repository(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 	require.NotNil(t, u.MarkSeen(ctx, dto.MarkStorySeenRequest{ID: 5}))
+}
+
+func TestStoryUsecaseImpl_Create_Fail_InvalidImage(t *testing.T) {
+	storyStorage := &mock.StoryStorageMock{ObjectExistsFunc: func(context.Context, dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true, Size: 19}, nil
+	}}
+	u := &storyusecase.StoryUsecaseImpl{Cfg: config.NewConfig(), StoryStorage: storyStorage}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
+	_, err := u.Create(ctx, dto.CreateStoryRequest{Key: "users/7/123-file.png"})
+
+	require.Error(t, err)
+	require.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
 }

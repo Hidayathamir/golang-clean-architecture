@@ -53,6 +53,11 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
 	}
+	if !exists.ValidImage {
+		err := errors.New("uploaded file is not a valid image of its declared type")
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
+	}
 
 	story := entity.Story{
 		UserID:    userAuth.ID,

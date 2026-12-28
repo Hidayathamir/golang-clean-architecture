@@ -1476,6 +1476,8 @@ func (u *ImageUsecaseImpl) PresignUpload(ctx context.Context, req dto.PresignUpl
 		UploadURL: presigned.UploadURL,
 		Key:       presigned.Key,
 		URL:       s3key.ImageURL(u.Cfg.GetAWSBrowserEndpoint(), presigned.Key),
+		// The reason clients receive this header is because it is signed, so a direct storage PUT without it is rejected.
+		UploadHeaders: map[string]string{"If-None-Match": "*"},
 	}
 
 	return res, nil
@@ -1505,6 +1507,11 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	}
 	if exists.Size > u.Cfg.GetEffectiveImageMaxUploadBytes() {
 		err := errors.New("uploaded object exceeds the maximum size")
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+	}
+	if !exists.ValidImage {
+		err := errors.New("uploaded file is not a valid image of its declared type")
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 	}

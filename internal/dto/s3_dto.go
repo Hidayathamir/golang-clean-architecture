@@ -36,6 +36,7 @@ type S3ObjectExistsRequest struct {
 }
 
 type S3ObjectExistsResponse struct {
-	Exists bool
-	Size   int64
+	Exists     bool
+	Size       int64
+	ValidImage bool
 }
