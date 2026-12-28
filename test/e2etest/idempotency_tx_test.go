@@ -52,15 +52,13 @@ func requireLikeDelivery(t *testing.T, records ...*kgo.Record) {
 	}
 }
 
-func countLikeNotifications(t *testing.T, userID int64) int {
-	t.Helper()
+func countLikeNotifications(t require.TestingT, userID int64) int {
 	var c int64
 	require.NoError(t, db.Model(&entity.Notification{}).Where("user_id = ? AND type = ?", userID, entity.NotificationTypeLike).Count(&c).Error)
 	return int(c)
 }
 
-func countDedupeRows(t *testing.T, key string) int {
-	t.Helper()
+func countDedupeRows(t require.TestingT, key string) int {
 	var c int64
 	require.NoError(t, db.Model(&entity.MessageIdempotency{}).Where("idempotency_key = ? AND consumer_group = ?", key, consumergroup.ImageLikedNotifyOwner).Count(&c).Error)
 	return int(c)
