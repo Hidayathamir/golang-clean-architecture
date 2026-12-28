@@ -101,6 +101,7 @@ if [[ ${PROBE_PG:-} == 1 ]]; then
 	go test -count=1 -run '^TestRunDedupeTx_RealPostgresRollbackInvisibility$' ./internal/usecase/idempotencyusecase
 	go test -count=1 -run 'Postgres$' ./internal/outbound/repository ./internal/usecase/userusecase
 	go test -count=1 -run '^TestLoginBackendRedis$' ./internal/inbound/http/middleware
+	go test -count=1 -run '^TestDisposableKafkaReset$' ./internal/provider
 fi
 if [[ ${PROBE_S3:-} == 1 ]]; then
 	go test -count=1 -run '^TestS3DeleteAbsentKey$' ./internal/outbound/storage
