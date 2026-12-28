@@ -72,32 +72,14 @@ compose exec -T kafka bash -ec '
 log "waiting for the API"
 wait_http "${BASE}/swagger/index.html" "webserver" 300
 
-# A worker that panics during startup (e.g. cold collector) never logs the
-# successful probe line, so that line is the real "worker is consuming" signal.
-wait_startup_probe() {
-	local service=$1 tries=${2:-150}
-	for ((i = 1; i <= tries; i++)); do
-		if compose logs --no-color "$service" 2>/dev/null | grep -q 'Successfully sent manual trace'; then
-			echo "    ${service} ready"
-			return 0
-		fi
-		if compose logs --no-color "$service" 2>/dev/null | grep -q 'ValidateAbleToExportSpan'; then
-			echo "    ${service} panicked during startup" >&2
-			return 1
-		fi
-		sleep 1
-	done
-	echo "    ${service} did not finish startup" >&2
-	return 1
-}
-
-if ! wait_startup_probe workerconsumer || ! wait_startup_probe workerproducer; then
-	log "a worker died during startup; restarting once"
-	make run-all COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" COMPOSE_FILES="$COMPOSE_FILES" COMPOSE_PROFILES= APP_PORT=33001 KAFKA_HOST_PORT=39093
-	wait_http "${BASE}/swagger/index.html" "webserver" 180
-	wait_startup_probe workerconsumer
-	wait_startup_probe workerproducer
-fi
+# The reason we check running workers here is because telemetry is optional and the suite checks consumer progress separately.
+running=$(compose ps --status running --services)
+for service in webserver workerconsumer workerproducer; do
+	if ! grep -Fxq "$service" <<< "$running"; then
+		echo "BLOCKED: $service is not running" >&2
+		exit 1
+	fi
+done
 
 # A webserver left over from an older run keeps its own copy of the config (and
 # its own JWT secret), and it would answer on the same port with a stale secret,
