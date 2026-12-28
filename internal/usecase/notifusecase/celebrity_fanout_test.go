@@ -125,7 +125,8 @@ func TestNotifUsecaseImpl_MarkRead_SyntheticAdvancesWatermark(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 	imageRepository := &mock.ImageRepositoryMock{}
 	imgAt := celebBase.Add(time.Hour)
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	imageRepository.FindCelebrityPostForFollowerFunc = func(_ context.Context, _ *gorm.DB, image *entity.Image, followerID int64, _ int64, _ time.Time, id int64) error {
+		require.Equal(t, int64(7), followerID)
 		require.Equal(t, int64(9), id)
 		*image = entity.Image{ID: 9, UserID: 99, CreatedAt: imgAt}
 		return nil

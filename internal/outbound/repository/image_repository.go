@@ -23,6 +23,7 @@ type ImageRepository interface {
 	UpdateCaptionByID(ctx context.Context, db *gorm.DB, id int64, caption string) error
 	IncrementCommentCountByID(ctx context.Context, db *gorm.DB, id int64, count int) error
 	IncrementLikeCountByID(ctx context.Context, db *gorm.DB, id int64, count int) error
+	FindCelebrityPostForFollower(ctx context.Context, db *gorm.DB, image *entity.Image, followerID int64, threshold int64, since time.Time, imageID int64) error
 	FindCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error
 	CountUnseenCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, followerID int64, threshold int64, since time.Time) (int64, error)
 }

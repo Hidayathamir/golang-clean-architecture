@@ -212,6 +212,25 @@ func (r *ImageRepositoryMwLogger) IncrementLikeCountByID(ctx context.Context, db
 	return err
 }
 
+func (r *ImageRepositoryMwLogger) FindCelebrityPostForFollower(ctx context.Context, db *gorm.DB, image *entity.Image, followerID int64, threshold int64, since time.Time, imageID int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindCelebrityPostForFollower(ctx, db, image, followerID, threshold, since, imageID)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"follower":  followerID,
+		"threshold": threshold,
+		"imageID":   imageID,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
 func (r *ImageRepositoryMwLogger) FindCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

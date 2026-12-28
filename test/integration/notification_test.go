@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/stretchr/testify/require"
 )
 
@@ -112,4 +114,37 @@ func TestTagNotificationsConvergePostgres(t *testing.T) {
 	sync(8)
 	require.NoError(t, db.Delete(&image).Error)
 	sync()
+}
+
+func TestMarkPulledNotificationReadPostgres(t *testing.T) {
+	ctx, u := pulledFixture(t)
+	now := time.Now().Truncate(time.Microsecond)
+	for _, image := range []entity.Image{
+		{ID: 1, UserID: 20, URL: "older", CreatedAt: now.Add(-2 * time.Hour)},
+		{ID: 2, UserID: 20, URL: "eligible", CreatedAt: now.Add(-time.Hour)},
+		{ID: 3, UserID: 21, URL: "not followed", CreatedAt: now},
+		{ID: 4, UserID: 20, URL: "expired", CreatedAt: now.AddDate(0, 0, -40)},
+	} {
+		require.NoError(t, u.DB.Create(&image).Error)
+	}
+	unread := func(want int64) {
+		t.Helper()
+		res, err := u.CountUnread(ctx)
+		require.NoError(t, err)
+		require.Equal(t, want, res.UnreadCount)
+	}
+	unread(2)
+	for _, id := range []int64{-3, -4, -99} {
+		err := u.MarkRead(ctx, dto.MarkNotificationReadRequest{NotificationID: id})
+		require.Error(t, err)
+		require.Equal(t, http.StatusNotFound, errkit.GetHTTPError(err).HTTPCode, "id %d", id)
+		unread(2)
+	}
+	require.NoError(t, u.MarkRead(ctx, dto.MarkNotificationReadRequest{NotificationID: -1}))
+	unread(1)
+	require.NoError(t, u.MarkRead(ctx, dto.MarkNotificationReadRequest{NotificationID: -2}))
+	unread(0)
+	var moved int64
+	require.NoError(t, u.DB.Model(&entity.User{}).Where("notification_pull_seen_at IS NOT NULL").Count(&moved).Error)
+	require.Equal(t, int64(1), moved, "other users keep their read position")
 }

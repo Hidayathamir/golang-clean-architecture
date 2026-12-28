@@ -222,7 +222,7 @@ func (u *NotifUsecaseImpl) MarkRead(ctx context.Context, req dto.MarkNotificatio
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).MarkRead")
 		}
 		image := entity.Image{}
-		err = u.ImageRepository.FindByID(ctx, u.DB, &image, -req.NotificationID)
+		err = u.ImageRepository.FindCelebrityPostForFollower(ctx, u.DB, &image, userAuth.ID, u.celebrityThreshold(), u.pullWindowStart(), -req.NotificationID)
 		if err != nil {
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).MarkRead")
 		}
