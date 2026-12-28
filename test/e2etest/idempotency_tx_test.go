@@ -3,18 +3,21 @@ package e2etest
 import (
 	"context"
 	"encoding/json"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/consumergroup"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
 // produceWithKey publishes one raw record with an explicit idempotency key.
-func produceWithKey(t *testing.T, topic string, payload []byte, key string) {
+func produceWithKey(t *testing.T, topic string, payload []byte, key string) *kgo.Record {
 	t.Helper()
 	// The reason the host test connects to the published dev port is because the containers advertise kafka:29092, which only resolves inside Compose.
 	seed := "127.0.0.1:39093"
@@ -25,19 +28,41 @@ func produceWithKey(t *testing.T, topic string, payload []byte, key string) {
 	defer cancel()
 	rec := &kgo.Record{Topic: topic, Value: payload, Headers: []kgo.RecordHeader{{Key: "x-idempotency-key", Value: []byte(key)}}}
 	require.NoError(t, client.ProduceSync(ctx, rec).FirstErr())
+	return rec
 }
 
-func countLikeNotifications(userID int64) int {
+func requireLikeDelivery(t *testing.T, records ...*kgo.Record) {
+	t.Helper()
+	WaitForAsyncEventsToDrain()
+	report, err := consumerReport()
+	require.NoError(t, err)
+	for _, rec := range records {
+		consumed := false
+		for _, line := range strings.Split(report, "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 6 || fields[0] != consumergroup.ImageLikedNotifyOwner || fields[1] != rec.Topic || fields[2] != strconv.Itoa(int(rec.Partition)) {
+				continue
+			}
+			offset, err := strconv.ParseInt(fields[3], 10, 64)
+			require.NoError(t, err)
+			consumed = offset > rec.Offset
+			break
+		}
+		require.True(t, consumed, "notification group has not committed partition %d offset %d", rec.Partition, rec.Offset)
+	}
+}
+
+func countLikeNotifications(t *testing.T, userID int64) int {
+	t.Helper()
 	var c int64
-	_ = db.Model(&entity.Notification{}).Where("user_id = ? AND type = ?", userID, entity.NotificationTypeLike).Count(&c).Error
+	require.NoError(t, db.Model(&entity.Notification{}).Where("user_id = ? AND type = ?", userID, entity.NotificationTypeLike).Count(&c).Error)
 	return int(c)
 }
 
-func countDedupeRows(key string) int {
+func countDedupeRows(t *testing.T, key string) int {
+	t.Helper()
 	var c int64
-	// Scope to the notify consumer group: the batch-count consumer also
-	// dedupes the same topic and treats a missing image as a skip-success.
-	_ = db.Model(&entity.MessageIdempotency{}).Where("idempotency_key = ? AND consumer_group = ?", key, "image.liked.notify-owner").Count(&c).Error
+	require.NoError(t, db.Model(&entity.MessageIdempotency{}).Where("idempotency_key = ? AND consumer_group = ?", key, consumergroup.ImageLikedNotifyOwner).Count(&c).Error)
 	return int(c)
 }
 
@@ -59,24 +84,20 @@ func TestIdempotencySameKeyProcessedOnce(t *testing.T) {
 
 	key := uuid.NewString()
 
-	// Leg 1: failing delivery must roll back the dedupe row.
 	bad, err := json.Marshal(dto.ImageLikedEvent{UserID: userB.ID, ImageID: 424242})
 	require.NoError(t, err)
-	produceWithKey(t, "image.liked", bad, key)
-	time.Sleep(4 * time.Second)
-	require.Equal(t, 0, countDedupeRows(key), "failed handler must not leave a dedupe row (message would be lost on redelivery)")
+	failed := produceWithKey(t, "image.liked", bad, key)
+	requireLikeDelivery(t, failed)
+	require.Equal(t, 0, countDedupeRows(t, key), "failed handler must not leave a dedupe row")
 
-	// Leg 2: valid redelivery under the same key executes exactly once.
 	img := entity.Image{UserID: userA.ID, URL: "https://example.com/idemtx.jpg", Caption: "idemtx probe"}
 	require.NoError(t, db.Create(&img).Error)
 	good, err := json.Marshal(dto.ImageLikedEvent{UserID: userB.ID, ImageID: img.ID})
 	require.NoError(t, err)
-	before := countLikeNotifications(userA.ID)
-	produceWithKey(t, "image.liked", good, key)
-	produceWithKey(t, "image.liked", good, key) // duplicate delivery
-	require.Eventually(t, func() bool {
-		return countLikeNotifications(userA.ID) == before+1
-	}, 30*time.Second, 500*time.Millisecond, "exactly one notification must be created")
-	time.Sleep(3 * time.Second)
-	require.Equal(t, before+1, countLikeNotifications(userA.ID), "duplicate delivery must be processed once")
+	before := countLikeNotifications(t, userA.ID)
+	first := produceWithKey(t, "image.liked", good, key)
+	second := produceWithKey(t, "image.liked", good, key)
+	requireLikeDelivery(t, first, second)
+	require.Equal(t, 1, countDedupeRows(t, key))
+	require.Equal(t, before+1, countLikeNotifications(t, userA.ID), "duplicate delivery must be processed once")
 }
