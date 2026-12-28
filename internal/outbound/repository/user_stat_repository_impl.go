@@ -52,8 +52,12 @@ func (r *UserStatRepositoryImpl) upsert(ctx context.Context, db *gorm.DB, id int
 	} else if followerCount != 0 && followingCount == 0 {
 		update = column.FollowerCount.Str() + " = EXCLUDED." + column.FollowerCount.Str()
 	}
-	err := db.WithContext(ctx).
-		Exec(
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// The reason the user row is locked is because the first recount has no statistics row to lock.
+		if err := tx.Exec("SELECT 1 FROM "+table.User+" WHERE "+column.ID.Str()+" = ? FOR NO KEY UPDATE", id).Error; err != nil {
+			return errkit.AddFuncName(err, "repository.(*UserStatRepositoryImpl).upsert")
+		}
+		return tx.Exec(
 			`INSERT INTO `+table.UserStat+` (`+column.UserID.Str()+`, `+column.FollowerCount.Str()+`, `+column.FollowingCount.Str()+`)
 			 VALUES (?, `+followers+`, `+following+`)
 			 ON CONFLICT (`+column.UserID.Str()+`) DO UPDATE SET
@@ -61,6 +65,7 @@ func (r *UserStatRepositoryImpl) upsert(ctx context.Context, db *gorm.DB, id int
 			   `+column.UpdatedAt.Str()+` = now()`,
 			id, id, id,
 		).Error
+	})
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*UserStatRepositoryImpl).upsert")
 	}

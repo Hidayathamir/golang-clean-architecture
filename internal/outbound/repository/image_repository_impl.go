@@ -97,12 +97,7 @@ func (r *ImageRepositoryImpl) UpdateCaptionByID(ctx context.Context, db *gorm.DB
 }
 
 func (r *ImageRepositoryImpl) IncrementCommentCountByID(ctx context.Context, db *gorm.DB, id int64, count int) error {
-	err := db.WithContext(ctx).
-		Table(table.Image).
-		Where(column.ID.Eq(id)).
-		Updates(map[string]any{
-			column.CommentCount.Str(): gorm.Expr("(SELECT count(*) FROM "+table.Comment+" WHERE "+column.ImageID.Str()+" = ? AND "+column.DeletedAt.Str()+" IS NULL)", id),
-		}).Error
+	err := recountImage(ctx, db, id, table.Comment, column.CommentCount)
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).IncrementCommentCountByID")
 	}
@@ -110,16 +105,23 @@ func (r *ImageRepositoryImpl) IncrementCommentCountByID(ctx context.Context, db 
 }
 
 func (r *ImageRepositoryImpl) IncrementLikeCountByID(ctx context.Context, db *gorm.DB, id int64, count int) error {
-	err := db.WithContext(ctx).
-		Table(table.Image).
-		Where(column.ID.Eq(id)).
-		Updates(map[string]any{
-			column.LikeCount.Str(): gorm.Expr("(SELECT count(*) FROM "+table.Like+" WHERE "+column.ImageID.Str()+" = ? AND "+column.DeletedAt.Str()+" IS NULL)", id),
-		}).Error
+	err := recountImage(ctx, db, id, table.Like, column.LikeCount)
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).IncrementLikeCountByID")
 	}
 	return nil
+}
+
+func recountImage(ctx context.Context, db *gorm.DB, id int64, child string, counter column.Column) error {
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// The reason locking precedes counting is because a waiting UPDATE can retain a stale statement snapshot.
+		if err := tx.Exec("SELECT 1 FROM "+table.Image+" WHERE "+column.ID.Str()+" = ? FOR NO KEY UPDATE", id).Error; err != nil {
+			return errkit.AddFuncName(err, "repository.recountImage")
+		}
+		return tx.Table(table.Image).Where(column.ID.Eq(id)).Updates(map[string]any{
+			counter.Str(): gorm.Expr("(SELECT count(*) FROM "+child+" WHERE "+column.ImageID.Str()+" = ? AND "+column.DeletedAt.Str()+" IS NULL)", id),
+		}).Error
+	})
 }
 
 // FindCelebrityPostsForFollower lists recent posts by authors the follower
