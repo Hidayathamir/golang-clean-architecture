@@ -442,7 +442,7 @@ separate scope, exactly as §4 states. `produceToRetry` preserves
   returns success (idempotent by API design) and MinIO follows S3
   semantics — but "probably" is not verified here. Gate the allowlist on
   an integration test (delete absent key twice against MinIO, assert nil)
-  in the same change; if the test cannot run in CI, keep S3 on the
+  in the same change; if the test cannot run locally, keep S3 on the
   post-insert wrapper instead (Q5/R6). Also test malformed URL → key
   derivation (`s3key.KeyFromImageURL`) failure mode.
 
