@@ -3,6 +3,7 @@ package websocket
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
@@ -56,6 +57,17 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 		client := NewClient(userID)
 		writerCtx, stopWriter := context.WithCancel(context.Background())
 		writerDone := make(chan struct{})
+		var deadlineMu sync.Mutex
+		refreshDeadline := func(string) error {
+			deadlineMu.Lock()
+			defer deadlineMu.Unlock()
+			if writerCtx.Err() != nil {
+				return writerCtx.Err()
+			}
+			return conn.SetReadDeadline(time.Now().Add(pongWait))
+		}
+		_ = refreshDeadline("")
+		conn.SetPongHandler(refreshDeadline)
 		h.Hub.Register(userID, client)
 		defer func() {
 			h.Hub.Unregister(userID, client)
@@ -68,7 +80,17 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 
 		go func() {
 			defer close(writerDone)
-			defer conn.Close()
+			defer func() {
+				// The reason we interrupt the reader is because the server can defer socket closure until this handler returns.
+				stopWriter()
+				deadlineMu.Lock()
+				defer deadlineMu.Unlock()
+				_ = conn.UnderlyingConn().SetReadDeadline(time.Now())
+			}()
+			closeSession := func() {
+				_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+				_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "authorization ended"))
+			}
 			authorized := func() bool {
 				checkCtx, cancel := context.WithTimeout(writerCtx, 5*time.Second)
 				defer cancel()
@@ -88,7 +110,11 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 				case <-writerCtx.Done():
 					return
 				case payload, ok := <-client.Send:
-					if !ok || writerCtx.Err() != nil || !authorized() {
+					if !ok || writerCtx.Err() != nil {
+						return
+					}
+					if !authorized() {
+						closeSession()
 						return
 					}
 					_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
@@ -102,21 +128,16 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 					}
 				case <-recheck.C:
 					if !authorized() {
+						closeSession()
 						return
 					}
 				case <-expiry.C:
-					_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
-					_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "authorization expired"))
-					_ = conn.Close()
+					closeSession()
 					return
 				}
 			}
 		}()
 
-		_ = conn.SetReadDeadline(time.Now().Add(pongWait))
-		conn.SetPongHandler(func(string) error {
-			return conn.SetReadDeadline(time.Now().Add(pongWait))
-		})
 		for {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return
