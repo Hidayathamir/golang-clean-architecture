@@ -97,6 +97,10 @@ func (u *NotifUsecaseImpl) List(ctx context.Context, req dto.NotificationsReques
 			if !res[i].CreatedAt.Equal(res[j].CreatedAt) {
 				return res[i].CreatedAt.After(res[j].CreatedAt)
 			}
+			if res[i].ID < 0 && res[j].ID < 0 {
+				// The reason pulled items compare in reverse is because their ids are negated image ids, and the query pages images by descending image id.
+				return res[i].ID < res[j].ID
+			}
 			return res[i].ID > res[j].ID
 		})
 	}
