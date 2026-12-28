@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -72,4 +73,42 @@ func TestChatRetryPostgres(t *testing.T) {
 		require.NoError(t, err, "messages without an id are never merged")
 	}
 	require.Equal(t, int64(4), stored())
+}
+
+func TestConversationUnreadPostgres(t *testing.T) {
+	cfg, db := testkit.DisposableSchema(t)
+	require.NoError(t, db.Exec("CREATE TABLE chats (LIKE public.chats INCLUDING ALL)").Error)
+	chats := repository.NewChatRepository(cfg)
+	ctx := context.Background()
+	for _, chat := range []entity.Chat{
+		{SenderID: 8, RecipientID: 7, Content: "one"},
+		{SenderID: 8, RecipientID: 7, Content: "two"},
+		{SenderID: 9, RecipientID: 7, Content: "three"},
+		{SenderID: 7, RecipientID: 9, Content: "outgoing"},
+		{SenderID: 8, RecipientID: 9, Content: "between others"},
+	} {
+		require.NoError(t, chats.Create(ctx, db, &chat))
+	}
+	deleted := entity.Chat{SenderID: 9, RecipientID: 7, Content: "deleted"}
+	require.NoError(t, chats.Create(ctx, db, &deleted))
+	require.NoError(t, db.Delete(&deleted).Error)
+
+	check := func(want map[int64]int64) {
+		t.Helper()
+		list := entity.ConversationList{}
+		require.NoError(t, chats.ListConversations(ctx, db, &list, 7))
+		got, sum := map[int64]int64{}, int64(0)
+		for _, conversation := range list {
+			got[conversation.PeerID] = conversation.UnreadCount
+			sum += conversation.UnreadCount
+		}
+		require.Equal(t, want, got)
+		total, err := chats.CountUnread(ctx, db, 7)
+		require.NoError(t, err)
+		require.Equal(t, total, sum)
+	}
+	check(map[int64]int64{8: 2, 9: 1})
+	_, err := chats.MarkThreadRead(ctx, db, 7, 8, time.Now())
+	require.NoError(t, err)
+	check(map[int64]int64{8: 0, 9: 1})
 }

@@ -58,7 +58,8 @@ func (r *ChatRepositoryImpl) FindThread(ctx context.Context, db *gorm.DB, chatLi
 }
 
 // ListConversations returns one row per peer the user has exchanged chats with,
-// carrying the latest chat. The subquery picks the newest chat id per peer.
+// carrying the latest chat and the number of unread chats from that peer. The
+// subquery picks the newest chat id per peer.
 func (r *ChatRepositoryImpl) ListConversations(ctx context.Context, db *gorm.DB, conversations *entity.ConversationList, userID int64) error {
 	const q = `
 select
@@ -68,19 +69,21 @@ select
     c.content,
     c.read_at,
     c.created_at,
-    c.updated_at
+    c.updated_at,
+    t.unread_count
 from chats c
 join (
     select
         case when sender_id = ? then recipient_id else sender_id end as peer_id,
-        max(id) as last_id
+        max(id) as last_id,
+        count(*) filter (where recipient_id = ? and read_at is null) as unread_count
     from chats
     where deleted_at is null and (sender_id = ? or recipient_id = ?)
     group by peer_id
 ) t on t.last_id = c.id
 where c.deleted_at is null
 order by c.created_at desc`
-	rows, err := db.WithContext(ctx).Raw(q, userID, userID, userID).Rows()
+	rows, err := db.WithContext(ctx).Raw(q, userID, userID, userID, userID).Rows()
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ChatRepositoryImpl).ListConversations")
 	}
@@ -97,6 +100,7 @@ order by c.created_at desc`
 			&conversation.LastChat.ReadAt,
 			&conversation.LastChat.CreatedAt,
 			&conversation.LastChat.UpdatedAt,
+			&conversation.UnreadCount,
 		)
 		if err != nil {
 			return errkit.AddFuncName(err, "repository.(*ChatRepositoryImpl).ListConversations")
