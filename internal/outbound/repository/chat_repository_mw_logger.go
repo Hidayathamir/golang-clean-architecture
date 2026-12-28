@@ -41,6 +41,23 @@ func (r *ChatRepositoryMwLogger) Create(ctx context.Context, db *gorm.DB, chat *
 	return err
 }
 
+func (r *ChatRepositoryMwLogger) FindByClientMessageID(ctx context.Context, db *gorm.DB, chat *entity.Chat, senderID int64, clientMessageID string) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindByClientMessageID(ctx, db, chat, senderID, clientMessageID)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"senderID": senderID,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
 func (r *ChatRepositoryMwLogger) FindThread(ctx context.Context, db *gorm.DB, chatList *entity.ChatList, userID, peerID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

@@ -2,9 +2,12 @@ package dto
 
 import "time"
 
+// SendChatRequest is the input for POST /api/chats. A client that repeats a
+// request with the same client_message_id gets the message stored first.
 type SendChatRequest struct {
-	RecipientID int64  `json:"recipient_id" validate:"required"`
-	Content     string `json:"content"      validate:"required,max=2000"`
+	RecipientID     int64  `json:"recipient_id" validate:"required"`
+	Content         string `json:"content"      validate:"required,max=2000"`
+	ClientMessageID string `json:"client_message_id" validate:"omitempty,max=64"`
 }
 
 type ChatResponse struct {

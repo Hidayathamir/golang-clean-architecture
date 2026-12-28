@@ -428,6 +428,9 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.SendChatRequest:
     properties:
+      client_message_id:
+        maxLength: 64
+        type: string
       content:
         maxLength: 2000
         type: string

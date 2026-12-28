@@ -2498,6 +2498,10 @@ const docTemplate = `{
                 "recipient_id"
             ],
             "properties": {
+                "client_message_id": {
+                    "type": "string",
+                    "maxLength": 64
+                },
                 "content": {
                     "type": "string",
                     "maxLength": 2000

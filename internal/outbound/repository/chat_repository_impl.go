@@ -9,12 +9,29 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func (r *ChatRepositoryImpl) Create(ctx context.Context, db *gorm.DB, chat *entity.Chat) error {
-	err := db.WithContext(ctx).Create(chat).Error
+	result := db.WithContext(ctx).
+		Clauses(clause.OnConflict{DoNothing: true}).
+		Create(chat)
+	if result.Error != nil {
+		return errkit.AddFuncName(result.Error, "repository.(*ChatRepositoryImpl).Create")
+	}
+	if result.RowsAffected == 0 {
+		return errkit.AddFuncName(ErrAlreadyExists, "repository.(*ChatRepositoryImpl).Create")
+	}
+	return nil
+}
+
+func (r *ChatRepositoryImpl) FindByClientMessageID(ctx context.Context, db *gorm.DB, chat *entity.Chat, senderID int64, clientMessageID string) error {
+	err := db.WithContext(ctx).
+		Where(column.SenderID.Eq(senderID)).
+		Where(column.ClientMessageID.Eq(clientMessageID)).
+		Take(chat).Error
 	if err != nil {
-		return errkit.AddFuncName(err, "repository.(*ChatRepositoryImpl).Create")
+		return errkit.AddFuncName(err, "repository.(*ChatRepositoryImpl).FindByClientMessageID")
 	}
 	return nil
 }

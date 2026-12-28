@@ -8,14 +8,15 @@ import (
 )
 
 type Chat struct {
-	ID          int64          `gorm:"column:id;primaryKey"`
-	SenderID    int64          `gorm:"column:sender_id"`
-	RecipientID int64          `gorm:"column:recipient_id"`
-	Content     string         `gorm:"column:content"`
-	ReadAt      *time.Time     `gorm:"column:read_at"`
-	CreatedAt   time.Time      `gorm:"column:created_at;autoCreateTime"`
-	UpdatedAt   time.Time      `gorm:"column:updated_at;autoUpdateTime"`
-	DeletedAt   gorm.DeletedAt `gorm:"column:deleted_at"`
+	ID              int64          `gorm:"column:id;primaryKey"`
+	SenderID        int64          `gorm:"column:sender_id"`
+	RecipientID     int64          `gorm:"column:recipient_id"`
+	Content         string         `gorm:"column:content"`
+	ClientMessageID *string        `gorm:"column:client_message_id"`
+	ReadAt          *time.Time     `gorm:"column:read_at"`
+	CreatedAt       time.Time      `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt       time.Time      `gorm:"column:updated_at;autoUpdateTime"`
+	DeletedAt       gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func (c *Chat) TableName() string {

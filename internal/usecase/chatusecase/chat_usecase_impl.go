@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
@@ -125,6 +126,10 @@ func (u *ChatUsecaseImpl) Send(ctx context.Context, req dto.SendChatRequest) (dt
 		err := errkit.SetCode(errors.New("cannot chat yourself"), http.StatusBadRequest)
 		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
 	}
+	if len(req.ClientMessageID) > 64 {
+		err := errkit.SetCode(errors.New("client message id is too long"), http.StatusBadRequest)
+		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
+	}
 	recipient := entity.User{}
 	err := u.UserRepository.FindByID(ctx, u.DB, &recipient, req.RecipientID)
 	if err != nil {
@@ -135,7 +140,17 @@ func (u *ChatUsecaseImpl) Send(ctx context.Context, req dto.SendChatRequest) (dt
 		RecipientID: req.RecipientID,
 		Content:     content,
 	}
+	if req.ClientMessageID != "" {
+		chat.ClientMessageID = &req.ClientMessageID
+	}
 	err = u.ChatRepository.Create(ctx, u.DB, &chat)
+	if chat.ClientMessageID != nil && errors.Is(err, repository.ErrAlreadyExists) {
+		chat = entity.Chat{}
+		err = u.ChatRepository.FindByClientMessageID(ctx, u.DB, &chat, userAuth.ID, req.ClientMessageID)
+		if err == nil && (chat.RecipientID != req.RecipientID || chat.Content != content) {
+			err = errkit.SetCode(errors.New("client message id was already used for another message"), http.StatusConflict)
+		}
+	}
 	if err != nil {
 		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
 	}
@@ -150,8 +165,8 @@ func (u *ChatUsecaseImpl) Send(ctx context.Context, req dto.SendChatRequest) (dt
 	}
 	err = u.ChatNotificationPublisher.Publish(ctx, chat.RecipientID, notification)
 	if err != nil {
-		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
+		// The reason a failed push does not fail the request is because the message is already stored and the recipient sees it in the thread.
+		logkit.Logger.WithContext(ctx).WithError(err).Warn("chat push failed")
 	}
-	logkit.Logger.WithContext(ctx).Debug("chat published")
 	return res, nil
 }

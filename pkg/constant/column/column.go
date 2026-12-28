@@ -121,6 +121,7 @@ const (
 
 	VerificationTokenExpiresAt Column = "verification_token_expires_at"
 	VerificationSentAt         Column = "verification_sent_at"
+	ClientMessageID            Column = "client_message_id"
 	ObjectKey                  Column = "object_key"
 	LiveRefs                   Column = "live_refs"
 	Retired                    Column = "retired"
