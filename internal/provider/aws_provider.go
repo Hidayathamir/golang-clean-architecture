@@ -52,7 +52,7 @@ func ensureBucketExists(client *s3.Client, bucket string) {
 		if err == nil {
 			return
 		}
-		logkit.Logger.Warnf("s3 bucket %q attempt %d/%d failed: %v", bucket, attempt, maxAttempts, err)
+		logkit.Logger.Warnf("s3 bucket %q attempt %d/%d failed", bucket, attempt, maxAttempts)
 		time.Sleep(1 * time.Second)
 	}
 
