@@ -91,6 +91,20 @@ const docTemplate = `{
                     "chats"
                 ],
                 "summary": "List chat conversations",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -897,6 +911,59 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/images/{imageId}/comments/{commentId}/replies": {
+            "get": {
+                "security": [
+                    {
+                        "SimpleApiKeyAuth": []
+                    }
+                ],
+                "description": "Get the replies to one comment, oldest first (cursor paginated)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "images"
+                ],
+                "summary": "Get comment replies",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Image ID",
+                        "name": "imageId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Comment ID",
+                        "name": "commentId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 20, max 100)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque cursor from the previous page or replies_next_cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_CommentRepliesResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/images/{imageId}/like": {
             "delete": {
                 "security": [
@@ -1155,6 +1222,20 @@ const docTemplate = `{
                     "stories"
                 ],
                 "summary": "List stories",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1338,6 +1419,18 @@ const docTemplate = `{
                         "name": "userId",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1487,6 +1580,33 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_UserLoginResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/users/_resend_verification": {
+            "post": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "Request another email verification link",
+                "parameters": [
+                    {
+                        "description": "Email address",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ResendVerificationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-string"
                         }
                     }
                 }
@@ -1849,7 +1969,8 @@ const docTemplate = `{
             ],
             "properties": {
                 "comment": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 2200
                 },
                 "image_id": {
                     "type": "integer"
@@ -1867,6 +1988,20 @@ const docTemplate = `{
                 },
                 "liked": {
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentRepliesResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
                 }
             }
         },
@@ -1937,6 +2072,12 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse"
                     }
+                },
+                "replies_next_cursor": {
+                    "type": "string"
+                },
+                "reply_count": {
+                    "type": "integer"
                 },
                 "updated_at": {
                     "type": "string"
@@ -2018,6 +2159,9 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ConversationResponse"
                     }
+                },
+                "next_cursor": {
+                    "type": "string"
                 }
             }
         },
@@ -2314,6 +2458,12 @@ const docTemplate = `{
                 "key": {
                     "type": "string"
                 },
+                "upload_headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "upload_url": {
                     "type": "string"
                 },
@@ -2407,6 +2557,18 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_Hidayathamir_golang-clean-architecture_internal_dto.ResendVerificationRequest": {
+            "type": "object",
+            "required": [
+                "email"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "maxLength": 255
+                }
+            }
+        },
         "github_com_Hidayathamir_golang-clean-architecture_internal_dto.SaveImageRequest": {
             "type": "object",
             "required": [
@@ -2453,6 +2615,10 @@ const docTemplate = `{
                 "recipient_id"
             ],
             "properties": {
+                "client_message_id": {
+                    "type": "string",
+                    "maxLength": 64
+                },
                 "content": {
                     "type": "string",
                     "maxLength": 2000
@@ -2470,12 +2636,18 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup"
                     }
+                },
+                "next_cursor": {
+                    "type": "string"
                 }
             }
         },
         "github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup": {
             "type": "object",
             "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
                 "stories": {
                     "type": "array",
                     "items": {
@@ -2739,6 +2911,9 @@ const docTemplate = `{
         "github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserStoriesResponse": {
             "type": "object",
             "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
                 "stories": {
                     "type": "array",
                     "items": {
@@ -2801,6 +2976,23 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentLikeResponse"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "paging": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.PageMetadata"
+                }
+            }
+        },
+        "github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_CommentRepliesResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentRepliesResponse"
                 },
                 "error_detail": {
                     "type": "string"

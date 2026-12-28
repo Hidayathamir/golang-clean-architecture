@@ -3,6 +3,7 @@ package converter
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -14,7 +15,7 @@ import (
 
 func DtoPresignUploadImageRequestToDtoS3PresignUploadRequest(ctx context.Context, req dto.PresignUploadImageRequest, s3PresignReq *dto.S3PresignUploadRequest) {
 	userAuth := ctxuserauth.Get(ctx)
-	s3PresignReq.Key = s3key.Image(userAuth.Username, req.Filename)
+	s3PresignReq.Key = s3key.Image(userAuth.ID, req.Filename)
 	s3PresignReq.ContentType = req.ContentType
 	s3PresignReq.ContentLength = req.Size
 }
@@ -158,35 +159,51 @@ func DtoImageUploadedEventToDtoNotifyFollowerOnUploadRequest(event dto.ImageUplo
 	req.UserID = event.UserID
 	req.ImageID = event.ID
 	req.URL = event.URL
+	req.RecipientID = event.RecipientID
 }
 
 func DtoImageUploadedEventToDtoSyncImageToElasticsearchRequest(event dto.ImageUploadedEvent, req *dto.SyncImageToElasticsearchRequest) {
 	req.ID = event.ID
-	req.UserID = event.UserID
-	req.Caption = event.Caption
-	req.URL = event.URL
-	req.LikeCount = event.LikeCount
-	req.CommentCount = event.CommentCount
-	req.CreatedAt = event.CreatedAt
-	req.UpdatedAt = event.UpdatedAt
-	req.DeletedAt = event.DeletedAt
 }
 
-func DtoSyncImageToElasticsearchRequestToDtoImageDocument(req dto.SyncImageToElasticsearchRequest, imageDocument *dto.ImageDocument) {
-	imageDocument.ID = req.ID
-	imageDocument.UserID = req.UserID
-	imageDocument.Caption = req.Caption
-	imageDocument.URL = req.URL
-	imageDocument.LikeCount = req.LikeCount
-	imageDocument.CommentCount = req.CommentCount
-	imageDocument.CreatedAt = req.CreatedAt
-	imageDocument.UpdatedAt = req.UpdatedAt
-	imageDocument.DeletedAt = req.DeletedAt
+func EntityImageToDtoImageDocument(image entity.Image, imageDocument *dto.ImageDocument) {
+	imageDocument.ID = image.ID
+	imageDocument.UserID = image.UserID
+	imageDocument.Caption = image.Caption
+	imageDocument.URL = image.URL
+	imageDocument.LikeCount = image.LikeCount
+	imageDocument.CommentCount = image.CommentCount
+	imageDocument.CreatedAt = image.CreatedAt
+	imageDocument.UpdatedAt = image.UpdatedAt
+	imageDocument.DeletedAt = image.DeletedAt
 }
 
 func DtoImageCommentedEventToDtoNotifyUserImageCommentedRequest(event dto.ImageCommentedEvent, req *dto.NotifyUserImageCommentedRequest) {
 	req.ImageID = event.ImageID
 	req.CommenterUserID = event.UserID
+	req.Count = event.Count
+}
+
+func ValidateImageCommentedEventRecord(record *kgo.Record) error {
+	event := dto.ImageCommentedEvent{}
+	if err := json.Unmarshal(record.Value, &event); err != nil {
+		return fmt.Errorf("invalid image commented event: %w", err)
+	}
+	if event.ImageID <= 0 || event.UserID <= 0 {
+		return fmt.Errorf("invalid image commented event identifiers")
+	}
+	return nil
+}
+
+func ValidateImageLikedEventRecord(record *kgo.Record) error {
+	event := dto.ImageLikedEvent{}
+	if err := json.Unmarshal(record.Value, &event); err != nil {
+		return fmt.Errorf("invalid image liked event: %w", err)
+	}
+	if event.ImageID <= 0 || event.UserID <= 0 {
+		return fmt.Errorf("invalid image liked event identifiers")
+	}
+	return nil
 }
 
 func KGoRecordListToDtoBatchUpdateImageCommentCountRequest(ctx context.Context, records []*kgo.Record, req *dto.BatchUpdateImageCommentCountRequest) {
@@ -217,6 +234,7 @@ func KGoRecordListToDtoBatchUpdateImageCommentCountRequest(ctx context.Context, 
 func DtoImageLikedEventToDtoNotifyUserImageLikedRequest(event dto.ImageLikedEvent, req *dto.NotifyUserImageLikedRequest) {
 	req.ImageID = event.ImageID
 	req.LikerUserID = event.UserID
+	req.Count = event.Count
 }
 
 func KGoRecordListToDtoBatchUpdateImageLikeCountRequest(ctx context.Context, records []*kgo.Record, req *dto.BatchUpdateImageLikeCountRequest) {

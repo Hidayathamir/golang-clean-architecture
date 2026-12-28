@@ -7,6 +7,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/retrykit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/telemetry"
 	"github.com/sirupsen/logrus"
@@ -24,12 +25,12 @@ func NewImageSearchMwLogger(next ImageSearch) *ImageSearchMwLogger {
 	}
 }
 
-func (i *ImageSearchMwLogger) IndexImage(ctx context.Context, document *dto.ImageDocument) error {
+func (i *ImageSearchMwLogger) IndexImage(ctx context.Context, document *dto.ImageDocument, version int64) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.SearchRetry(ctx, func() error {
-		return i.Next.IndexImage(ctx, document)
+		return i.Next.IndexImage(ctx, document, version)
 	})
 	telemetry.RecordError(span, err)
 
@@ -59,31 +60,31 @@ func (i *ImageSearchMwLogger) SearchImages(ctx context.Context, imageList *entit
 	return err
 }
 
-func (i *ImageSearchMwLogger) SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+func (i *ImageSearchMwLogger) SearchImagesByCaption(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.SearchRetry(ctx, func() error {
-		return i.Next.SearchImagesByCaption(ctx, imageList, query, cursorCreatedAt, cursorID, limit)
+		return i.Next.SearchImagesByCaption(ctx, hitList, query, after, limit)
 	})
 	telemetry.RecordError(span, err)
 
 	fields := logrus.Fields{
-		"imageList": imageList,
-		"query":     query,
-		"limit":     limit,
+		"hitList": hitList,
+		"query":   query,
+		"limit":   limit,
 	}
 	logkit.LogMw(ctx, fields, err)
 
 	return err
 }
 
-func (i *ImageSearchMwLogger) DeleteImage(ctx context.Context, id int64) error {
+func (i *ImageSearchMwLogger) DeleteImage(ctx context.Context, id int64, version int64) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.SearchRetry(ctx, func() error {
-		return i.Next.DeleteImage(ctx, id)
+		return i.Next.DeleteImage(ctx, id, version)
 	})
 	telemetry.RecordError(span, err)
 

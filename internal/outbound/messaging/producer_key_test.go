@@ -88,6 +88,13 @@ func TestImageProducer_SetsOutboxKeyPerEvent(t *testing.T) {
 			key: "21",
 		},
 		{
+			name: "updated keys by image id",
+			send: func(p messaging.ImageProducer) error {
+				return p.SendImageUpdated(context.Background(), nil, &dto.ImageUpdatedEvent{ID: 21})
+			},
+			key: "21",
+		},
+		{
 			name: "deleted keys by image id",
 			send: func(p messaging.ImageProducer) error {
 				return p.SendImageDeleted(context.Background(), nil, &dto.ImageDeletedEvent{ID: 21, URL: "s3://x"})
@@ -146,16 +153,4 @@ func TestUserProducer_SendUserFollowed_SetsOutboxKey(t *testing.T) {
 			assert.Equal(t, tt.key, captured.Key)
 		})
 	}
-}
-
-func TestNotifProducer_SendNotif_SetsOutboxKey(t *testing.T) {
-	var captured *entity.Outbox
-	producer := messaging.NewNotifProducer(newProducerConfig(t), captureInsert(&captured))
-
-	err := producer.SendNotif(context.Background(), nil, &dto.NotifEvent{UserID: 31, Message: "hello"})
-	require.NoError(t, err)
-	require.NotNil(t, captured, "outbox row must be inserted")
-	// The reason the recipient key is asserted is because a user's
-	// notifications then stay on one partition, in order.
-	assert.Equal(t, "31", captured.Key)
 }

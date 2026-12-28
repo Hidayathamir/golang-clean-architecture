@@ -47,6 +47,9 @@ var _ imageusecase.ImageUsecase = &ImageUsecaseMock{}
 //			GetCommentFunc: func(ctx context.Context, req dto.GetCommentRequest) (dto.CommentsResponse, error) {
 //				panic("mock out the GetComment method")
 //			},
+//			GetCommentRepliesFunc: func(ctx context.Context, req dto.GetCommentRepliesRequest) (dto.CommentRepliesResponse, error) {
+//				panic("mock out the GetCommentReplies method")
+//			},
 //			GetFeedFunc: func(ctx context.Context, req dto.FeedRequest) (dto.FeedResponse, error) {
 //				panic("mock out the GetFeed method")
 //			},
@@ -134,6 +137,9 @@ type ImageUsecaseMock struct {
 
 	// GetCommentFunc mocks the GetComment method.
 	GetCommentFunc func(ctx context.Context, req dto.GetCommentRequest) (dto.CommentsResponse, error)
+
+	// GetCommentRepliesFunc mocks the GetCommentReplies method.
+	GetCommentRepliesFunc func(ctx context.Context, req dto.GetCommentRepliesRequest) (dto.CommentRepliesResponse, error)
 
 	// GetFeedFunc mocks the GetFeed method.
 	GetFeedFunc func(ctx context.Context, req dto.FeedRequest) (dto.FeedResponse, error)
@@ -253,6 +259,13 @@ type ImageUsecaseMock struct {
 			Ctx context.Context
 			// Req is the req argument value.
 			Req dto.GetCommentRequest
+		}
+		// GetCommentReplies holds details about calls to the GetCommentReplies method.
+		GetCommentReplies []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.GetCommentRepliesRequest
 		}
 		// GetFeed holds details about calls to the GetFeed method.
 		GetFeed []struct {
@@ -390,6 +403,7 @@ type ImageUsecaseMock struct {
 	lockDeleteImageComment           sync.RWMutex
 	lockExplore                      sync.RWMutex
 	lockGetComment                   sync.RWMutex
+	lockGetCommentReplies            sync.RWMutex
 	lockGetFeed                      sync.RWMutex
 	lockGetImage                     sync.RWMutex
 	lockGetLike                      sync.RWMutex
@@ -731,6 +745,42 @@ func (mock *ImageUsecaseMock) GetCommentCalls() []struct {
 	mock.lockGetComment.RLock()
 	calls = mock.calls.GetComment
 	mock.lockGetComment.RUnlock()
+	return calls
+}
+
+// GetCommentReplies calls GetCommentRepliesFunc.
+func (mock *ImageUsecaseMock) GetCommentReplies(ctx context.Context, req dto.GetCommentRepliesRequest) (dto.CommentRepliesResponse, error) {
+	if mock.GetCommentRepliesFunc == nil {
+		panic("ImageUsecaseMock.GetCommentRepliesFunc: method is nil but ImageUsecase.GetCommentReplies was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Req dto.GetCommentRepliesRequest
+	}{
+		Ctx: ctx,
+		Req: req,
+	}
+	mock.lockGetCommentReplies.Lock()
+	mock.calls.GetCommentReplies = append(mock.calls.GetCommentReplies, callInfo)
+	mock.lockGetCommentReplies.Unlock()
+	return mock.GetCommentRepliesFunc(ctx, req)
+}
+
+// GetCommentRepliesCalls gets all the calls that were made to GetCommentReplies.
+// Check the length with:
+//
+//	len(mockedImageUsecase.GetCommentRepliesCalls())
+func (mock *ImageUsecaseMock) GetCommentRepliesCalls() []struct {
+	Ctx context.Context
+	Req dto.GetCommentRepliesRequest
+} {
+	var calls []struct {
+		Ctx context.Context
+		Req dto.GetCommentRepliesRequest
+	}
+	mock.lockGetCommentReplies.RLock()
+	calls = mock.calls.GetCommentReplies
+	mock.lockGetCommentReplies.RUnlock()
 	return calls
 }
 

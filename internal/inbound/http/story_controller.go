@@ -64,6 +64,8 @@ func (c *StoryController) Create(ctx *fiber.Ctx) error {
 //	@Description	Active stories of the authenticated user and the users they follow, grouped by author. Expired and deleted stories are omitted.
 //	@Tags			stories
 //	@Produce		json
+//	@Param			limit	query	int		false	"page size"
+//	@Param			cursor	query	string	false	"opaque cursor"
 //	@Security		SimpleApiKeyAuth
 //	@Success		200	{object}	response.WebResponse[dto.StoriesResponse]
 //	@Router			/api/stories [get]
@@ -71,7 +73,14 @@ func (c *StoryController) List(ctx *fiber.Ctx) error {
 	span := telemetry.StartController(ctx)
 	defer span.End()
 
-	res, err := c.Usecase.List(ctx.UserContext())
+	req := dto.ListStoriesRequest{}
+	err := ctx.QueryParser(&req.Page)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return errkit.AddFuncName(err, "http.(*StoryController).List")
+	}
+
+	res, err := c.Usecase.List(ctx.UserContext(), req)
 	if err != nil {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*StoryController).List")
@@ -86,7 +95,9 @@ func (c *StoryController) List(ctx *fiber.Ctx) error {
 //	@Description	Active stories of one user, newest first. Expired and deleted stories are omitted.
 //	@Tags			stories
 //	@Produce		json
-//	@Param			userId	path	int	true	"User ID"
+//	@Param			userId	path	int		true	"User ID"
+//	@Param			limit	query	int		false	"page size"
+//	@Param			cursor	query	string	false	"opaque cursor"
 //	@Security		SimpleApiKeyAuth
 //	@Success		200	{object}	response.WebResponse[dto.UserStoriesResponse]
 //	@Router			/api/stories/{userId} [get]
@@ -103,6 +114,11 @@ func (c *StoryController) GetByUserID(ctx *fiber.Ctx) error {
 
 	req := dto.GetUserStoriesRequest{
 		UserID: userID,
+	}
+	err = ctx.QueryParser(&req.Page)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return errkit.AddFuncName(err, "http.(*StoryController).GetByUserID")
 	}
 
 	res, err := c.Usecase.GetByUserID(ctx.UserContext(), req)

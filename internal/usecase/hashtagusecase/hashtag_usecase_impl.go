@@ -76,6 +76,11 @@ func (u *HashtagUsecaseImpl) GetImagesByTag(ctx context.Context, req dto.Hashtag
 	res := dto.HashtagImagesResponse{}
 	converter.EntityImageListToDtoHashtagImagesResponse(imageList, req.Tag, hasMore, lastCreatedAt, lastID, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.Data.URLs())
+	if err != nil {
+		return dto.HashtagImagesResponse{}, errkit.AddFuncName(err, "hashtagusecase.(*HashtagUsecaseImpl).GetImagesByTag")
+	}
+
 	return res, nil
 }
 

@@ -36,11 +36,11 @@ func (u *ChatUsecaseMwLogger) Send(ctx context.Context, req dto.SendChatRequest)
 	return res, err
 }
 
-func (u *ChatUsecaseMwLogger) ListConversations(ctx context.Context) (dto.ConversationsResponse, error) {
+func (u *ChatUsecaseMwLogger) ListConversations(ctx context.Context, req dto.ListConversationsRequest) (dto.ConversationsResponse, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
-	res, err := u.Next.ListConversations(ctx)
+	res, err := u.Next.ListConversations(ctx, req)
 	telemetry.RecordError(span, err)
 
 	logkit.LogMw(ctx, logrus.Fields{}, err)

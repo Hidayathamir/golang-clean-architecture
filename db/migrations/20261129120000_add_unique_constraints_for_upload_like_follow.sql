@@ -1,31 +1,17 @@
 -- +migrate Up
--- Rows created before these constraints existed can already contain duplicates,
--- which would make the unique indexes fail. Keep the earliest row of each group.
-delete from images i
-    using images d
-where i.url = d.url
-  and i.deleted_at is null
-  and d.deleted_at is null
-  and i.id > d.id;
-
-delete from likes l
-    using likes d
-where l.user_id = d.user_id
-  and l.image_id = d.image_id
-  and l.deleted_at is null
-  and d.deleted_at is null
-  and l.id > d.id;
-
-delete from follows f
-    using follows d
-where f.follower_id = d.follower_id
-  and f.following_id = d.following_id
-  and f.deleted_at is null
-  and d.deleted_at is null
-  and f.id > d.id;
-
-delete from follows
-where follower_id = following_id;
+-- +migrate StatementBegin
+DO $guard$
+BEGIN
+    IF EXISTS (SELECT 1 FROM images WHERE deleted_at IS NULL GROUP BY url HAVING count(*) > 1)
+       OR EXISTS (SELECT 1 FROM likes WHERE deleted_at IS NULL GROUP BY user_id, image_id HAVING count(*) > 1)
+       OR EXISTS (SELECT 1 FROM follows WHERE deleted_at IS NULL GROUP BY follower_id, following_id HAVING count(*) > 1)
+       OR EXISTS (SELECT 1 FROM follows WHERE follower_id = following_id) THEN
+        RAISE EXCEPTION 'F12 BLOCKED: duplicate images, likes, follows or self-follows. No rows deleted. Reconcile ownership, children and counts on a disposable copy before retrying.';
+    END IF;
+    RAISE NOTICE 'F12 guard passed: constraints can be applied without deleting data';
+END
+$guard$;
+-- +migrate StatementEnd
 
 -- Partial indexes: a soft-deleted row must not block re-uploading, re-liking or
 -- re-following the same pair later.

@@ -3,6 +3,7 @@ package e2etest
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -208,4 +209,43 @@ func markAllNotificationsRead(t *testing.T, token string) {
 	defer requireNil(t, res.Body.Close)
 
 	require.Equal(t, http.StatusOK, res.StatusCode)
+}
+
+func TestWithdrawnActionsDoNotNotify(t *testing.T) {
+	ClearAll()
+
+	tokenA := registerAndLoginUser(t, "undo_a", "password1234", "Undo A")
+	tokenB := registerAndLoginUser(t, "undo_b", "password1234", "Undo B")
+	userA := getUserByUsername(t, "undo_a")
+	imageID := uploadImage(t, tokenA)
+
+	followUser(t, tokenB, userA.ID)
+	likeImage(t, tokenB, imageID)
+	commentID := createComment(t, tokenB, imageID, "nice")
+	WaitForAsyncEventsToDrain()
+	require.Len(t, listNotifications(t, tokenA, 10).Data, 3)
+
+	for _, path := range []string{
+		fmt.Sprintf("/api/users/%d/follow", userA.ID),
+		fmt.Sprintf("/api/images/%d/like", imageID),
+		fmt.Sprintf("/api/images/%d/comments/%d", imageID, commentID),
+	} {
+		req, err := http.NewRequest(http.MethodDelete, apiURL(path), nil)
+		require.NoError(t, err)
+		req.Header.Set("Authorization", bearerToken(tokenB))
+		res, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		require.NoError(t, res.Body.Close())
+		require.Equal(t, http.StatusOK, res.StatusCode, path)
+	}
+	WaitForAsyncEventsToDrain()
+	require.Len(t, listNotifications(t, tokenA, 10).Data, 3, "a withdrawal must not notify")
+
+	image := entity.Image{}
+	require.NoError(t, db.First(&image, imageID).Error)
+	require.Zero(t, image.LikeCount)
+	require.Zero(t, image.CommentCount)
+	stat := entity.UserStat{}
+	require.NoError(t, db.Where("user_id = ?", userA.ID).First(&stat).Error)
+	require.Zero(t, stat.FollowerCount)
 }

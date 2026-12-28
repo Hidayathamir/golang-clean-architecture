@@ -24,6 +24,17 @@ func NewImageRepositoryMwLogger(next ImageRepository) *ImageRepositoryMwLogger {
 	}
 }
 
+func (r *ImageRepositoryMwLogger) RetireUnusedObject(ctx context.Context, db *gorm.DB, key string) (bool, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+	retired, err := retrykit.DBRetryWithData(ctx, func() (bool, error) {
+		return r.Next.RetireUnusedObject(ctx, db, key)
+	})
+	telemetry.RecordError(span, err)
+	logkit.LogMw(ctx, logrus.Fields{}, err)
+	return retired, err
+}
+
 func (r *ImageRepositoryMwLogger) Create(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
@@ -47,6 +58,41 @@ func (r *ImageRepositoryMwLogger) FindByID(ctx context.Context, db *gorm.DB, ima
 
 	err := retrykit.DBRetry(ctx, func() error {
 		return r.Next.FindByID(ctx, db, image, id)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"image": image,
+		"id":    id,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *ImageRepositoryMwLogger) FindByIDs(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, ids []int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindByIDs(ctx, db, imageList, ids)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"ids": ids,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *ImageRepositoryMwLogger) FindByIDWithDeleted(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindByIDWithDeleted(ctx, db, image, id)
 	})
 	telemetry.RecordError(span, err)
 
@@ -160,6 +206,25 @@ func (r *ImageRepositoryMwLogger) IncrementLikeCountByID(ctx context.Context, db
 	fields := logrus.Fields{
 		"id":    id,
 		"count": count,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *ImageRepositoryMwLogger) FindCelebrityPostForFollower(ctx context.Context, db *gorm.DB, image *entity.Image, followerID int64, threshold int64, since time.Time, imageID int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindCelebrityPostForFollower(ctx, db, image, followerID, threshold, since, imageID)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"follower":  followerID,
+		"threshold": threshold,
+		"imageID":   imageID,
 	}
 	logkit.LogMw(ctx, fields, err)
 

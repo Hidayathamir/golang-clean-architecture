@@ -23,6 +23,28 @@ func TestHub_Send_DeliversToRegisteredClient(t *testing.T) {
 	}
 }
 
+func TestHub_ConcurrentCloseAndDelivery(t *testing.T) {
+	hub := ws.NewHub()
+	for i := 0; i < 1000; i++ {
+		client := ws.NewClient(7)
+		hub.Register(7, client)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			hub.Send(7, []byte("during"))
+		}()
+		client.Close()
+		hub.Send(7, []byte("after"))
+		hub.Unregister(7, client)
+		client.Close()
+		<-done
+		for message := range client.Send {
+			require.Equal(t, "during", string(message))
+		}
+	}
+	require.Zero(t, hub.ConnectionCount(7))
+}
+
 func TestHub_Send_NoopForUnknownUser(t *testing.T) {
 	hub := ws.NewHub()
 	require.NotPanics(t, func() {

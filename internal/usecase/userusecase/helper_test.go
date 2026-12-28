@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/cache"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -78,6 +79,7 @@ func newUpdateUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRep
 		DB:             gormDB,
 		UserRepository: repo,
 		UserCache:      newUserCacheMock(t),
+		MediaUsecase:   testkit.MediaSigner(),
 	}
 
 	return u, repo

@@ -46,6 +46,14 @@ func (p *ImageProducerImpl) SendImageCommented(ctx context.Context, db *gorm.DB,
 	return nil
 }
 
+func (p *ImageProducerImpl) SendImageUpdated(ctx context.Context, db *gorm.DB, event *dto.ImageUpdatedEvent) error {
+	err := p.send(ctx, db, topic.ImageUpdated, event, strconv.FormatInt(event.ID, 10))
+	if err != nil {
+		return errkit.AddFuncName(err, "messaging.(*ImageProducerImpl).SendImageUpdated")
+	}
+	return nil
+}
+
 func (p *ImageProducerImpl) SendImageDeleted(ctx context.Context, db *gorm.DB, event *dto.ImageDeletedEvent) error {
 	// The reason the key is the image id is because delete cleanup for one
 	// image then stays ordered.

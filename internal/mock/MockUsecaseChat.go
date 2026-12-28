@@ -26,7 +26,7 @@ var _ chatusecase.ChatUsecase = &ChatUsecaseMock{}
 //			GetThreadFunc: func(ctx context.Context, req dto.GetThreadRequest) (dto.ThreadResponse, error) {
 //				panic("mock out the GetThread method")
 //			},
-//			ListConversationsFunc: func(ctx context.Context) (dto.ConversationsResponse, error) {
+//			ListConversationsFunc: func(ctx context.Context, req dto.ListConversationsRequest) (dto.ConversationsResponse, error) {
 //				panic("mock out the ListConversations method")
 //			},
 //			MarkReadFunc: func(ctx context.Context, req dto.MarkChatReadRequest) error {
@@ -49,7 +49,7 @@ type ChatUsecaseMock struct {
 	GetThreadFunc func(ctx context.Context, req dto.GetThreadRequest) (dto.ThreadResponse, error)
 
 	// ListConversationsFunc mocks the ListConversations method.
-	ListConversationsFunc func(ctx context.Context) (dto.ConversationsResponse, error)
+	ListConversationsFunc func(ctx context.Context, req dto.ListConversationsRequest) (dto.ConversationsResponse, error)
 
 	// MarkReadFunc mocks the MarkRead method.
 	MarkReadFunc func(ctx context.Context, req dto.MarkChatReadRequest) error
@@ -75,6 +75,8 @@ type ChatUsecaseMock struct {
 		ListConversations []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.ListConversationsRequest
 		}
 		// MarkRead holds details about calls to the MarkRead method.
 		MarkRead []struct {
@@ -167,19 +169,21 @@ func (mock *ChatUsecaseMock) GetThreadCalls() []struct {
 }
 
 // ListConversations calls ListConversationsFunc.
-func (mock *ChatUsecaseMock) ListConversations(ctx context.Context) (dto.ConversationsResponse, error) {
+func (mock *ChatUsecaseMock) ListConversations(ctx context.Context, req dto.ListConversationsRequest) (dto.ConversationsResponse, error) {
 	if mock.ListConversationsFunc == nil {
 		panic("ChatUsecaseMock.ListConversationsFunc: method is nil but ChatUsecase.ListConversations was just called")
 	}
 	callInfo := struct {
 		Ctx context.Context
+		Req dto.ListConversationsRequest
 	}{
 		Ctx: ctx,
+		Req: req,
 	}
 	mock.lockListConversations.Lock()
 	mock.calls.ListConversations = append(mock.calls.ListConversations, callInfo)
 	mock.lockListConversations.Unlock()
-	return mock.ListConversationsFunc(ctx)
+	return mock.ListConversationsFunc(ctx, req)
 }
 
 // ListConversationsCalls gets all the calls that were made to ListConversations.
@@ -188,9 +192,11 @@ func (mock *ChatUsecaseMock) ListConversations(ctx context.Context) (dto.Convers
 //	len(mockedChatUsecase.ListConversationsCalls())
 func (mock *ChatUsecaseMock) ListConversationsCalls() []struct {
 	Ctx context.Context
+	Req dto.ListConversationsRequest
 } {
 	var calls []struct {
 		Ctx context.Context
+		Req dto.ListConversationsRequest
 	}
 	mock.lockListConversations.RLock()
 	calls = mock.calls.ListConversations

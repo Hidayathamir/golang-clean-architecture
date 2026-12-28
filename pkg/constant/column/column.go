@@ -60,6 +60,11 @@ func KeysetBefore(cursorCreatedAt any, cursorID any) (string, any, any) {
 	return "(" + CreatedAt.Str() + ", " + ID.Str() + ") < (?, ?)", cursorCreatedAt, cursorID
 }
 
+// KeysetAfter continues an oldest-first list after a cursor.
+func KeysetAfter(cursorCreatedAt any, cursorID any) (string, any, any) {
+	return "(" + CreatedAt.Str() + ", " + ID.Str() + ") > (?, ?)", cursorCreatedAt, cursorID
+}
+
 func (c Column) Plus(value any) (string, any) {
 	return string(c) + " + ?", value
 }
@@ -84,6 +89,7 @@ const (
 	CommentCount           Column = "comment_count"
 	Username               Column = "username"
 	Password               Column = "password"
+	TokenVersion           Column = "token_version"
 	Name                   Column = "name"
 	FollowerCount          Column = "follower_count"
 	FollowingCount         Column = "following_count"
@@ -117,4 +123,11 @@ const (
 	NextAttemptAt          Column = "next_attempt_at"
 	LastError              Column = "last_error"
 	NotificationPullSeenAt Column = "notification_pull_seen_at"
+
+	VerificationTokenExpiresAt Column = "verification_token_expires_at"
+	VerificationSentAt         Column = "verification_sent_at"
+	ClientMessageID            Column = "client_message_id"
+	ObjectKey                  Column = "object_key"
+	LiveRefs                   Column = "live_refs"
+	Retired                    Column = "retired"
 )

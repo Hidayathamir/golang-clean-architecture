@@ -3,6 +3,7 @@ package converter
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
@@ -140,6 +141,18 @@ func EntityFollowToDtoUserFollowedEvent(follow entity.Follow, event *dto.UserFol
 func DtoUserFollowedEventToDtoNotifyUserBeingFollowedRequest(event dto.UserFollowedEvent, req *dto.NotifyUserBeingFollowedRequest) {
 	req.FollowerID = event.FollowerID
 	req.FollowingID = event.FollowingID
+	req.Count = event.Count
+}
+
+func ValidateUserFollowedEventRecord(record *kgo.Record) error {
+	event := dto.UserFollowedEvent{}
+	if err := json.Unmarshal(record.Value, &event); err != nil {
+		return fmt.Errorf("invalid user followed event: %w", err)
+	}
+	if event.FollowerID <= 0 || event.FollowingID <= 0 {
+		return fmt.Errorf("invalid user followed event identifiers")
+	}
+	return nil
 }
 
 func KGoRecordListToDtoBatchUpdateUserFollowStatsRequest(ctx context.Context, records []*kgo.Record, req *dto.BatchUpdateUserFollowStatsRequest) {

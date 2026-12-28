@@ -53,10 +53,7 @@ func (h *Hub) Send(userID int64, payload []byte) {
 	h.mu.RUnlock()
 
 	for _, client := range targets {
-		select {
-		case client.Send <- payload:
-		default:
-		}
+		client.trySend(payload)
 	}
 }
 

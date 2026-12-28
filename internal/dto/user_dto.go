@@ -30,8 +30,12 @@ type RegisterUserRequest struct {
 	Email    string `json:"email"    validate:"required,email,max=255"`
 }
 
-// VerifyEmailRequest is the input for GET /api/users/_verify_email. The token
-// is the value emailed to the user at registration.
+// ResendVerificationRequest identifies the mailbox for a replacement link.
+type ResendVerificationRequest struct {
+	Email string `json:"email" validate:"required,email,max=255"`
+}
+
+// VerifyEmailRequest carries the current verification link token.
 type VerifyEmailRequest struct {
 	Token string `json:"token" validate:"required"`
 }
@@ -137,6 +141,7 @@ type UnfollowUserRequest struct {
 type NotifyUserBeingFollowedRequest struct {
 	FollowerID  int64
 	FollowingID int64
+	Count       int
 }
 
 type BatchUpdateUserFollowStatsRequest struct {
@@ -176,3 +181,11 @@ type UserFollowedEvent struct {
 func (u *UserFollowedEvent) GetID() string {
 	return strconv.FormatInt(u.ID, 10)
 }
+
+// AvatarURL points at the avatar URL of one user inside a response.
+type AvatarURL struct {
+	UserID int64
+	URL    *string
+}
+
+type AvatarURLList []AvatarURL

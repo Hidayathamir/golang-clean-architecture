@@ -5,10 +5,25 @@ import (
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+func (r *IdempotencyRepositoryImpl) Exists(ctx context.Context, db *gorm.DB, key, consumerGroup string) (bool, error) {
+	var total int64
+	err := db.WithContext(ctx).
+		Table(table.MessageIdempotency).
+		Where(column.IdempotencyKey.Eq(key)).
+		Where(column.ConsumerGroup.Eq(consumerGroup)).
+		Count(&total).Error
+	if err != nil {
+		return false, errkit.AddFuncName(err, "repository.(*IdempotencyRepositoryImpl).Exists")
+	}
+	return total > 0, nil
+}
 
 func (r *IdempotencyRepositoryImpl) InsertIfNotExists(ctx context.Context, db *gorm.DB, key, consumerGroup, topic string, partition int32, offset int64) (bool, error) {
 	record := entity.MessageIdempotency{

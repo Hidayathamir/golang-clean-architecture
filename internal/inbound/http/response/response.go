@@ -1,6 +1,7 @@
 package response
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
@@ -43,11 +44,28 @@ func NewErrorHandler(cfg *config.Config) func(*fiber.Ctx, error) error {
 			return ctx.Status(http.StatusInternalServerError).SendString("something wrong")
 		}
 
+		var fiberErr *fiber.Error
+		if errors.As(err, &fiberErr) {
+			status := fiberErr.Code
+			if status < http.StatusBadRequest || status > 599 {
+				status = http.StatusInternalServerError
+			}
+			message := http.StatusText(status)
+			if message == "" {
+				message = "request failed"
+			}
+			res := WebResponse[any]{ErrorMessage: message}
+			if cfg.GetWebExposeErrorDetail() {
+				res.ErrorDetail = fiberErr.Message
+			}
+			return ctx.Status(status).JSON(res)
+		}
+
 		httpErr := errkit.GetHTTPError(err)
 
 		res := WebResponse[any]{}
 		res.ErrorMessage = httpErr.Message
-		if httpErr.HTTPCode < http.StatusInternalServerError || cfg.GetWebExposeErrorDetail() {
+		if cfg.GetWebExposeErrorDetail() {
 			res.ErrorDetail = err.Error()
 		}
 

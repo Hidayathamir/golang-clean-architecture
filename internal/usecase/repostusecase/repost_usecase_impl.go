@@ -13,6 +13,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
+	"gorm.io/gorm"
 )
 
 func (u *RepostUsecaseImpl) List(ctx context.Context, req dto.RepostsRequest) (dto.RepostsResponse, error) {
@@ -52,6 +53,11 @@ func (u *RepostUsecaseImpl) List(ctx context.Context, req dto.RepostsRequest) (d
 	res := dto.ImageResponseList{}
 	converter.EntityImageActivityListToDtoImageResponseList(activityList, usersByID, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.RepostsResponse{}, errkit.AddFuncName(err, "repostusecase.(*RepostUsecaseImpl).List")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(activityList) > 0 {
@@ -70,16 +76,22 @@ func (u *RepostUsecaseImpl) Repost(ctx context.Context, req dto.RepostImageReque
 		return errkit.AddFuncName(err, "repostusecase.(*RepostUsecaseImpl).Repost")
 	}
 
-	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ImageID)
-	if err != nil {
-		return errkit.AddFuncName(err, "repostusecase.(*RepostUsecaseImpl).Repost")
-	}
-
 	repost := entity.Repost{}
 	converter.DtoRepostImageRequestToEntityRepost(ctx, req, &repost)
 
-	err = u.RepostRepository.Create(ctx, u.DB, &repost)
+	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		err := u.ImageRepository.FindByID(ctx, tx, &entity.Image{}, req.ImageID)
+		if err != nil {
+			return errkit.AddFuncName(err, "repostusecase.(*RepostUsecaseImpl).Repost")
+		}
+
+		err = u.RepostRepository.Create(ctx, tx, &repost)
+		if err != nil {
+			return errkit.AddFuncName(err, "repostusecase.(*RepostUsecaseImpl).Repost")
+		}
+
+		return nil
+	})
 	if errors.Is(err, repository.ErrAlreadyExists) {
 		return nil
 	}

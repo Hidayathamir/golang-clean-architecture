@@ -22,6 +22,9 @@ var _ repository.CommentRepository = &CommentRepositoryMock{}
 //
 //		// make and configure a mocked repository.CommentRepository
 //		mockedCommentRepository := &CommentRepositoryMock{
+//			CountRepliesByParentIDsFunc: func(ctx context.Context, db *gorm.DB, parentIDs []int64) (map[int64]int64, error) {
+//				panic("mock out the CountRepliesByParentIDs method")
+//			},
 //			CreateFunc: func(ctx context.Context, db *gorm.DB, comment *entity.Comment) error {
 //				panic("mock out the Create method")
 //			},
@@ -34,8 +37,14 @@ var _ repository.CommentRepository = &CommentRepositoryMock{}
 //			FindByIDFunc: func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 //				panic("mock out the FindByID method")
 //			},
+//			FindRepliesFunc: func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+//				panic("mock out the FindReplies method")
+//			},
 //			FindRepliesByParentIDsFunc: func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
 //				panic("mock out the FindRepliesByParentIDs method")
+//			},
+//			FindReplyPreviewsFunc: func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, perParent int) error {
+//				panic("mock out the FindReplyPreviews method")
 //			},
 //			FindTopLevelByImageIDFunc: func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 //				panic("mock out the FindTopLevelByImageID method")
@@ -50,6 +59,9 @@ var _ repository.CommentRepository = &CommentRepositoryMock{}
 //
 //	}
 type CommentRepositoryMock struct {
+	// CountRepliesByParentIDsFunc mocks the CountRepliesByParentIDs method.
+	CountRepliesByParentIDsFunc func(ctx context.Context, db *gorm.DB, parentIDs []int64) (map[int64]int64, error)
+
 	// CreateFunc mocks the Create method.
 	CreateFunc func(ctx context.Context, db *gorm.DB, comment *entity.Comment) error
 
@@ -62,8 +74,14 @@ type CommentRepositoryMock struct {
 	// FindByIDFunc mocks the FindByID method.
 	FindByIDFunc func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error
 
+	// FindRepliesFunc mocks the FindReplies method.
+	FindRepliesFunc func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
+
 	// FindRepliesByParentIDsFunc mocks the FindRepliesByParentIDs method.
 	FindRepliesByParentIDsFunc func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error
+
+	// FindReplyPreviewsFunc mocks the FindReplyPreviews method.
+	FindReplyPreviewsFunc func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, perParent int) error
 
 	// FindTopLevelByImageIDFunc mocks the FindTopLevelByImageID method.
 	FindTopLevelByImageIDFunc func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
@@ -73,6 +91,15 @@ type CommentRepositoryMock struct {
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// CountRepliesByParentIDs holds details about calls to the CountRepliesByParentIDs method.
+		CountRepliesByParentIDs []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// ParentIDs is the parentIDs argument value.
+			ParentIDs []int64
+		}
 		// Create holds details about calls to the Create method.
 		Create []struct {
 			// Ctx is the ctx argument value.
@@ -111,6 +138,23 @@ type CommentRepositoryMock struct {
 			// ID is the id argument value.
 			ID int64
 		}
+		// FindReplies holds details about calls to the FindReplies method.
+		FindReplies []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// CommentList is the commentList argument value.
+			CommentList *entity.CommentList
+			// ParentID is the parentID argument value.
+			ParentID int64
+			// CursorCreatedAt is the cursorCreatedAt argument value.
+			CursorCreatedAt time.Time
+			// CursorID is the cursorID argument value.
+			CursorID int64
+			// Limit is the limit argument value.
+			Limit int
+		}
 		// FindRepliesByParentIDs holds details about calls to the FindRepliesByParentIDs method.
 		FindRepliesByParentIDs []struct {
 			// Ctx is the ctx argument value.
@@ -121,6 +165,19 @@ type CommentRepositoryMock struct {
 			CommentList *entity.CommentList
 			// ParentIDs is the parentIDs argument value.
 			ParentIDs []int64
+		}
+		// FindReplyPreviews holds details about calls to the FindReplyPreviews method.
+		FindReplyPreviews []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// CommentList is the commentList argument value.
+			CommentList *entity.CommentList
+			// ParentIDs is the parentIDs argument value.
+			ParentIDs []int64
+			// PerParent is the perParent argument value.
+			PerParent int
 		}
 		// FindTopLevelByImageID holds details about calls to the FindTopLevelByImageID method.
 		FindTopLevelByImageID []struct {
@@ -151,13 +208,56 @@ type CommentRepositoryMock struct {
 			Text string
 		}
 	}
+	lockCountRepliesByParentIDs sync.RWMutex
 	lockCreate                  sync.RWMutex
 	lockDeleteByID              sync.RWMutex
 	lockDeleteRepliesByParentID sync.RWMutex
 	lockFindByID                sync.RWMutex
+	lockFindReplies             sync.RWMutex
 	lockFindRepliesByParentIDs  sync.RWMutex
+	lockFindReplyPreviews       sync.RWMutex
 	lockFindTopLevelByImageID   sync.RWMutex
 	lockUpdateCommentByID       sync.RWMutex
+}
+
+// CountRepliesByParentIDs calls CountRepliesByParentIDsFunc.
+func (mock *CommentRepositoryMock) CountRepliesByParentIDs(ctx context.Context, db *gorm.DB, parentIDs []int64) (map[int64]int64, error) {
+	if mock.CountRepliesByParentIDsFunc == nil {
+		panic("CommentRepositoryMock.CountRepliesByParentIDsFunc: method is nil but CommentRepository.CountRepliesByParentIDs was just called")
+	}
+	callInfo := struct {
+		Ctx       context.Context
+		Db        *gorm.DB
+		ParentIDs []int64
+	}{
+		Ctx:       ctx,
+		Db:        db,
+		ParentIDs: parentIDs,
+	}
+	mock.lockCountRepliesByParentIDs.Lock()
+	mock.calls.CountRepliesByParentIDs = append(mock.calls.CountRepliesByParentIDs, callInfo)
+	mock.lockCountRepliesByParentIDs.Unlock()
+	return mock.CountRepliesByParentIDsFunc(ctx, db, parentIDs)
+}
+
+// CountRepliesByParentIDsCalls gets all the calls that were made to CountRepliesByParentIDs.
+// Check the length with:
+//
+//	len(mockedCommentRepository.CountRepliesByParentIDsCalls())
+func (mock *CommentRepositoryMock) CountRepliesByParentIDsCalls() []struct {
+	Ctx       context.Context
+	Db        *gorm.DB
+	ParentIDs []int64
+} {
+	var calls []struct {
+		Ctx       context.Context
+		Db        *gorm.DB
+		ParentIDs []int64
+	}
+	mock.lockCountRepliesByParentIDs.RLock()
+	calls = mock.calls.CountRepliesByParentIDs
+	mock.lockCountRepliesByParentIDs.RUnlock()
+	return calls
 }
 
 // Create calls CreateFunc.
@@ -324,6 +424,62 @@ func (mock *CommentRepositoryMock) FindByIDCalls() []struct {
 	return calls
 }
 
+// FindReplies calls FindRepliesFunc.
+func (mock *CommentRepositoryMock) FindReplies(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	if mock.FindRepliesFunc == nil {
+		panic("CommentRepositoryMock.FindRepliesFunc: method is nil but CommentRepository.FindReplies was just called")
+	}
+	callInfo := struct {
+		Ctx             context.Context
+		Db              *gorm.DB
+		CommentList     *entity.CommentList
+		ParentID        int64
+		CursorCreatedAt time.Time
+		CursorID        int64
+		Limit           int
+	}{
+		Ctx:             ctx,
+		Db:              db,
+		CommentList:     commentList,
+		ParentID:        parentID,
+		CursorCreatedAt: cursorCreatedAt,
+		CursorID:        cursorID,
+		Limit:           limit,
+	}
+	mock.lockFindReplies.Lock()
+	mock.calls.FindReplies = append(mock.calls.FindReplies, callInfo)
+	mock.lockFindReplies.Unlock()
+	return mock.FindRepliesFunc(ctx, db, commentList, parentID, cursorCreatedAt, cursorID, limit)
+}
+
+// FindRepliesCalls gets all the calls that were made to FindReplies.
+// Check the length with:
+//
+//	len(mockedCommentRepository.FindRepliesCalls())
+func (mock *CommentRepositoryMock) FindRepliesCalls() []struct {
+	Ctx             context.Context
+	Db              *gorm.DB
+	CommentList     *entity.CommentList
+	ParentID        int64
+	CursorCreatedAt time.Time
+	CursorID        int64
+	Limit           int
+} {
+	var calls []struct {
+		Ctx             context.Context
+		Db              *gorm.DB
+		CommentList     *entity.CommentList
+		ParentID        int64
+		CursorCreatedAt time.Time
+		CursorID        int64
+		Limit           int
+	}
+	mock.lockFindReplies.RLock()
+	calls = mock.calls.FindReplies
+	mock.lockFindReplies.RUnlock()
+	return calls
+}
+
 // FindRepliesByParentIDs calls FindRepliesByParentIDsFunc.
 func (mock *CommentRepositoryMock) FindRepliesByParentIDs(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
 	if mock.FindRepliesByParentIDsFunc == nil {
@@ -365,6 +521,54 @@ func (mock *CommentRepositoryMock) FindRepliesByParentIDsCalls() []struct {
 	mock.lockFindRepliesByParentIDs.RLock()
 	calls = mock.calls.FindRepliesByParentIDs
 	mock.lockFindRepliesByParentIDs.RUnlock()
+	return calls
+}
+
+// FindReplyPreviews calls FindReplyPreviewsFunc.
+func (mock *CommentRepositoryMock) FindReplyPreviews(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, perParent int) error {
+	if mock.FindReplyPreviewsFunc == nil {
+		panic("CommentRepositoryMock.FindReplyPreviewsFunc: method is nil but CommentRepository.FindReplyPreviews was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		CommentList *entity.CommentList
+		ParentIDs   []int64
+		PerParent   int
+	}{
+		Ctx:         ctx,
+		Db:          db,
+		CommentList: commentList,
+		ParentIDs:   parentIDs,
+		PerParent:   perParent,
+	}
+	mock.lockFindReplyPreviews.Lock()
+	mock.calls.FindReplyPreviews = append(mock.calls.FindReplyPreviews, callInfo)
+	mock.lockFindReplyPreviews.Unlock()
+	return mock.FindReplyPreviewsFunc(ctx, db, commentList, parentIDs, perParent)
+}
+
+// FindReplyPreviewsCalls gets all the calls that were made to FindReplyPreviews.
+// Check the length with:
+//
+//	len(mockedCommentRepository.FindReplyPreviewsCalls())
+func (mock *CommentRepositoryMock) FindReplyPreviewsCalls() []struct {
+	Ctx         context.Context
+	Db          *gorm.DB
+	CommentList *entity.CommentList
+	ParentIDs   []int64
+	PerParent   int
+} {
+	var calls []struct {
+		Ctx         context.Context
+		Db          *gorm.DB
+		CommentList *entity.CommentList
+		ParentIDs   []int64
+		PerParent   int
+	}
+	mock.lockFindReplyPreviews.RLock()
+	calls = mock.calls.FindReplyPreviews
+	mock.lockFindReplyPreviews.RUnlock()
 	return calls
 }
 

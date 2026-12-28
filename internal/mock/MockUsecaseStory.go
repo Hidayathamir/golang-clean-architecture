@@ -32,7 +32,7 @@ var _ storyusecase.StoryUsecase = &StoryUsecaseMock{}
 //			GetViewersFunc: func(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error) {
 //				panic("mock out the GetViewers method")
 //			},
-//			ListFunc: func(ctx context.Context) (dto.StoriesResponse, error) {
+//			ListFunc: func(ctx context.Context, req dto.ListStoriesRequest) (dto.StoriesResponse, error) {
 //				panic("mock out the List method")
 //			},
 //			MarkSeenFunc: func(ctx context.Context, req dto.MarkStorySeenRequest) error {
@@ -58,7 +58,7 @@ type StoryUsecaseMock struct {
 	GetViewersFunc func(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error)
 
 	// ListFunc mocks the List method.
-	ListFunc func(ctx context.Context) (dto.StoriesResponse, error)
+	ListFunc func(ctx context.Context, req dto.ListStoriesRequest) (dto.StoriesResponse, error)
 
 	// MarkSeenFunc mocks the MarkSeen method.
 	MarkSeenFunc func(ctx context.Context, req dto.MarkStorySeenRequest) error
@@ -97,6 +97,8 @@ type StoryUsecaseMock struct {
 		List []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
+			// Req is the req argument value.
+			Req dto.ListStoriesRequest
 		}
 		// MarkSeen holds details about calls to the MarkSeen method.
 		MarkSeen []struct {
@@ -259,19 +261,21 @@ func (mock *StoryUsecaseMock) GetViewersCalls() []struct {
 }
 
 // List calls ListFunc.
-func (mock *StoryUsecaseMock) List(ctx context.Context) (dto.StoriesResponse, error) {
+func (mock *StoryUsecaseMock) List(ctx context.Context, req dto.ListStoriesRequest) (dto.StoriesResponse, error) {
 	if mock.ListFunc == nil {
 		panic("StoryUsecaseMock.ListFunc: method is nil but StoryUsecase.List was just called")
 	}
 	callInfo := struct {
 		Ctx context.Context
+		Req dto.ListStoriesRequest
 	}{
 		Ctx: ctx,
+		Req: req,
 	}
 	mock.lockList.Lock()
 	mock.calls.List = append(mock.calls.List, callInfo)
 	mock.lockList.Unlock()
-	return mock.ListFunc(ctx)
+	return mock.ListFunc(ctx, req)
 }
 
 // ListCalls gets all the calls that were made to List.
@@ -280,9 +284,11 @@ func (mock *StoryUsecaseMock) List(ctx context.Context) (dto.StoriesResponse, er
 //	len(mockedStoryUsecase.ListCalls())
 func (mock *StoryUsecaseMock) ListCalls() []struct {
 	Ctx context.Context
+	Req dto.ListStoriesRequest
 } {
 	var calls []struct {
 		Ctx context.Context
+		Req dto.ListStoriesRequest
 	}
 	mock.lockList.RLock()
 	calls = mock.calls.List

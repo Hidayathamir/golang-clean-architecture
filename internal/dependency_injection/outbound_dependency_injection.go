@@ -42,7 +42,6 @@ func SetupCaches(redisClient *redis.Client) *Caches {
 type Messagings struct {
 	UserProducer  messaging.UserProducer
 	ImageProducer messaging.ImageProducer
-	NotifProducer messaging.NotifProducer
 	EmailProducer messaging.EmailProducer
 }
 
@@ -55,10 +54,6 @@ func SetupMessagings(cfg *config.Config, repositories *Repositories) *Messagings
 	imageProducer = messaging.NewImageProducer(cfg, repositories.OutboxRepository)
 	imageProducer = messaging.NewImageProducerMwLogger(imageProducer)
 
-	var notifProducer messaging.NotifProducer
-	notifProducer = messaging.NewNotifProducer(cfg, repositories.OutboxRepository)
-	notifProducer = messaging.NewNotifProducerMwLogger(notifProducer)
-
 	var emailProducer messaging.EmailProducer
 	emailProducer = messaging.NewEmailProducer(cfg, repositories.OutboxRepository)
 	emailProducer = messaging.NewEmailProducerMwLogger(emailProducer)
@@ -66,7 +61,6 @@ func SetupMessagings(cfg *config.Config, repositories *Repositories) *Messagings
 	return &Messagings{
 		UserProducer:  userProducer,
 		ImageProducer: imageProducer,
-		NotifProducer: notifProducer,
 		EmailProducer: emailProducer,
 	}
 }
@@ -197,6 +191,7 @@ func SetupSearches(elasticsearchClient *elasticsearch.Client) *Searches {
 type Storages struct {
 	ImageStorage storage.ImageStorage
 	StoryStorage storage.StoryStorage
+	MediaStorage storage.MediaStorage
 }
 
 func SetupStorages(cfg *config.Config, awsS3Client *s3.Client) *Storages {
@@ -208,9 +203,14 @@ func SetupStorages(cfg *config.Config, awsS3Client *s3.Client) *Storages {
 	storyStorage = storage.NewStoryStorage(cfg, awsS3Client)
 	storyStorage = storage.NewStoryStorageMwLogger(storyStorage)
 
+	var mediaStorage storage.MediaStorage
+	mediaStorage = storage.NewMediaStorage(cfg, awsS3Client)
+	mediaStorage = storage.NewMediaStorageMwLogger(mediaStorage)
+
 	return &Storages{
 		ImageStorage: imageStorage,
 		StoryStorage: storyStorage,
+		MediaStorage: mediaStorage,
 	}
 }
 

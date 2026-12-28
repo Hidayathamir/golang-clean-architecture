@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/repostusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -24,6 +25,7 @@ func TestRepostUsecaseImpl_List_Success_FirstPage(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &repostusecase.RepostUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 		UserRepository:   userRepository,
@@ -62,6 +64,7 @@ func TestRepostUsecaseImpl_List_Success_NextPage(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &repostusecase.RepostUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 		UserRepository:   userRepository,
@@ -154,7 +157,7 @@ func TestRepostUsecaseImpl_List_Fail_Repository(t *testing.T) {
 }
 
 func TestRepostUsecaseImpl_Repost_Success(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	repostRepository := &mock.RepostRepositoryMock{}
 	imageRepository := &mock.ImageRepositoryMock{}
 
@@ -178,16 +181,20 @@ func TestRepostUsecaseImpl_Repost_Success(t *testing.T) {
 		return nil
 	}
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectCommit()
+
 	err := u.Repost(ctx, dto.RepostImageRequest{ImageID: 100})
 
 	require.Nil(t, err)
 	require.NotNil(t, got)
 	require.Equal(t, int64(3), got.UserID)
 	require.Equal(t, int64(100), got.ImageID)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestRepostUsecaseImpl_Repost_Success_AlreadyExists(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	repostRepository := &mock.RepostRepositoryMock{}
 	imageRepository := &mock.ImageRepositoryMock{}
 
@@ -206,9 +213,13 @@ func TestRepostUsecaseImpl_Repost_Success_AlreadyExists(t *testing.T) {
 		return errkit.AddFuncName(repository.ErrAlreadyExists, "repostusecase_test.TestRepostUsecaseImpl_Repost_Success_AlreadyExists")
 	}
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.Repost(ctx, dto.RepostImageRequest{ImageID: 100})
 
 	require.Nil(t, err)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestRepostUsecaseImpl_Repost_Fail_InvalidRequest(t *testing.T) {
@@ -221,7 +232,7 @@ func TestRepostUsecaseImpl_Repost_Fail_InvalidRequest(t *testing.T) {
 }
 
 func TestRepostUsecaseImpl_Repost_Fail_ImageNotFound(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
 
 	u := &repostusecase.RepostUsecaseImpl{
@@ -235,13 +246,17 @@ func TestRepostUsecaseImpl_Repost_Fail_ImageNotFound(t *testing.T) {
 		return assert.AnError
 	}
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.Repost(ctx, dto.RepostImageRequest{ImageID: 100})
 
 	require.ErrorIs(t, err, assert.AnError)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestRepostUsecaseImpl_Repost_Fail_Create(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	repostRepository := &mock.RepostRepositoryMock{}
 	imageRepository := &mock.ImageRepositoryMock{}
 
@@ -260,9 +275,13 @@ func TestRepostUsecaseImpl_Repost_Fail_Create(t *testing.T) {
 		return assert.AnError
 	}
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.Repost(ctx, dto.RepostImageRequest{ImageID: 100})
 
 	require.ErrorIs(t, err, assert.AnError)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestRepostUsecaseImpl_Unrepost_Success(t *testing.T) {

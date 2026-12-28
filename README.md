@@ -22,9 +22,21 @@ Architecture, conventions, and how to run the project: [AGENTS.md](AGENTS.md).
 Needs Docker only. One host port:
 
 ```bash
-make run-all   # build + start the full stack
+APP_ENV=development make run-all   # local development
 # open http://localhost:23001 (APP_PORT to change)
 ```
+
+Compose defaults to production. Supply a random `AUTH_JWT_SECRET` of at least 32 bytes, shared by API replicas. Set `AUTH_ENFORCE_EMAIL_VERIFICATION=true` to require verification. Only explicit development mode enables the local signing fallback in Compose.
+
+### Account names and uploads
+
+Registration accepts Unicode letters, digits, underscores, combining marks after the first character, and internal periods. Names are case-insensitive for login and mentions. The migration stops if two active accounts have the same lowercase name. Resolve these conflicts before upgrading.
+
+New upload keys use `users/<account ID>/`. Existing stored URLs keep their original keys. Request a fresh upload URL for any unconfirmed upload that still uses a username prefix.
+
+To request a verification link, send `POST /api/users/_resend_verification` with `{"email":"user@example.org"}`. A valid request returns `202` for unknown, verified and unverified addresses. Unverified accounts can receive one email per minute. A resend preserves a valid link and its expiry. Expired links are replaced with a link valid for 24 hours. Keep the producer and email consumer running.
+
+Use `APP_ENV=development DEV_INFRA=1 make run-all` to publish development services on loopback. Use the same flag with `make stop-all`. Live tests require `E2E_DISPOSABLE=1 make e2e-full` and use separate stores.
 
 ## Frontend / CORS
 

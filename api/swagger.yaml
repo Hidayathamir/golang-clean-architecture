@@ -17,6 +17,7 @@ definitions:
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentImageRequest:
     properties:
       comment:
+        maxLength: 2200
         type: string
       image_id:
         type: integer
@@ -32,6 +33,15 @@ definitions:
         type: integer
       liked:
         type: boolean
+    type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentRepliesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse'
+        type: array
+      next_cursor:
+        type: string
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse:
     properties:
@@ -78,6 +88,10 @@ definitions:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentReplyResponse'
         type: array
+      replies_next_cursor:
+        type: string
+      reply_count:
+        type: integer
       updated_at:
         type: string
       user_id:
@@ -132,6 +146,8 @@ definitions:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ConversationResponse'
         type: array
+      next_cursor:
+        type: string
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.CreateStoryRequest:
     properties:
@@ -326,6 +342,10 @@ definitions:
     properties:
       key:
         type: string
+      upload_headers:
+        additionalProperties:
+          type: string
+        type: object
       upload_url:
         type: string
       url:
@@ -389,6 +409,14 @@ definitions:
       next_cursor:
         type: string
     type: object
+  github_com_Hidayathamir_golang-clean-architecture_internal_dto.ResendVerificationRequest:
+    properties:
+      email:
+        maxLength: 255
+        type: string
+    required:
+    - email
+    type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.SaveImageRequest:
     properties:
       image_id:
@@ -416,6 +444,9 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.SendChatRequest:
     properties:
+      client_message_id:
+        maxLength: 64
+        type: string
       content:
         maxLength: 2000
         type: string
@@ -431,9 +462,13 @@ definitions:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup'
         type: array
+      next_cursor:
+        type: string
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup:
     properties:
+      next_cursor:
+        type: string
       stories:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryResponse'
@@ -608,6 +643,8 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserStoriesResponse:
     properties:
+      next_cursor:
+        type: string
       stories:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryResponse'
@@ -649,6 +686,17 @@ definitions:
   : properties:
       data:
         $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentLikeResponse'
+      error_detail:
+        type: string
+      error_message:
+        type: string
+      paging:
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.PageMetadata'
+    type: object
+  ? github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_CommentRepliesResponse
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentRepliesResponse'
       error_detail:
         type: string
       error_message:
@@ -1039,6 +1087,15 @@ paths:
       - chats
   /api/chats/conversations:
     get:
+      parameters:
+      - description: page size
+        in: query
+        name: limit
+        type: integer
+      - description: opaque cursor
+        in: query
+        name: cursor
+        type: string
       responses:
         "200":
           description: OK
@@ -1534,6 +1591,40 @@ paths:
       summary: Like a comment
       tags:
       - images
+  /api/images/{imageId}/comments/{commentId}/replies:
+    get:
+      description: Get the replies to one comment, oldest first (cursor paginated)
+      parameters:
+      - description: Image ID
+        in: path
+        name: imageId
+        required: true
+        type: integer
+      - description: Comment ID
+        in: path
+        name: commentId
+        required: true
+        type: integer
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque cursor from the previous page or replies_next_cursor
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_CommentRepliesResponse'
+      security:
+      - SimpleApiKeyAuth: []
+      summary: Get comment replies
+      tags:
+      - images
   /api/images/{imageId}/like:
     delete:
       description: Remove the current user's like from an image
@@ -1691,6 +1782,15 @@ paths:
     get:
       description: Active stories of the authenticated user and the users they follow,
         grouped by author. Expired and deleted stories are omitted.
+      parameters:
+      - description: page size
+        in: query
+        name: limit
+        type: integer
+      - description: opaque cursor
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
@@ -1812,6 +1912,14 @@ paths:
         name: userId
         required: true
         type: integer
+      - description: page size
+        in: query
+        name: limit
+        type: integer
+      - description: opaque cursor
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
@@ -1910,6 +2018,23 @@ paths:
           schema:
             $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-github_com_Hidayathamir_golang-clean-architecture_internal_dto_UserLoginResponse'
       summary: Login user
+      tags:
+      - users
+  /api/users/_resend_verification:
+    post:
+      parameters:
+      - description: Email address
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ResendVerificationRequest'
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_inbound_http_response.WebResponse-string'
+      summary: Request another email verification link
       tags:
       - users
   /api/users/_verify_email:

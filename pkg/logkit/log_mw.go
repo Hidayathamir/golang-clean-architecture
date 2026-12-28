@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/caller"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/logrushook"
 	"github.com/sirupsen/logrus"
 )
 
@@ -14,7 +15,7 @@ func LogMw(ctx context.Context, fields logrus.Fields, err error) {
 	fileLine, funcName := caller.Info(caller.WithSkip(1))
 
 	Logger.WithContext(ctx).WithFields(logrus.Fields{
-		"fields": LimitJSON(fields),
+		"fields": logrushook.SafeFields(fields),
 		"err":    errMsg,
 		"source": fileLine,
 	}).Log(level, funcName)
@@ -25,7 +26,7 @@ func GetLevelAndErrMsg(err error) (logrus.Level, string) {
 	errMsg := ""
 	if err != nil {
 		level = logrus.ErrorLevel
-		errMsg = err.Error()
+		errMsg = "operation failed"
 	}
 	return level, errMsg
 }

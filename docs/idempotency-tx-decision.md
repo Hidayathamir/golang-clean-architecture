@@ -35,7 +35,6 @@ Routes: `internal/inbound/messaging/route/route_messaging.go` (primary +
 | `ImageConsumer.NotifyFollowerOnUpload` (+Retry) | `imageusecase.NotifyFollowerOnUpload` → `NotifUsecase.Notify` × followers | N × `Notification.Create` (per-follower errors currently swallowed) |
 | `ImageConsumer.NotifyUserImageLiked` (+Retry) | `imageusecase.NotifyUserImageLiked` → `notifusecase.Notify` | `Notification.Create` |
 | `ImageConsumer.NotifyUserImageCommented` (+Retry) | `imageusecase.NotifyUserImageCommented` → `notifusecase.Notify` | `Notification.Create` |
-| `NotifConsumer.Notify` (+Retry) | `notifusecase.Notify/createAndPush` | `Notification.Create` |
 | `ImageConsumer.SyncMentions` (+Retry) | `imageusecase.SyncMentions` → `notifusecase.SyncMentions` | `DeleteMentionsExceptUsers`, `CreateMentionIfAbsent` |
 | `UserConsumer.BatchUpdateUserFollowStats` (batch) | `userusecase.BatchUpdateUserFollowStats/reconcileFollowStats` | `UserStatRepository.Increment*ByID` (delta-recomputed: convergent) |
 | `UserConsumer.UpdateUserFollowStats` (retry-single) | delegates to batch above with 1 record | same |
@@ -443,7 +442,7 @@ separate scope, exactly as §4 states. `produceToRetry` preserves
   returns success (idempotent by API design) and MinIO follows S3
   semantics — but "probably" is not verified here. Gate the allowlist on
   an integration test (delete absent key twice against MinIO, assert nil)
-  in the same change; if the test cannot run in CI, keep S3 on the
+  in the same change; if the test cannot run locally, keep S3 on the
   post-insert wrapper instead (Q5/R6). Also test malformed URL → key
   derivation (`s3key.KeyFromImageURL`) failure mode.
 

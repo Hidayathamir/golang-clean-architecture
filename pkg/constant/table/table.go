@@ -5,6 +5,7 @@ const (
 	CommentLike        = "comment_likes"
 	Follow             = "follows"
 	Image              = "images"
+	MediaObject        = "media_objects"
 	Like               = "likes"
 	Outbox             = "outboxes"
 	User               = "users"

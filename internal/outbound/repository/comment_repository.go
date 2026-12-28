@@ -15,6 +15,9 @@ type CommentRepository interface {
 	Create(ctx context.Context, db *gorm.DB, comment *entity.Comment) error
 	FindByID(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error
 	FindTopLevelByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
+	FindReplyPreviews(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, perParent int) error
+	FindReplies(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
+	CountRepliesByParentIDs(ctx context.Context, db *gorm.DB, parentIDs []int64) (map[int64]int64, error)
 	FindRepliesByParentIDs(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error
 	DeleteByID(ctx context.Context, db *gorm.DB, comment *entity.Comment) error
 	DeleteRepliesByParentID(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error)

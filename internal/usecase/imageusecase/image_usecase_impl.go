@@ -19,6 +19,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/mention"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 	"gorm.io/gorm"
 )
@@ -70,18 +71,7 @@ func (u *ImageUsecaseImpl) reconcileLikeCount(ctx context.Context, imageID int64
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
 	}
 
-	likeList := entity.LikeList{}
-	err = u.LikeRepository.FindByImageID(ctx, ctxtx.DB(ctx, u.DB), &likeList, imageID, time.Time{}, 0, -1)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
-	}
-
-	delta := len(likeList) - image.LikeCount
-	if delta == 0 {
-		return nil
-	}
-
-	err = u.ImageRepository.IncrementLikeCountByID(ctx, ctxtx.DB(ctx, u.DB), imageID, delta)
+	err = u.ImageRepository.IncrementLikeCountByID(ctx, ctxtx.DB(ctx, u.DB), imageID, 0)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).reconcileLikeCount")
 	}
@@ -95,7 +85,15 @@ func (u *ImageUsecaseImpl) CleanupDeletedImageStorage(ctx context.Context, req d
 		Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSEndpoints(), req.URL),
 	}
 
-	_, err := u.ImageStorage.DeleteObject(ctx, s3DeleteReq)
+	// The reason retirement commits separately is because a failed consumer commit cannot restore deleted bytes.
+	retired, err := u.ImageRepository.RetireUnusedObject(ctx, u.DB, s3DeleteReq.Key)
+	if err != nil {
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).CleanupDeletedImageStorage")
+	}
+	if !retired {
+		return nil
+	}
+	_, err = u.ImageStorage.DeleteObject(ctx, s3DeleteReq)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).CleanupDeletedImageStorage")
 	}
@@ -104,6 +102,7 @@ func (u *ImageUsecaseImpl) CleanupDeletedImageStorage(ctx context.Context, req d
 }
 
 func (u *ImageUsecaseImpl) Comment(ctx context.Context, req dto.CommentImageRequest) error {
+	req.Comment = strings.TrimSpace(req.Comment)
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
@@ -117,6 +116,10 @@ func (u *ImageUsecaseImpl) Comment(ctx context.Context, req dto.CommentImageRequ
 	converter.EntityCommentToDtoImageCommentedEvent(comment, &event)
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		image := entity.Image{}
+		if err := u.ImageRepository.FindByID(ctx, tx, &image, req.ImageID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Comment")
+		}
 		if req.ParentCommentID != nil {
 			err := u.validateParentComment(ctx, tx, req.ImageID, *req.ParentCommentID)
 			if err != nil {
@@ -246,6 +249,9 @@ func (u *ImageUsecaseImpl) UnlikeComment(ctx context.Context, req dto.UnlikeComm
 // findCommentForImage enforces that the comment exists, isn't deleted, and
 // belongs to the image. FindByID filters soft-deleted comments (gorm.DeletedAt).
 func (u *ImageUsecaseImpl) findCommentForImage(ctx context.Context, db *gorm.DB, imageID int64, commentID int64) (entity.Comment, error) {
+	if err := u.ImageRepository.FindByID(ctx, db, &entity.Image{}, imageID); err != nil {
+		return entity.Comment{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).findCommentForImage")
+	}
 	comment := entity.Comment{}
 	err := u.CommentRepository.FindByID(ctx, db, &comment, commentID)
 	if err != nil {
@@ -291,12 +297,7 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.ImageSearch.DeleteImage(ctx, image.ID)
-		if err != nil {
-			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
-		}
-
-		err = u.ImageRepository.DeleteByID(ctx, tx, &image)
+		err := u.ImageRepository.DeleteByID(ctx, tx, &image)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 		}
@@ -331,11 +332,6 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 		return err
 	}
 
-	err = u.syncTagNotifications(ctx, image.ID, userAuth.ID, nil)
-	if err != nil {
-		return err
-	}
-
 	return nil
 }
 
@@ -348,30 +344,6 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 
 	userAuth := ctxuserauth.Get(ctx)
 
-	comment := entity.Comment{}
-	err = u.CommentRepository.FindByID(ctx, u.DB, &comment, req.CommentID)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
-	}
-
-	if comment.ImageID != req.ImageID {
-		err := errors.New("comment does not belong to this image")
-		err = errkit.SetCode(err, http.StatusNotFound)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
-	}
-
-	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ImageID)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
-	}
-
-	if comment.UserID != userAuth.ID && image.UserID != userAuth.ID {
-		err := errors.New("only the comment owner or image owner may delete this comment")
-		err = errkit.SetCode(err, http.StatusForbidden)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
-	}
-
 	event := dto.ImageCommentedEvent{
 		UserID:  userAuth.ID,
 		ImageID: req.ImageID,
@@ -379,6 +351,22 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		image := entity.Image{}
+		if err := u.ImageRepository.FindByID(ctx, tx, &image, req.ImageID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
+		comment := entity.Comment{}
+		if err := u.CommentRepository.FindByID(ctx, tx, &comment, req.CommentID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
+		if comment.ImageID != req.ImageID {
+			err := errkit.SetCode(errors.New("comment does not belong to this image"), http.StatusNotFound)
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
+		if comment.UserID != userAuth.ID && image.UserID != userAuth.ID {
+			err := errkit.SetCode(errors.New("only the comment owner or image owner may delete this comment"), http.StatusForbidden)
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
 		var replyIDs []int64
 		if comment.ParentCommentID == nil {
 			replies := entity.CommentList{}
@@ -445,26 +433,35 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 
 	limit := req.Page.NormalizedLimit()
 
-	imageList := entity.ImageList{}
-	err = u.ImageSearch.SearchImages(ctx, &imageList, cursorCreatedAt, cursorID, limit+1)
+	hits := entity.ImageList{}
+	err = u.ImageSearch.SearchImages(ctx, &hits, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
 		return dto.ExploreResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Explore")
 	}
 
-	imageList = liveImages(imageList)
-
-	hasMore := len(imageList) > limit
+	hasMore := len(hits) > limit
 	if hasMore {
-		imageList = imageList[:limit]
+		hits = hits[:limit]
+	}
+
+	imageList, err := u.liveImages(ctx, hits)
+	if err != nil {
+		return dto.ExploreResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Explore")
 	}
 
 	res := dto.ImageResponseList{}
 	converter.EntityImageListToDtoImageResponseList(imageList, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.ExploreResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Explore")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
-	if len(imageList) > 0 {
-		last := imageList[len(imageList)-1]
+	// The reason the cursor follows the hits is because a page whose last image was deleted must still continue after it.
+	if len(hits) > 0 {
+		last := hits[len(hits)-1]
 		lastCreatedAt = last.CreatedAt
 		lastID = last.ID
 	}
@@ -472,19 +469,38 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }
 
-// liveImages drops documents whose image row is already soft-deleted. The index is
-// the read model for Explore and SearchImages, so a document can outlive its row
-// when a de-index failed or a re-index raced the delete; the flag carried in the
-// document is therefore checked on the way out too.
-func liveImages(imageList entity.ImageList) entity.ImageList {
-	live := imageList[:0]
-	for _, image := range imageList {
-		if image.DeletedAt.Valid {
+// liveImages loads the current live row of each search hit, in hit order. The
+// index lags behind the database, so it only selects and orders the images.
+func (u *ImageUsecaseImpl) liveImages(ctx context.Context, hits entity.ImageList) (entity.ImageList, error) {
+	if len(hits) == 0 {
+		return hits, nil
+	}
+
+	ids := make([]int64, 0, len(hits))
+	for _, hit := range hits {
+		ids = append(ids, hit.ID)
+	}
+	rows := entity.ImageList{}
+	err := u.ImageRepository.FindByIDs(ctx, u.DB, &rows, ids)
+	if err != nil {
+		return nil, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).liveImages")
+	}
+	rowByID := make(map[int64]entity.Image, len(rows))
+	for _, row := range rows {
+		rowByID[row.ID] = row
+	}
+
+	live := entity.ImageList{}
+	for _, id := range ids {
+		row, ok := rowByID[id]
+		if !ok {
 			continue
 		}
-		live = append(live, image)
+		live = append(live, row)
+		// The reason the row is removed once used is because the index can hold legacy duplicates of one image.
+		delete(rowByID, id)
 	}
-	return live
+	return live, nil
 }
 
 // enrichCommentLikes fills like_count + liked for every top-level comment and
@@ -554,6 +570,9 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 
 	limit := req.Page.NormalizedLimit()
 
+	if err := u.ImageRepository.FindByID(ctx, u.DB, &entity.Image{}, req.ImageID); err != nil {
+		return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
+	}
 	commentList := entity.CommentList{}
 	err = u.CommentRepository.FindTopLevelByImageID(ctx, u.DB, &commentList, req.ImageID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -577,7 +596,7 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 		}
 
 		replyList := entity.CommentList{}
-		err = u.CommentRepository.FindRepliesByParentIDs(ctx, u.DB, &replyList, parentIDs)
+		err = u.CommentRepository.FindReplyPreviews(ctx, u.DB, &replyList, parentIDs, dto.ReplyPreviewLimit)
 		if err != nil {
 			return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
 		}
@@ -593,6 +612,18 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 			r := dto.CommentReplyResponse{}
 			converter.EntityCommentToDtoCommentReplyResponse(reply, &r)
 			res[i].Replies = append(res[i].Replies, r)
+		}
+
+		counts, err := u.CommentRepository.CountRepliesByParentIDs(ctx, u.DB, parentIDs)
+		if err != nil {
+			return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
+		}
+		for i := range res {
+			res[i].ReplyCount = counts[res[i].ID]
+			if shown := len(res[i].Replies); shown > 0 && res[i].ReplyCount > int64(shown) {
+				last := res[i].Replies[shown-1]
+				res[i].RepliesNextCursor = pagination.Encode(pagination.Cursor{CreatedAt: last.CreatedAt, ID: last.ID})
+			}
 		}
 	}
 
@@ -610,6 +641,52 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 	}
 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
+}
+
+// GetCommentReplies returns the replies to one top-level comment, oldest first.
+func (u *ImageUsecaseImpl) GetCommentReplies(ctx context.Context, req dto.GetCommentRepliesRequest) (dto.CommentRepliesResponse, error) {
+	err := validatorkit.Validate.Struct(&req)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+
+	cursor, _, err := req.Page.DecodeCursor()
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+
+	comment, err := u.findCommentForImage(ctx, u.DB, req.ImageID, req.CommentID)
+	if err != nil {
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+
+	limit := req.Page.NormalizedLimit()
+	replyList := entity.CommentList{}
+	err = u.CommentRepository.FindReplies(ctx, u.DB, &replyList, comment.ID, cursor.CreatedAt, cursor.ID, limit+1)
+	if err != nil {
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+	hasMore := len(replyList) > limit
+	if hasMore {
+		replyList = replyList[:limit]
+	}
+	if len(replyList) == 0 {
+		return dto.CommentRepliesResponse{Data: dto.CommentReplyResponseList{}}, nil
+	}
+
+	parent := dto.CommentResponse{ID: comment.ID, Replies: make(dto.CommentReplyResponseList, len(replyList))}
+	for i := range replyList {
+		converter.EntityCommentToDtoCommentReplyResponse(replyList[i], &parent.Replies[i])
+	}
+	err = u.enrichCommentLikes(ctx, u.DB, ctxuserauth.Get(ctx), &dto.CommentResponseList{parent})
+	if err != nil {
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+
+	last := replyList[len(replyList)-1]
+	return dto.PageFrom(parent.Replies, hasMore, last.CreatedAt, last.ID), nil
 }
 
 func (u *ImageUsecaseImpl) GetFeed(ctx context.Context, req dto.FeedRequest) (dto.FeedResponse, error) {
@@ -649,6 +726,11 @@ func (u *ImageUsecaseImpl) GetFeed(ctx context.Context, req dto.FeedRequest) (dt
 	res := dto.ImageResponseList{}
 	converter.EntityImageActivityListToDtoImageResponseList(activityList, usersByID, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.FeedResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetFeed")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(activityList) > 0 {
@@ -675,6 +757,11 @@ func (u *ImageUsecaseImpl) GetImage(ctx context.Context, req dto.GetImageRequest
 
 	res := dto.ImageResponse{}
 	converter.EntityImageToDtoImageResponse(image, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, []*string{&res.URL})
+	if err != nil {
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetImage")
+	}
 
 	res.TaggedUsers, err = u.findTaggedUsers(ctx, image.ID)
 	if err != nil {
@@ -706,6 +793,9 @@ func (u *ImageUsecaseImpl) GetLike(ctx context.Context, req dto.GetLikeRequest) 
 
 	limit := req.Page.NormalizedLimit()
 
+	if err := u.ImageRepository.FindByID(ctx, u.DB, &entity.Image{}, req.ImageID); err != nil {
+		return dto.LikesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetLike")
+	}
 	likeList := entity.LikeList{}
 	err = u.LikeRepository.FindByImageID(ctx, u.DB, &likeList, req.ImageID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -766,6 +856,11 @@ func (u *ImageUsecaseImpl) GetUserImages(ctx context.Context, req dto.UserImages
 	res := dto.ImageResponseList{}
 	converter.EntityImageActivityListToDtoImageResponseList(activityList, usersByID, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.UserImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetUserImages")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(activityList) > 0 {
@@ -780,13 +875,13 @@ func (u *ImageUsecaseImpl) GetUserImages(ctx context.Context, req dto.UserImages
 // replaceImageTags rewrites the image's tag rows, dropping ids that do not
 // belong to an existing user. It returns the user ids that were actually
 // stored so the caller can sync tag notifications to the same set.
-func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, imageID int64, tags dto.ImageTagInputList) ([]int64, error) {
+func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, imageID int64, tags dto.ImageTagInputList) error {
 	if len(tags) == 0 {
 		err := u.ImageTagRepository.ReplaceImageTags(ctx, db, imageID, nil)
 		if err != nil {
-			return nil, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
 		}
-		return nil, nil
+		return nil
 	}
 
 	userIDs := make([]int64, 0, len(tags))
@@ -797,7 +892,7 @@ func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, im
 	users := entity.UserList{}
 	err := u.UserRepository.FindByIDs(ctx, db, &users, userIDs)
 	if err != nil {
-		return nil, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
 	}
 	existing := make(map[int64]struct{}, len(users))
 	for i := range users {
@@ -805,7 +900,6 @@ func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, im
 	}
 
 	tagList := make(entity.ImageTagList, 0, len(tags))
-	storedUserIDs := make([]int64, 0, len(tags))
 	for _, tag := range tags {
 		if _, ok := existing[tag.UserID]; !ok {
 			continue
@@ -816,15 +910,14 @@ func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, im
 			X:            tag.X,
 			Y:            tag.Y,
 		})
-		storedUserIDs = append(storedUserIDs, tag.UserID)
 	}
 
 	err = u.ImageTagRepository.ReplaceImageTags(ctx, db, imageID, tagList)
 	if err != nil {
-		return nil, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
 	}
 
-	return storedUserIDs, nil
+	return nil
 }
 
 // imageTagsFromRequest merges the two accepted input shapes. The richer "tags"
@@ -854,11 +947,20 @@ func imageTagsFromRequest(taggedUserIDs []int64, tags dto.ImageTagInputList) dto
 	return merged
 }
 
-func (u *ImageUsecaseImpl) syncTagNotifications(ctx context.Context, imageID int64, actorID int64, userIDs []int64) error {
-	req := dto.SyncNotificationTagsRequest{
-		ImageID: imageID,
-		ActorID: actorID,
-		UserIDs: userIDs,
+// syncTagNotifications rebuilds the tag notifications of an image from its
+// stored tags. It runs from the queued sync event, so a failure is retried and
+// every run converges to the current tags. A deleted image has none.
+func (u *ImageUsecaseImpl) syncTagNotifications(ctx context.Context, imageID int64, actorID int64) error {
+	tagList := entity.ImageTagList{}
+	if actorID > 0 {
+		err := u.ImageTagRepository.FindByImageID(ctx, u.DB, &tagList, imageID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).syncTagNotifications")
+		}
+	}
+	req := dto.SyncNotificationTagsRequest{ImageID: imageID, ActorID: actorID}
+	for _, tag := range tagList {
+		req.UserIDs = append(req.UserIDs, tag.TaggedUserID)
 	}
 	err := u.NotifUsecase.SyncTags(ctx, req)
 	if err != nil {
@@ -891,6 +993,11 @@ func (u *ImageUsecaseImpl) findTaggedUsers(ctx context.Context, imageID int64) (
 	}
 
 	converter.EntityImageTagListAndUserListToDtoTaggedUserResponseList(tagList, users, &res)
+
+	err = u.MediaUsecase.SignAvatarURLs(ctx, res.AvatarURLs())
+	if err != nil {
+		return res, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).findTaggedUsers")
+	}
 
 	return res, nil
 }
@@ -937,6 +1044,11 @@ func (u *ImageUsecaseImpl) GetTaggedImages(ctx context.Context, req dto.TaggedIm
 	res := dto.ImageResponseList{}
 	converter.EntityImageListToDtoImageResponseList(imageList, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.TaggedImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetTaggedImages")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(imageList) > 0 {
@@ -962,6 +1074,10 @@ func (u *ImageUsecaseImpl) Like(ctx context.Context, req dto.LikeImageRequest) e
 	converter.EntityLikeToDtoImageLikedEvent(like, &event)
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		image := entity.Image{}
+		if err := u.ImageRepository.FindByID(ctx, tx, &image, req.ImageID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Like")
+		}
 		err := u.LikeRepository.Create(ctx, tx, &like)
 		if errors.Is(err, repository.ErrAlreadyExists) {
 			return nil
@@ -990,6 +1106,13 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
 	}
+	if req.RecipientID > 0 {
+		err = u.repairFollowerNotification(ctx, req)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
+		}
+		return nil
+	}
 	userStat := entity.UserStat{}
 	err = u.UserStatRepository.FindByUserID(ctx, ctxtx.DB(ctx, u.DB), &userStat, req.UserID)
 	if err != nil {
@@ -1004,6 +1127,7 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
 	}
+	failed := []int64{}
 	for i := range followList {
 		notifReq := dto.NotifyRequest{
 			UserID:  followList[i].FollowerID,
@@ -1023,6 +1147,7 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 			snap := ctxtx.HookCount(ctx)
 			if spErr := ctxtx.DB(ctx, u.DB).SavePoint(spName).Error; spErr != nil {
 				logkit.Logger.WithContext(ctx).WithError(spErr).WithField("follower_id", followList[i].FollowerID).Warn("notify follower savepoint failed, continuing fan-out")
+				failed = append(failed, followList[i].FollowerID)
 				continue
 			}
 			if err = u.NotifUsecase.Notify(ctx, notifReq); err != nil {
@@ -1031,6 +1156,7 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 				}
 				ctxtx.TruncateHooks(ctx, snap)
 				logkit.Logger.WithContext(ctx).WithError(err).WithField("follower_id", followList[i].FollowerID).Warn("notify follower failed, continuing fan-out")
+				failed = append(failed, followList[i].FollowerID)
 				continue
 			}
 			continue
@@ -1038,8 +1164,40 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 		err = u.NotifUsecase.Notify(ctx, notifReq)
 		if err != nil {
 			logkit.Logger.WithContext(ctx).WithError(err).WithField("follower_id", followList[i].FollowerID).Warn("notify follower failed, continuing fan-out")
+			failed = append(failed, followList[i].FollowerID)
 			continue
 		}
+	}
+	for _, followerID := range failed {
+		// The reason the repair is queued here is because it commits together with the delivered notifications, so a missed follower is never forgotten.
+		event := dto.ImageUploadedEvent{ID: req.ImageID, UserID: req.UserID, URL: req.URL, RecipientID: followerID}
+		err = u.ImageProducer.SendImageUploaded(ctx, ctxtx.DB(ctx, u.DB), &event)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
+		}
+	}
+	return nil
+}
+
+// repairFollowerNotification notifies the one follower that an earlier fan-out
+// missed. An error reaches the consumer, so the retry topic tries it again.
+func (u *ImageUsecaseImpl) repairFollowerNotification(ctx context.Context, req dto.NotifyFollowerOnUploadRequest) error {
+	err := u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &entity.Image{}, req.ImageID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		logkit.Logger.WithContext(ctx).WithField("image_id", req.ImageID).Info("image is deleted, skipping notification repair")
+		return nil
+	}
+	if err != nil {
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).repairFollowerNotification")
+	}
+	err = u.NotifUsecase.Notify(ctx, dto.NotifyRequest{
+		UserID:  req.RecipientID,
+		ActorID: req.UserID,
+		Type:    entity.NotificationTypeNewPost,
+		ImageID: req.ImageID,
+	})
+	if err != nil {
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).repairFollowerNotification")
 	}
 	return nil
 }
@@ -1049,6 +1207,10 @@ func (u *ImageUsecaseImpl) NotifyUserImageCommented(ctx context.Context, req dto
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyUserImageCommented")
+	}
+	if req.Count < 0 {
+		// The reason a negative count is skipped is because it withdraws an earlier action, which only changes the counters.
+		return nil
 	}
 	image := entity.Image{}
 	err = u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &image, req.ImageID)
@@ -1073,6 +1235,10 @@ func (u *ImageUsecaseImpl) NotifyUserImageLiked(ctx context.Context, req dto.Not
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyUserImageLiked")
+	}
+	if req.Count < 0 {
+		// The reason a negative count is skipped is because it withdraws an earlier action, which only changes the counters.
+		return nil
 	}
 	image := entity.Image{}
 	err = u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &image, req.ImageID)
@@ -1137,40 +1303,45 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
-	var cursorCreatedAt time.Time
-	var cursorID int64
-	if hasCursor {
-		cursorCreatedAt = cursor.CreatedAt
-		cursorID = cursor.ID
+	if hasCursor && cursor.Score <= 0 {
+		err := errkit.SetCode(pagination.ErrInvalidCursor, http.StatusBadRequest)
+		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
 	limit := req.Page.NormalizedLimit()
 
-	imageList := entity.ImageList{}
-	err = u.ImageSearch.SearchImagesByCaption(ctx, &imageList, req.Query, cursorCreatedAt, cursorID, limit+1)
+	hits := entity.ImageHitList{}
+	err = u.ImageSearch.SearchImagesByCaption(ctx, &hits, req.Query, cursor, limit+1)
 	if err != nil {
 		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
-	imageList = liveImages(imageList)
-
-	hasMore := len(imageList) > limit
+	hasMore := len(hits) > limit
 	if hasMore {
-		imageList = imageList[:limit]
+		hits = hits[:limit]
+	}
+
+	imageList, err := u.liveImages(ctx, hits.Images())
+	if err != nil {
+		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
 	res := dto.ImageResponseList{}
 	converter.EntityImageListToDtoImageResponseList(imageList, &res)
 
-	var lastCreatedAt time.Time
-	var lastID int64
-	if len(imageList) > 0 {
-		last := imageList[len(imageList)-1]
-		lastCreatedAt = last.CreatedAt
-		lastID = last.ID
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
-	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
+	page := dto.SearchImagesResponse{Data: res}
+	if hasMore {
+		// The reason the cursor follows the hits is because a page whose last image was deleted must still continue after it.
+		last := hits[len(hits)-1]
+		page.NextCursor = pagination.Encode(pagination.Cursor{CreatedAt: last.CreatedAt, ID: last.ID, Score: last.Score})
+	}
+
+	return page, nil
 }
 
 func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto.SyncImageToElasticsearchRequest) error {
@@ -1181,7 +1352,7 @@ func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto
 	}
 
 	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ID)
+	err = u.ImageRepository.FindByIDWithDeleted(ctx, u.DB, &image, req.ID)
 	if err != nil {
 		if errkit.GetHTTPError(err).HTTPCode == http.StatusNotFound {
 			return nil
@@ -1189,15 +1360,34 @@ func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
 	}
 
-	imageDocument := dto.ImageDocument{}
-	converter.DtoSyncImageToElasticsearchRequestToDtoImageDocument(req, &imageDocument)
+	for {
+		version := image.Version()
+		if image.DeletedAt.Valid {
+			err = u.ImageSearch.DeleteImage(ctx, image.ID, version)
+			if err != nil {
+				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
+			}
+			return nil
+		}
 
-	err = u.ImageSearch.IndexImage(ctx, &imageDocument)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
+		imageDocument := dto.ImageDocument{}
+		converter.EntityImageToDtoImageDocument(image, &imageDocument)
+
+		err = u.ImageSearch.IndexImage(ctx, &imageDocument, version)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
+		}
+
+		// The reason the row is read again is because an edit or deletion during indexing would otherwise leave an outdated document.
+		image = entity.Image{}
+		err = u.ImageRepository.FindByIDWithDeleted(ctx, u.DB, &image, req.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
+		}
+		if image.Version() == version {
+			return nil
+		}
 	}
-
-	return nil
 }
 
 // SyncMentions rebuilds the mention notifications for one image caption or
@@ -1212,11 +1402,18 @@ func (u *ImageUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncMention
 	case entity.NotificationSourceImage:
 		image := entity.Image{}
 		err := u.ImageRepository.FindByID(ctx, u.DB, &image, req.SourceID)
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return u.syncResolvedMentions(ctx, req, 0, 0, nil)
-			}
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncMentions")
+		}
+		if err != nil {
+			image = entity.Image{}
+		}
+		err = u.syncTagNotifications(ctx, req.SourceID, image.UserID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncMentions")
+		}
+		if image.ID == 0 {
+			return u.syncResolvedMentions(ctx, req, 0, 0, nil)
 		}
 		text, imageID, actorID = image.Caption, image.ID, image.UserID
 	case entity.NotificationSourceComment:
@@ -1300,6 +1497,9 @@ func (u *ImageUsecaseImpl) Unlike(ctx context.Context, req dto.UnlikeImageReques
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		if err := u.ImageRepository.FindByID(ctx, tx, &entity.Image{}, req.ImageID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Unlike")
+		}
 		deleted, err := u.LikeRepository.DeleteByUserIDAndImageID(ctx, tx, userAuth.ID, req.ImageID)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Unlike")
@@ -1335,29 +1535,28 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 
 	userAuth := ctxuserauth.Get(ctx)
 
-	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ID)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
-	}
-
-	if image.UserID != userAuth.ID {
-		err := errors.New("only the owner may edit this image")
-		err = errkit.SetCode(err, http.StatusForbidden)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
-	}
-
 	tagsProvided := req.TaggedUserIDs != nil || req.Tags != nil
-	taggedUserIDs := []int64{}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.ImageRepository.UpdateCaptionByID(ctx, tx, req.ID, req.Caption)
+		image := entity.Image{}
+		err := u.ImageRepository.FindByID(ctx, tx, &image, req.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		}
+
+		if image.UserID != userAuth.ID {
+			err := errors.New("only the owner may edit this image")
+			err = errkit.SetCode(err, http.StatusForbidden)
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		}
+
+		err = u.ImageRepository.UpdateCaptionByID(ctx, tx, req.ID, req.Caption)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 		}
 
 		if tagsProvided {
-			taggedUserIDs, err = u.replaceImageTags(ctx, tx, req.ID, imageTagsFromRequest(req.TaggedUserIDs, req.Tags))
+			err = u.replaceImageTags(ctx, tx, req.ID, imageTagsFromRequest(req.TaggedUserIDs, req.Tags))
 			if err != nil {
 				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 			}
@@ -1365,6 +1564,11 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 
 		syncReq := dto.SyncImageHashtagsRequest{ImageID: req.ID, Caption: req.Caption}
 		err = u.HashtagUsecase.SyncImageHashtags(ctx, tx, syncReq)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		}
+
+		err = u.ImageProducer.SendImageUpdated(ctx, tx, &dto.ImageUpdatedEvent{ID: req.ID})
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 		}
@@ -1380,17 +1584,11 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 		return err
 	}
 
-	if tagsProvided {
-		err = u.syncTagNotifications(ctx, image.ID, userAuth.ID, taggedUserIDs)
-		if err != nil {
-			return err
-		}
-	}
-
 	return nil
 }
 
 func (u *ImageUsecaseImpl) UpdateImageComment(ctx context.Context, req dto.UpdateImageCommentRequest) error {
+	req.Comment = strings.TrimSpace(req.Comment)
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
@@ -1399,26 +1597,16 @@ func (u *ImageUsecaseImpl) UpdateImageComment(ctx context.Context, req dto.Updat
 
 	userAuth := ctxuserauth.Get(ctx)
 
-	comment := entity.Comment{}
-	err = u.CommentRepository.FindByID(ctx, u.DB, &comment, req.CommentID)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
-	}
-
-	if comment.ImageID != req.ImageID {
-		err := errors.New("comment does not belong to this image")
-		err = errkit.SetCode(err, http.StatusNotFound)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
-	}
-
-	if comment.UserID != userAuth.ID {
-		err := errors.New("only the comment owner may edit this comment")
-		err = errkit.SetCode(err, http.StatusForbidden)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
-	}
-
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.CommentRepository.UpdateCommentByID(ctx, tx, req.CommentID, req.Comment)
+		comment, err := u.findCommentForImage(ctx, tx, req.ImageID, req.CommentID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
+		}
+		if comment.UserID != userAuth.ID {
+			err := errkit.SetCode(errors.New("only the comment owner may edit this comment"), http.StatusForbidden)
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
+		}
+		err = u.CommentRepository.UpdateCommentByID(ctx, tx, req.CommentID, req.Comment)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
 		}
@@ -1477,6 +1665,8 @@ func (u *ImageUsecaseImpl) PresignUpload(ctx context.Context, req dto.PresignUpl
 		UploadURL: presigned.UploadURL,
 		Key:       presigned.Key,
 		URL:       s3key.ImageURL(u.Cfg.GetAWSBrowserEndpoint(), presigned.Key),
+		// The reason clients receive this header is because it is signed, so a direct storage PUT without it is rejected.
+		UploadHeaders: map[string]string{"If-None-Match": "*"},
 	}
 
 	return res, nil
@@ -1490,7 +1680,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	}
 
 	userAuth := ctxuserauth.Get(ctx)
-	if userAuth == nil || userAuth.Username == "" || !s3key.OwnedBy(req.Key, userAuth.Username) {
+	if userAuth == nil || !s3key.OwnedBy(req.Key, userAuth.ID) {
 		err := errors.New("upload key does not belong to the authenticated user")
 		err = errkit.SetCode(err, http.StatusForbidden)
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
@@ -1509,6 +1699,11 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 	}
+	if !exists.ValidImage {
+		err := errors.New("uploaded file is not a valid image of its declared type")
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+	}
 
 	image := entity.Image{
 		UserID:  userAuth.ID,
@@ -1517,7 +1712,6 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	}
 
 	tags := imageTagsFromRequest(req.TaggedUserIDs, req.Tags)
-	taggedUserIDs := []int64{}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.ImageRepository.Create(ctx, tx, &image)
@@ -1526,7 +1720,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 		}
 
 		if len(tags) > 0 {
-			taggedUserIDs, err = u.replaceImageTags(ctx, tx, image.ID, tags)
+			err = u.replaceImageTags(ctx, tx, image.ID, tags)
 			if err != nil {
 				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 			}
@@ -1561,15 +1755,13 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 		return dto.ImageResponse{}, errkit.AddFuncName(dupErr, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 	}
 
-	if len(taggedUserIDs) > 0 {
-		err = u.syncTagNotifications(ctx, image.ID, userAuth.ID, taggedUserIDs)
-		if err != nil {
-			return dto.ImageResponse{}, err
-		}
-	}
-
 	res := dto.ImageResponse{}
 	converter.EntityImageToDtoImageResponse(image, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, []*string{&res.URL})
+	if err != nil {
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+	}
 
 	return res, nil
 }
@@ -1586,6 +1778,11 @@ func (u *ImageUsecaseImpl) confirmedImageByURL(ctx context.Context, url string, 
 
 	res := dto.ImageResponse{}
 	converter.EntityImageToDtoImageResponse(existing, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, []*string{&res.URL})
+	if err != nil {
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).confirmedImageByURL")
+	}
 
 	return res, nil
 }

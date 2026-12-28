@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/search"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/storage"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/hashtagusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"gorm.io/gorm"
 )
@@ -35,6 +36,7 @@ type ImageUsecase interface {
 	DeleteImageComment(ctx context.Context, req dto.DeleteImageCommentRequest) error
 	UpdateImageComment(ctx context.Context, req dto.UpdateImageCommentRequest) error
 	GetLike(ctx context.Context, req dto.GetLikeRequest) (dto.LikesResponse, error)
+	GetCommentReplies(ctx context.Context, req dto.GetCommentRepliesRequest) (dto.CommentRepliesResponse, error)
 	GetComment(ctx context.Context, req dto.GetCommentRequest) (dto.CommentsResponse, error)
 	NotifyFollowerOnUpload(ctx context.Context, req dto.NotifyFollowerOnUploadRequest) error
 	SyncImageToElasticsearch(ctx context.Context, req dto.SyncImageToElasticsearchRequest) error
@@ -63,7 +65,6 @@ type ImageUsecaseImpl struct {
 	RepostRepository      repository.RepostRepository
 
 	ImageProducer messaging.ImageProducer
-	NotifProducer messaging.NotifProducer
 
 	ImageStorage storage.ImageStorage
 
@@ -71,6 +72,8 @@ type ImageUsecaseImpl struct {
 
 	NotifUsecase   notifusecase.NotifUsecase
 	HashtagUsecase hashtagusecase.HashtagUsecase
+
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewImageUsecase(
@@ -88,7 +91,6 @@ func NewImageUsecase(
 	RepostRepository repository.RepostRepository,
 
 	ImageProducer messaging.ImageProducer,
-	NotifProducer messaging.NotifProducer,
 
 	ImageStorage storage.ImageStorage,
 
@@ -96,6 +98,7 @@ func NewImageUsecase(
 
 	NotifUsecase notifusecase.NotifUsecase,
 	HashtagUsecase hashtagusecase.HashtagUsecase,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *ImageUsecaseImpl {
 	return &ImageUsecaseImpl{
 		Cfg: Config,
@@ -112,7 +115,6 @@ func NewImageUsecase(
 		RepostRepository:      RepostRepository,
 
 		ImageProducer: ImageProducer,
-		NotifProducer: NotifProducer,
 
 		ImageStorage: ImageStorage,
 
@@ -120,5 +122,7 @@ func NewImageUsecase(
 
 		NotifUsecase:   NotifUsecase,
 		HashtagUsecase: HashtagUsecase,
+
+		MediaUsecase: MediaUsecase,
 	}
 }

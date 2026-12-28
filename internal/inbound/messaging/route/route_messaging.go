@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dependency_injection"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/inbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/consumergroup"
@@ -56,16 +57,23 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	})
 
 	wg.Go(func() {
-		consumerGroup := consumergroup.MentionSyncNotify
-		_topic := topic.Mention
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.SyncMentions)
+		consumerGroup := consumergroup.ImageUpdatedSyncSearch
+		_topic := topic.ImageUpdated
+		handler := consumers.ImageConsumer.SyncImageToElasticsearch
 		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
 	wg.Go(func() {
-		consumerGroup := consumergroup.NotifLog
-		_topic := topic.Notif
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.NotifConsumer.Notify)
+		consumerGroup := consumergroup.ImageDeletedSyncSearch
+		_topic := topic.ImageDeleted
+		handler := consumers.ImageConsumer.SyncImageToElasticsearch
+		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
+	})
+
+	wg.Go(func() {
+		consumerGroup := consumergroup.MentionSyncNotify
+		_topic := topic.Mention
+		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.SyncMentions)
 		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -80,6 +88,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.UserFollowedBatchStats
 		_topic := topic.UserFollowed
 		handler := messaging.IdempotencyHandlerBatch(usecases.IdempotencyUsecase, consumerGroup, consumers.UserConsumer.BatchUpdateUserFollowStats)
+		handler = messaging.QuarantineInvalidBatch(producer, _topic, consumerGroup, converter.ValidateUserFollowedEventRecord, handler)
 		messaging.ConsumeEventBatch(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -87,6 +96,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageLikedBatchCount
 		_topic := topic.ImageLiked
 		handler := messaging.IdempotencyHandlerBatch(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.BatchUpdateImageLikeCount)
+		handler = messaging.QuarantineInvalidBatch(producer, _topic, consumerGroup, converter.ValidateImageLikedEventRecord, handler)
 		messaging.ConsumeEventBatch(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -94,6 +104,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageCommentedBatchCount
 		_topic := topic.ImageCommented
 		handler := messaging.IdempotencyHandlerBatch(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.BatchUpdateImageCommentCount)
+		handler = messaging.QuarantineInvalidBatch(producer, _topic, consumerGroup, converter.ValidateImageCommentedEventRecord, handler)
 		messaging.ConsumeEventBatch(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -140,16 +151,23 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	})
 
 	wg.Go(func() {
-		consumerGroup := consumergroup.MentionSyncNotifyRetry
-		_topic := topic.Mention
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.SyncMentions)
+		consumerGroup := consumergroup.ImageUpdatedSyncSearchRetry
+		_topic := topic.ImageUpdated
+		handler := consumers.ImageConsumer.SyncImageToElasticsearch
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
 	wg.Go(func() {
-		consumerGroup := consumergroup.NotifLogRetry
-		_topic := topic.Notif
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.NotifConsumer.Notify)
+		consumerGroup := consumergroup.ImageDeletedSyncSearchRetry
+		_topic := topic.ImageDeleted
+		handler := consumers.ImageConsumer.SyncImageToElasticsearch
+		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
+	})
+
+	wg.Go(func() {
+		consumerGroup := consumergroup.MentionSyncNotifyRetry
+		_topic := topic.Mention
+		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.SyncMentions)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -164,6 +182,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.UserFollowedBatchStatsRetry
 		_topic := topic.UserFollowed
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.UserConsumer.UpdateUserFollowStats)
+		handler = messaging.ValidateRetry(converter.ValidateUserFollowedEventRecord, handler)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -171,6 +190,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageLikedBatchCountRetry
 		_topic := topic.ImageLiked
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.UpdateImageLikeCount)
+		handler = messaging.ValidateRetry(converter.ValidateImageLikedEventRecord, handler)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -178,6 +198,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageCommentedBatchCountRetry
 		_topic := topic.ImageCommented
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.UpdateImageCommentCount)
+		handler = messaging.ValidateRetry(converter.ValidateImageCommentedEventRecord, handler)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 }

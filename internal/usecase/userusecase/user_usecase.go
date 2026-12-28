@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/email"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"gorm.io/gorm"
 )
@@ -19,6 +20,7 @@ type UserUsecase interface {
 	Verify(ctx context.Context, req dto.VerifyUserRequest) (dto.UserAuth, error)
 	Create(ctx context.Context, req dto.RegisterUserRequest) (dto.UserResponse, error)
 	VerifyEmail(ctx context.Context, req dto.VerifyEmailRequest) error
+	ResendVerification(ctx context.Context, req dto.ResendVerificationRequest) error
 	SendEmailVerification(ctx context.Context, req dto.EmailVerificationEvent) error
 	Login(ctx context.Context, req dto.LoginUserRequest) (dto.UserLoginResponse, error)
 	Current(ctx context.Context, req dto.GetUserRequest) (dto.UserResponse, error)
@@ -43,14 +45,15 @@ type UserUsecaseImpl struct {
 	FollowRepository   repository.FollowRepository
 
 	UserProducer  messaging.UserProducer
-	NotifProducer messaging.NotifProducer
 	EmailProducer messaging.EmailProducer
+	ImageProducer messaging.ImageProducer
 
 	EmailSender email.UserEmailSender
 
 	UserCache cache.UserCache
 
 	NotifUsecase notifusecase.NotifUsecase
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewUserUsecase(
@@ -62,14 +65,15 @@ func NewUserUsecase(
 	FollowRepository repository.FollowRepository,
 
 	UserProducer messaging.UserProducer,
-	NotifProducer messaging.NotifProducer,
 	EmailProducer messaging.EmailProducer,
+	ImageProducer messaging.ImageProducer,
 
 	EmailSender email.UserEmailSender,
 
 	UserCache cache.UserCache,
 
 	NotifUsecase notifusecase.NotifUsecase,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *UserUsecaseImpl {
 	return &UserUsecaseImpl{
 		Config: Cfg,
@@ -80,13 +84,14 @@ func NewUserUsecase(
 		FollowRepository:   FollowRepository,
 
 		UserProducer:  UserProducer,
-		NotifProducer: NotifProducer,
 		EmailProducer: EmailProducer,
+		ImageProducer: ImageProducer,
 
 		EmailSender: EmailSender,
 
 		UserCache: UserCache,
 
 		NotifUsecase: NotifUsecase,
+		MediaUsecase: MediaUsecase,
 	}
 }

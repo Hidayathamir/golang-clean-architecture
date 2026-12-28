@@ -30,6 +30,7 @@ func TestCORS_PreflightSkipsAuthAndAllowsBrowserHeaders(t *testing.T) {
 	assert.Equal(t, fiber.StatusNoContent, res.StatusCode)
 	assert.Equal(t, "*", res.Header.Get("Access-Control-Allow-Origin"))
 	assert.Contains(t, strings.ToLower(res.Header.Get("Access-Control-Allow-Headers")), "authorization")
+	assert.Contains(t, strings.ToLower(res.Header.Get("Access-Control-Allow-Headers")), "if-none-match", "signed uploads require this header")
 	assert.Contains(t, res.Header.Get("Access-Control-Expose-Headers"), "X-Trace-Id")
 }
 

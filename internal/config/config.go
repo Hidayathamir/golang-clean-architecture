@@ -89,6 +89,18 @@ func (c *Config) GetAppName() string {
 	return c.GetString(AppName)
 }
 
+// ValidateVerificationDelivery checks that required verification can enqueue and send mail.
+func (c *Config) ValidateVerificationDelivery() error {
+	if !c.GetAuthEnforceEmailVerification() {
+		return nil
+	}
+	if !c.GetKafkaProducerEnabled() || strings.TrimSpace(c.GetEmailSMTPHost()) == "" ||
+		c.GetEmailSMTPPort() <= 0 || c.GetEmailSMTPPort() > 65535 || strings.TrimSpace(c.GetEmailFrom()) == "" {
+		return fmt.Errorf("email verification requires kafka.producer.enabled and valid email delivery settings")
+	}
+	return nil
+}
+
 func (c *Config) GetAuthEnforceEmailVerification() bool {
 	return c.GetBool(AuthEnforceEmailVerification)
 }
@@ -157,7 +169,7 @@ func (c *Config) GetAWSBaseEndpoint() string {
 func parseHTTPURL(value string, label string) *url.URL {
 	parsed, err := url.Parse(value)
 	if err != nil || !isHTTPorHTTPS(parsed.Scheme) || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || strings.ContainsAny(value, "?#") || strings.ContainsAny(value, " \t\r\n") || !validParsedPort(parsed) {
-		panic("invalid " + label + " " + value + ": want http(s)://host[/path] with no query, fragment, whitespace, or credentials")
+		panic("invalid " + label + ": want http(s)://host[/path] with no query, fragment, whitespace, or credentials")
 	}
 	return parsed
 }
@@ -182,11 +194,11 @@ func normalizeExternalOrigin(value string) string {
 		value = trimmed
 	}
 	if value == "" {
-		panic("invalid external endpoint: origin is empty after trimming")
+		panic("invalid aws.external_endpoint: origin is empty after trimming")
 	}
-	parsed := parseHTTPURL(value, "external endpoint")
+	parsed := parseHTTPURL(value, "aws.external_endpoint")
 	if parsed.Path != "" {
-		panic("invalid external endpoint " + value + ": want http(s)://host origin with no path")
+		panic("invalid aws.external_endpoint: want http(s)://host origin with no path")
 	}
 	return canonicalURL(parsed)
 }
@@ -366,7 +378,15 @@ func (c *Config) GetKafkaBootstrapServers() string {
 }
 
 func (c *Config) GetKafkaAutoOffsetReset() string {
-	return c.GetString(KafkaAutoOffsetReset)
+	v := strings.ToLower(strings.TrimSpace(c.GetString(KafkaAutoOffsetReset)))
+	switch v {
+	case "", "earliest":
+		return "earliest"
+	case "latest":
+		return "latest"
+	default:
+		panic("invalid kafka.auto.offset.reset: want earliest or latest")
+	}
 }
 
 func (c *Config) GetKafkaConsumerMaxRetries() int {
@@ -407,7 +427,14 @@ func (c *Config) GetNotificationsCelebrityRecentDays() int {
 }
 
 func (c *Config) GetOutboxPollIntervalSeconds() int {
-	return c.GetInt(OutboxPollIntervalSeconds)
+	v := c.GetInt(OutboxPollIntervalSeconds)
+	if v <= 0 {
+		return 5
+	}
+	if v > 3600 {
+		return 3600
+	}
+	return v
 }
 
 func (c *Config) GetOutboxBatchSize() int {

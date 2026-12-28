@@ -6,6 +6,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"gorm.io/gorm"
 )
 
@@ -25,6 +26,8 @@ type SavedUsecaseImpl struct {
 
 	SavedRepository repository.SavedRepository
 	ImageRepository repository.ImageRepository
+
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewSavedUsecase(
@@ -33,6 +36,7 @@ func NewSavedUsecase(
 
 	SavedRepository repository.SavedRepository,
 	ImageRepository repository.ImageRepository,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *SavedUsecaseImpl {
 	return &SavedUsecaseImpl{
 		Cfg: Config,
@@ -40,5 +44,7 @@ func NewSavedUsecase(
 
 		SavedRepository: SavedRepository,
 		ImageRepository: ImageRepository,
+
+		MediaUsecase: MediaUsecase,
 	}
 }

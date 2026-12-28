@@ -770,3 +770,54 @@ func (c *ImageController) GetComment(ctx *fiber.Ctx) error {
 
 	return response.Data(ctx, http.StatusOK, res)
 }
+
+// GetCommentReplies godoc
+//
+//	@Summary		Get comment replies
+//	@Description	Get the replies to one comment, oldest first (cursor paginated)
+//	@Tags			images
+//	@Produce		json
+//	@Param			imageId		path	int		true	"Image ID"
+//	@Param			commentId	path	int		true	"Comment ID"
+//	@Param			limit		query	int		false	"Page size (default 20, max 100)"
+//	@Param			cursor		query	string	false	"Opaque cursor from the previous page or replies_next_cursor"
+//	@Security		SimpleApiKeyAuth
+//	@Success		200	{object}	response.WebResponse[dto.CommentRepliesResponse]
+//	@Router			/api/images/{imageId}/comments/{commentId}/replies [get]
+func (c *ImageController) GetCommentReplies(ctx *fiber.Ctx) error {
+	span := telemetry.StartController(ctx)
+	defer span.End()
+
+	imageID, err := strconv.ParseInt(ctx.Params("imageId"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).GetCommentReplies")
+	}
+
+	commentID, err := strconv.ParseInt(ctx.Params("commentId"), 10, 64)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).GetCommentReplies")
+	}
+
+	req := dto.GetCommentRepliesRequest{
+		ImageID:   imageID,
+		CommentID: commentID,
+	}
+	err = ctx.QueryParser(&req.Page)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).GetCommentReplies")
+	}
+
+	res, err := c.Usecase.GetCommentReplies(ctx.UserContext(), req)
+	if err != nil {
+		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
+		return errkit.AddFuncName(err, "http.(*ImageController).GetCommentReplies")
+	}
+
+	return response.Data(ctx, http.StatusOK, res)
+}

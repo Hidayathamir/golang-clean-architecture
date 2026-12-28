@@ -9,16 +9,20 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/mention"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
@@ -49,41 +53,14 @@ func (u *UserUsecaseImpl) reconcileFollowStats(ctx context.Context, v dto.UserIn
 		return nil
 	}
 
-	userStat := entity.UserStat{}
-	err := u.UserStatRepository.FindByUserID(ctx, ctxtx.DB(ctx, u.DB), &userStat, v.UserID)
-	if err != nil {
-		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-	}
-
-	var followerDelta, followingDelta int
-
-	if v.HasFollowerCount() {
-		followerList := entity.FollowList{}
-		err = u.FollowRepository.FindFollowersByFollowingID(ctx, ctxtx.DB(ctx, u.DB), &followerList, v.UserID, time.Time{}, 0, -1)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-		}
-		followerDelta = len(followerList) - userStat.FollowerCount
-	}
-
-	if v.HasFollowingCount() {
-		followingList := entity.FollowList{}
-		err = u.FollowRepository.FindFollowingsByFollowerID(ctx, ctxtx.DB(ctx, u.DB), &followingList, v.UserID, time.Time{}, 0, -1)
-		if err != nil {
-			return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
-		}
-		followingDelta = len(followingList) - userStat.FollowingCount
-	}
-
+	var err error
 	switch {
-	case followerDelta != 0 && followingDelta != 0:
-		err = u.UserStatRepository.IncrementFollowerCountAndFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followerDelta, followingDelta)
-	case followerDelta != 0:
-		err = u.UserStatRepository.IncrementFollowerCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followerDelta)
-	case followingDelta != 0:
-		err = u.UserStatRepository.IncrementFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, followingDelta)
+	case v.HasFollowerCount() && v.HasFollowingCount():
+		err = u.UserStatRepository.IncrementFollowerCountAndFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, 0, 0)
+	case v.HasFollowerCount():
+		err = u.UserStatRepository.IncrementFollowerCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, 0)
 	default:
-		return nil
+		err = u.UserStatRepository.IncrementFollowingCountByID(ctx, ctxtx.DB(ctx, u.DB), v.UserID, 0)
 	}
 	if err != nil {
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).reconcileFollowStats")
@@ -105,6 +82,10 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Create")
 	}
+	if !mention.ValidHandle(req.Username) {
+		err := errkit.SetCode(errors.New("invalid username"), http.StatusBadRequest)
+		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Create")
+	}
 
 	password, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
@@ -118,7 +99,9 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 
 	user := entity.User{}
 	converter.DtoRegisterUserRequestToEntityUser(req, &user, string(password))
-	expiresAt := time.Now().Add(verificationTokenTTL)
+	sentAt := time.Now()
+	expiresAt := sentAt.Add(verificationTokenTTL)
+	user.VerificationSentAt = &sentAt
 	user.VerificationToken = token
 	user.VerificationTokenExpiresAt = &expiresAt
 
@@ -185,6 +168,11 @@ func (u *UserUsecaseImpl) Current(ctx context.Context, req dto.GetUserRequest) (
 	if err == nil && cachedUserAuth != nil {
 		res := dto.UserResponse{}
 		converter.DtoUserAuthToDtoUserResponse(*cachedUserAuth, &res)
+
+		err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+		if err != nil {
+			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Current")
+		}
 		return res, nil
 	}
 
@@ -202,6 +190,11 @@ func (u *UserUsecaseImpl) Current(ctx context.Context, req dto.GetUserRequest) (
 
 	res := dto.UserResponse{}
 	converter.EntityUserToDtoUserResponse(user, &res)
+
+	err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+	if err != nil {
+		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Current")
+	}
 
 	return res, nil
 }
@@ -413,6 +406,11 @@ func (u *UserUsecaseImpl) GetProfile(ctx context.Context, req dto.GetProfileRequ
 	res := dto.ProfileResponse{}
 	converter.EntityUserAndUserStatToDtoProfileResponse(user, userStat, &res)
 
+	err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+	if err != nil {
+		return dto.ProfileResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetProfile")
+	}
+
 	return res, nil
 }
 
@@ -436,7 +434,12 @@ func (u *UserUsecaseImpl) signAccessToken(_ context.Context, user entity.User) (
 		return "", errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).signAccessToken")
 	}
 
-	issuer := u.Config.GetAuthJWTIssuer()
+	issuer := strings.TrimSpace(u.Config.GetAuthJWTIssuer())
+	if issuer == "" {
+		err := fmt.Errorf("jwt issuer is not configured")
+		err = errkit.SetCode(err, http.StatusInternalServerError)
+		return "", errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).signAccessToken")
+	}
 	now := time.Now()
 	claims := accessTokenClaims{
 		Ver: user.TokenVersion,
@@ -458,51 +461,52 @@ func (u *UserUsecaseImpl) signAccessToken(_ context.Context, user entity.User) (
 	return tokenString, nil
 }
 
-func (u *UserUsecaseImpl) parseAccessToken(_ context.Context, tokenString string) (int64, int64, error) {
+func (u *UserUsecaseImpl) parseAccessToken(_ context.Context, tokenString string) (int64, int64, time.Time, error) {
 	if tokenString == "" {
 		err := fmt.Errorf("token is empty")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
 	secret := u.Config.GetAuthJWTSecret()
 	if secret == "" {
 		err := fmt.Errorf("jwt secret is not configured")
 		err = errkit.SetCode(err, http.StatusInternalServerError)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
 	claims := &accessTokenClaims{}
+	issuer := strings.TrimSpace(u.Config.GetAuthJWTIssuer())
+	if issuer == "" {
+		err := fmt.Errorf("jwt issuer is not configured")
+		err = errkit.SetCode(err, http.StatusInternalServerError)
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+	}
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (any, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+		if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
+			return nil, fmt.Errorf("unexpected signing method")
 		}
 		return []byte(secret), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(issuer), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
 	if !token.Valid {
 		err := fmt.Errorf("token is invalid")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
-	if claims.Subject == "" {
+	if claims.Subject == "" || claims.ExpiresAt == nil {
 		err := fmt.Errorf("token subject is empty")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
 	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
-	if err != nil {
+	if err != nil || userID <= 0 {
+		err := fmt.Errorf("token subject is invalid")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
-		return 0, 0, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
+		return 0, 0, time.Time{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).parseAccessToken")
 	}
-
-	return userID, claims.Ver, nil
+	return userID, claims.Ver, claims.ExpiresAt.Time, nil
 }
 
 // dummyPasswordHash is compared against when the username does not exist, so a
@@ -526,9 +530,11 @@ func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (
 	user := entity.User{}
 	err = u.UserRepository.FindByUsername(ctx, u.DB, &user, req.Username)
 	if err != nil {
-		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(req.Password))
-
-		err = errkit.SetMessage(errkit.SetCode(errors.New("invalid credentials"), http.StatusUnauthorized), "invalid credentials")
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(req.Password))
+			err = errkit.SetMessage(errkit.SetCode(errors.New("invalid credentials"), http.StatusUnauthorized), "invalid credentials")
+			return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
+		}
 		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
 	}
 
@@ -551,6 +557,11 @@ func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (
 
 	res := dto.UserLoginResponse{}
 	converter.EntityUserToDtoUserLoginResponse(user, &res)
+
+	err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+	if err != nil {
+		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
+	}
 	res.Token = token
 
 	return res, nil
@@ -561,6 +572,10 @@ func (u *UserUsecaseImpl) NotifyUserBeingFollowed(ctx context.Context, req dto.N
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).NotifyUserBeingFollowed")
+	}
+	if req.Count < 0 {
+		// The reason a negative count is skipped is because it withdraws an earlier action, which only changes the counters.
+		return nil
 	}
 	notifReq := dto.NotifyRequest{
 		UserID:  req.FollowingID,
@@ -658,7 +673,33 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 	}
 
+	// The reason an unchanged avatar is accepted is because clients that edit a name or bio send the stored profile back.
+	if req.AvatarURL != nil && *req.AvatarURL != "" && *req.AvatarURL != user.AvatarURL {
+		stored, err := u.MediaUsecase.StoredAvatarURL(ctx, req.ID, *req.AvatarURL)
+		if err != nil {
+			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+		}
+		req.AvatarURL = &stored
+	}
+	if req.AvatarURL != nil && *req.AvatarURL == user.AvatarURL {
+		// The reason an unchanged avatar is not written is because it would undo an avatar change that another edit makes at the same time.
+		req.AvatarURL = nil
+	}
+
+	previousAvatar := user.AvatarURL
 	var password string
+	fields := make([]string, 0, 5)
+	if req.Name != "" {
+		fields = append(fields, column.Name.Str())
+	}
+	if req.AvatarURL != nil {
+		fields = append(fields, column.AvatarURL.Str())
+		// The reason the old avatar is expected is because two edits at once would otherwise lose track of the file that the first one stored.
+		user.ExpectedAvatarURL = &previousAvatar
+	}
+	if req.Bio != nil {
+		fields = append(fields, column.Bio.Str())
+	}
 	if req.Password != "" {
 		if req.CurrentPassword == "" {
 			err := errors.New("current password is required to change password")
@@ -676,12 +717,33 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 		}
 		password = string(hashedPassword)
+		expected := user.TokenVersion
+		user.ExpectedTokenVersion = &expected
 		user.TokenVersion++
+		fields = append(fields, column.Password.Str(), column.TokenVersion.Str())
 	}
 
 	converter.DtoUpdateUserRequestToEntityUser(req, &user, password)
+	user.UpdateFields = fields
 
-	err = u.UserRepository.Update(ctx, u.DB, &user)
+	replaced := req.AvatarURL != nil &&
+		s3key.OwnedBy(s3key.KeyFromImageURL(u.Config.GetAWSEndpoints(), previousAvatar), user.ID)
+	if replaced {
+		err = u.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			err := u.UserRepository.Update(ctx, tx, &user)
+			if err != nil {
+				return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+			}
+			// The reason the id is negative is because an avatar has no post in the search index; cleanup keeps the file while anything still uses it.
+			err = u.ImageProducer.SendImageDeleted(ctx, tx, &dto.ImageDeletedEvent{ID: -user.ID, URL: previousAvatar})
+			if err != nil {
+				return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+			}
+			return nil
+		})
+	} else {
+		err = u.UserRepository.Update(ctx, u.DB, &user)
+	}
 	if err != nil {
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 	}
@@ -691,6 +753,11 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 
 	res := dto.UserResponse{}
 	converter.EntityUserToDtoUserResponse(user, &res)
+
+	err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+	if err != nil {
+		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+	}
 
 	return res, nil
 }
@@ -702,27 +769,24 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
-	userID, tokenVersion, err := u.parseAccessToken(ctx, req.Token)
+	userID, tokenVersion, tokenExpiry, err := u.parseAccessToken(ctx, req.Token)
 	if err != nil {
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
 	userAuth := dto.UserAuth{}
-	cachedUserAuth, err := u.UserCache.Get(ctx, userID)
-	if err == nil && cachedUserAuth != nil {
-		userAuth = *cachedUserAuth
-	} else {
-		user := entity.User{}
-		err = u.UserRepository.FindByID(ctx, u.DB, &user, userID)
-		if err != nil {
-			return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
-		}
-
-		converter.EntityUserToDtoUserAuth(user, &userAuth)
-
-		err = u.UserCache.Set(ctx, &userAuth)
-		logkit.LogIfErr(err)
+	_, cacheErr := u.UserCache.Get(ctx, userID)
+	if cacheErr != nil {
+		err := errors.New("authorization cache unavailable")
+		err = errkit.SetCode(err, http.StatusServiceUnavailable)
+		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
+	user := entity.User{}
+	err = u.UserRepository.FindByID(ctx, u.DB, &user, userID)
+	if err != nil {
+		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
+	}
+	converter.EntityUserToDtoUserAuth(user, &userAuth)
 
 	if userAuth.DeletedAt.Valid {
 		err := errors.New("user is deleted")
@@ -735,7 +799,67 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
+	if u.Config.GetAuthEnforceEmailVerification() && !user.IsEmailVerified() {
+		err := errors.New("email is not verified")
+		err = errkit.SetMessage(errkit.SetCode(err, http.StatusForbidden), "email is not verified")
+		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
+	}
+	cached := userAuth
+	if err := u.UserCache.Set(ctx, &cached); err != nil {
+		err = errkit.SetCode(err, http.StatusServiceUnavailable)
+		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
+	}
+	userAuth.ExpiresAt = tokenExpiry
 	return userAuth, nil
+}
+
+func (u *UserUsecaseImpl) ResendVerification(ctx context.Context, req dto.ResendVerificationRequest) error {
+	const site = "userusecase.(*UserUsecaseImpl).ResendVerification"
+	if err := validatorkit.Validate.Struct(&req); err != nil {
+		return errkit.AddFuncName(errkit.SetCode(err, http.StatusBadRequest), site)
+	}
+	if !u.Config.GetKafkaProducerEnabled() {
+		return errkit.AddFuncName(errkit.SetCode(errors.New("email delivery disabled"), http.StatusServiceUnavailable), site)
+	}
+	err := u.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var user entity.User
+		err := u.UserRepository.FindByEmailForUpdate(ctx, tx, &user, req.Email)
+		if err != nil {
+			if errkit.GetHTTPError(err).HTTPCode == http.StatusNotFound {
+				return nil
+			}
+			return errkit.AddFuncName(err, site)
+		}
+		now := time.Now()
+		if user.IsEmailVerified() || (user.VerificationSentAt != nil && user.VerificationSentAt.After(now.Add(-time.Minute))) {
+			return nil
+		}
+		user.VerificationSentAt = &now
+		user.UpdateFields = []string{column.VerificationSentAt.Str()}
+		// The reason we reuse a valid link is because an anonymous caller could repeatedly invalidate the recipient's email.
+		if user.VerificationToken == "" || user.VerificationTokenExpiresAt == nil || !user.VerificationTokenExpiresAt.After(now) {
+			token, err := generateVerificationToken()
+			if err != nil {
+				return errkit.AddFuncName(err, site)
+			}
+			expires := now.Add(verificationTokenTTL)
+			user.VerificationToken = token
+			user.VerificationTokenExpiresAt = &expires
+			user.UpdateFields = append(user.UpdateFields, column.VerificationToken.Str(), column.VerificationTokenExpiresAt.Str())
+		}
+		if err := u.UserRepository.Update(ctx, tx, &user); err != nil {
+			return errkit.AddFuncName(err, site)
+		}
+		event := dto.EmailVerificationEvent{UserID: user.ID, Email: user.Email, Name: user.Name, Token: user.VerificationToken}
+		if err := u.EmailProducer.SendVerificationEmail(ctx, tx, &event); err != nil {
+			return errkit.AddFuncName(err, site)
+		}
+		return nil
+	})
+	if err != nil {
+		return errkit.AddFuncName(err, site)
+	}
+	return nil
 }
 
 func (u *UserUsecaseImpl) VerifyEmail(ctx context.Context, req dto.VerifyEmailRequest) error {
@@ -763,6 +887,8 @@ func (u *UserUsecaseImpl) VerifyEmail(ctx context.Context, req dto.VerifyEmailRe
 
 	now := time.Now()
 	user.EmailVerifiedAt = &now
+	user.ExpectedVerificationToken = &req.Token
+	user.UpdateFields = []string{column.EmailVerifiedAt.Str()}
 	err = u.UserRepository.Update(ctx, u.DB, &user)
 	if err != nil {
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).VerifyEmail")

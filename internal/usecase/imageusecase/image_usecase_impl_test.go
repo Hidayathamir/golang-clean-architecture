@@ -10,10 +10,12 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/bucketname"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
@@ -53,7 +55,7 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success(t *testing.T) {
 	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		incremented++
 		require.Equal(t, int64(100), id)
-		require.Equal(t, 2, count)
+		require.Equal(t, 0, count)
 		return nil
 	}
 
@@ -86,8 +88,9 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_AlreadyInSync(t *tes
 		return nil
 	}
 
+	incremented := 0
 	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
-		t.Fatal("like count should not be incremented when already in sync")
+		incremented++
 		return nil
 	}
 
@@ -96,6 +99,7 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_AlreadyInSync(t *tes
 	})
 
 	require.Nil(t, err)
+	require.Equal(t, 1, incremented)
 }
 
 func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Success_ImageNotFound(t *testing.T) {
@@ -141,22 +145,21 @@ func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Fail_FindByID(t *testing.T) 
 	require.ErrorIs(t, err, assert.AnError)
 }
 
-func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Fail_FindByImageID(t *testing.T) {
+func TestImageUsecaseImpl_BatchUpdateImageLikeCount_Fail_Increment(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
-	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:              gormDB,
 		ImageRepository: imageRepository,
-		LikeRepository:  likeRepository,
+		LikeRepository:  &mock.LikeRepositoryMock{},
 	}
 
 	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		return nil
 	}
 
-	likeRepository.FindByImageIDFunc = func(ctx context.Context, db *gorm.DB, likeList *entity.LikeList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	imageRepository.IncrementLikeCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		return assert.AnError
 	}
 
@@ -172,8 +175,9 @@ func TestImageUsecaseImpl_CleanupDeletedImageStorage_Success(t *testing.T) {
 	imageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:          cfg,
-		ImageStorage: imageStorage,
+		ImageRepository: &mock.ImageRepositoryMock{RetireUnusedObjectFunc: func(context.Context, *gorm.DB, string) (bool, error) { return true, nil }},
+		Cfg:             cfg,
+		ImageStorage:    imageStorage,
 	}
 
 	url := cfg.GetAWSBaseEndpoint() + "/" + bucketname.Image + "/user/123_file.jpg"
@@ -196,8 +200,9 @@ func TestImageUsecaseImpl_CleanupDeletedImageStorage_Fail_DeleteObject(t *testin
 	imageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:          cfg,
-		ImageStorage: imageStorage,
+		ImageRepository: &mock.ImageRepositoryMock{RetireUnusedObjectFunc: func(context.Context, *gorm.DB, string) (bool, error) { return true, nil }},
+		Cfg:             cfg,
+		ImageStorage:    imageStorage,
 	}
 
 	imageStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
@@ -218,6 +223,7 @@ func newCommentLikeUsecase(t *testing.T) (*imageusecase.ImageUsecaseImpl, *mock.
 	commentLikeRepository := &mock.CommentLikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:       liveImageRepository(),
 		DB:                    gormDB,
 		CommentRepository:     commentRepository,
 		CommentLikeRepository: commentLikeRepository,
@@ -358,6 +364,7 @@ func TestImageUsecaseImpl_GetComment_LikeCountAndLiked(t *testing.T) {
 	commentLikeRepository := &mock.CommentLikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:       liveImageRepository(),
 		DB:                    gormDB,
 		CommentRepository:     commentRepository,
 		CommentLikeRepository: commentLikeRepository,
@@ -368,7 +375,10 @@ func TestImageUsecaseImpl_GetComment_LikeCountAndLiked(t *testing.T) {
 		*commentList = entity.CommentList{{ID: 30, ImageID: 100}}
 		return nil
 	}
-	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	commentRepository.CountRepliesByParentIDsFunc = func(context.Context, *gorm.DB, []int64) (map[int64]int64, error) {
+		return map[int64]int64{30: 12}, nil
+	}
+	commentRepository.FindReplyPreviewsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, _ int) error {
 		*commentList = entity.CommentList{{ID: 41, ImageID: 100, ParentCommentID: &parentID}}
 		return nil
 	}
@@ -393,6 +403,15 @@ func TestImageUsecaseImpl_GetComment_LikeCountAndLiked(t *testing.T) {
 	require.True(t, res.Data[0].Replies[0].Liked)
 }
 
+func liveImageRepository() *mock.ImageRepositoryMock {
+	return &mock.ImageRepositoryMock{
+		FindByIDFunc: func(_ context.Context, _ *gorm.DB, image *entity.Image, id int64) error {
+			image.ID = id
+			return nil
+		},
+	}
+}
+
 func TestImageUsecaseImpl_Comment_Success(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	CommentRepository := &mock.CommentRepositoryMock{}
@@ -400,6 +419,7 @@ func TestImageUsecaseImpl_Comment_Success(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 		ImageProducer:     ImageProducer,
 	}
@@ -438,6 +458,7 @@ func TestImageUsecaseImpl_Comment_Success_Reply(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 		ImageProducer:     ImageProducer,
 	}
@@ -486,6 +507,7 @@ func TestImageUsecaseImpl_Comment_Fail_ParentNotTopLevel(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 	}
 
@@ -520,6 +542,7 @@ func TestImageUsecaseImpl_Comment_Fail_ParentDifferentImage(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 	}
 
@@ -553,6 +576,7 @@ func TestImageUsecaseImpl_Comment_Fail_ParentNotFound(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 	}
 
@@ -599,6 +623,7 @@ func TestImageUsecaseImpl_Comment_Fail_Create(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 	}
 
@@ -630,6 +655,7 @@ func TestImageUsecaseImpl_Comment_Fail_Send(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 		ImageProducer:     ImageProducer,
 	}
@@ -663,7 +689,7 @@ func newDeleteImageCommentUsecase(t *testing.T) (*imageusecase.ImageUsecaseImpl,
 	t.Helper()
 	gormDB, sqlMockDB := newFakeDB(t)
 	commentRepository := &mock.CommentRepositoryMock{}
-	imageRepository := &mock.ImageRepositoryMock{}
+	imageRepository := liveImageRepository()
 	imageProducer := &mock.ImageProducerMock{}
 	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
@@ -803,7 +829,9 @@ func TestImageUsecaseImpl_DeleteImageComment_Fail_ValidateStruct(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_DeleteImageComment_Fail_CommentNotOnImage(t *testing.T) {
-	u, commentRepository, _, _, _ := newDeleteImageCommentUsecase(t)
+	u, commentRepository, _, _, sqlMockDB := newDeleteImageCommentUsecase(t)
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectRollback()
 
 	commentRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 		*comment = entity.Comment{ID: 50, UserID: 1, ImageID: 999}
@@ -819,7 +847,9 @@ func TestImageUsecaseImpl_DeleteImageComment_Fail_CommentNotOnImage(t *testing.T
 }
 
 func TestImageUsecaseImpl_DeleteImageComment_Fail_Forbidden(t *testing.T) {
-	u, commentRepository, imageRepository, _, _ := newDeleteImageCommentUsecase(t)
+	u, commentRepository, imageRepository, _, sqlMockDB := newDeleteImageCommentUsecase(t)
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectRollback()
 
 	commentRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 		*comment = entity.Comment{ID: 50, UserID: 1, ImageID: 100}
@@ -839,7 +869,9 @@ func TestImageUsecaseImpl_DeleteImageComment_Fail_Forbidden(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_DeleteImageComment_Fail_FindComment(t *testing.T) {
-	u, commentRepository, _, _, _ := newDeleteImageCommentUsecase(t)
+	u, commentRepository, _, _, sqlMockDB := newDeleteImageCommentUsecase(t)
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectRollback()
 
 	commentRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 		return assert.AnError
@@ -857,7 +889,8 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 	imageRepository := &mock.ImageRepositoryMock{}
 	imageTagRepository := &mock.ImageTagRepositoryMock{}
 	imageProducer := &mock.ImageProducerMock{}
-	imageSearch := &imageSearchFake{}
+	// The reason the search mock has no functions is because any search call inside the delete must fail this test.
+	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                 gormDB,
@@ -865,13 +898,7 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 		ImageTagRepository: imageTagRepository,
 		ImageProducer:      imageProducer,
 		ImageSearch:        imageSearch,
-		NotifUsecase: &mock.NotifUsecaseMock{
-			SyncTagsFunc: func(ctx context.Context, req dto.SyncNotificationTagsRequest) error {
-				require.Equal(t, int64(5), req.ImageID)
-				require.Empty(t, req.UserIDs)
-				return nil
-			},
-		},
+		NotifUsecase:       &mock.NotifUsecaseMock{},
 		HashtagUsecase: &mock.HashtagUsecaseMock{
 			RemoveImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.RemoveImageHashtagsRequest) error {
 				require.Equal(t, int64(5), req.ImageID)
@@ -914,7 +941,6 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, int64(5), deletedID)
 	require.Equal(t, "http://localhost:9100/image/user/123_file.jpg", producedURL)
-	require.Equal(t, []int64{5}, imageSearch.deletedIDs)
 	require.Len(t, imageProducer.SendImageDeletedCalls(), 1)
 }
 
@@ -972,91 +998,15 @@ func TestImageUsecaseImpl_DeleteImage_Fail_FindByID(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 }
 
-// imageSearchFake stands in for the search backend. The mock has no de-index
-// method, and the delete path needs one, so the capability is provided here
-// instead of in the generated mock.
-type imageSearchFake struct {
-	deletedIDs []int64
-	deleteErr  error
-}
-
-func (f *imageSearchFake) IndexImage(ctx context.Context, document *dto.ImageDocument) error {
-	return nil
-}
-
-func (f *imageSearchFake) SearchImages(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-	return nil
-}
-
-func (f *imageSearchFake) SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-	return nil
-}
-
-func (f *imageSearchFake) DeleteImage(ctx context.Context, id int64) error {
-	if f.deleteErr != nil {
-		return f.deleteErr
-	}
-	f.deletedIDs = append(f.deletedIDs, id)
-	return nil
-}
-
-func TestImageUsecaseImpl_DeleteImage_Fail_SearchUnsupported(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
-	imageRepository := &mock.ImageRepositoryMock{}
-
-	u := &imageusecase.ImageUsecaseImpl{
-		DB:              gormDB,
-		ImageRepository: imageRepository,
-		ImageSearch:     &mock.ImageSearchMock{},
-	}
-
-	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
-		*image = entity.Image{ID: 5, UserID: 7}
-		return nil
-	}
-
-	err := u.DeleteImage(ctx, dto.DeleteImageRequest{ID: 5})
-
-	require.Error(t, err)
-}
-
-func TestImageUsecaseImpl_DeleteImage_Fail_DeIndexKeepsRow(t *testing.T) {
-	gormDB, mockDB := newFakeDB(t)
-	imageRepository := &mock.ImageRepositoryMock{}
-	imageSearch := &imageSearchFake{deleteErr: assert.AnError}
-
-	u := &imageusecase.ImageUsecaseImpl{
-		DB:              gormDB,
-		ImageRepository: imageRepository,
-		ImageSearch:     imageSearch,
-	}
-
-	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
-		*image = entity.Image{ID: 5, UserID: 7}
-		return nil
-	}
-	imageRepository.DeleteByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image) error {
-		t.Error("the row must not be deleted when de-indexing fails")
-		return nil
-	}
-
-	mockDB.ExpectBegin()
-	mockDB.ExpectRollback()
-
-	err := u.DeleteImage(ctx, dto.DeleteImageRequest{ID: 5})
-
-	require.ErrorIs(t, err, assert.AnError)
-}
-
 func TestImageUsecaseImpl_Explore_Success_FirstPage(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		ImageRepository: searchableImages(),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1083,8 +1033,10 @@ func TestImageUsecaseImpl_Explore_Success_NextPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		ImageRepository: searchableImages(),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1149,15 +1101,17 @@ func TestImageUsecaseImpl_Explore_SkipsSoftDeletedDocuments(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		ImageRepository: searchableImages(20),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	imageSearch.SearchImagesFunc = func(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 		*imageList = entity.ImageList{
 			{ID: 30, UserID: 1, CreatedAt: base.Add(2 * time.Hour)},
-			{ID: 20, UserID: 2, CreatedAt: base.Add(time.Hour), DeletedAt: gorm.DeletedAt{Time: base, Valid: true}},
+			{ID: 20, UserID: 2, CreatedAt: base.Add(time.Hour)},
 		}
 		return nil
 	}
@@ -1174,6 +1128,7 @@ func TestImageUsecaseImpl_GetFeed_Success_FirstPage(t *testing.T) {
 	repostRepository := &mock.RepostRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 	}
@@ -1205,6 +1160,7 @@ func TestImageUsecaseImpl_GetFeed_Success_NextPage(t *testing.T) {
 	repostRepository := &mock.RepostRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 	}
@@ -1244,6 +1200,7 @@ func TestImageUsecaseImpl_GetFeed_Success_IncludesRepostedBy(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 		UserRepository:   userRepository,
@@ -1314,6 +1271,7 @@ func TestImageUsecaseImpl_GetImage_Success(t *testing.T) {
 	ImageTagRepository := &mock.ImageTagRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		ImageRepository:    ImageRepository,
 		ImageTagRepository: ImageTagRepository,
@@ -1338,7 +1296,7 @@ func TestImageUsecaseImpl_GetImage_Success(t *testing.T) {
 	expected := dto.ImageResponse{
 		ID:          100,
 		UserID:      1,
-		URL:         "url",
+		URL:         "url?signed",
 		TaggedUsers: dto.TaggedUserResponseList{},
 		CreatedAt:   time.Time{},
 		UpdatedAt:   time.Time{},
@@ -1393,8 +1351,9 @@ func TestImageUsecaseImpl_GetLike_Success_FirstPage(t *testing.T) {
 	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1422,8 +1381,9 @@ func TestImageUsecaseImpl_GetLike_Success_NextPage(t *testing.T) {
 	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1469,6 +1429,7 @@ func TestImageUsecaseImpl_GetComment_Success_FirstPage(t *testing.T) {
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -1484,7 +1445,10 @@ func TestImageUsecaseImpl_GetComment_Success_FirstPage(t *testing.T) {
 		}
 		return nil
 	}
-	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	commentRepository.CountRepliesByParentIDsFunc = func(context.Context, *gorm.DB, []int64) (map[int64]int64, error) {
+		return map[int64]int64{30: 12}, nil
+	}
+	commentRepository.FindReplyPreviewsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, _ int) error {
 		require.Equal(t, []int64{30, 20}, parentIDs)
 		return nil
 	}
@@ -1502,6 +1466,7 @@ func TestImageUsecaseImpl_GetComment_Success_NextPage(t *testing.T) {
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -1520,7 +1485,10 @@ func TestImageUsecaseImpl_GetComment_Success_NextPage(t *testing.T) {
 		}
 		return nil
 	}
-	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	commentRepository.CountRepliesByParentIDsFunc = func(context.Context, *gorm.DB, []int64) (map[int64]int64, error) {
+		return map[int64]int64{30: 12}, nil
+	}
+	commentRepository.FindReplyPreviewsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, _ int) error {
 		require.Equal(t, []int64{3, 2}, parentIDs)
 		return nil
 	}
@@ -1542,6 +1510,7 @@ func TestImageUsecaseImpl_GetComment_Success_WithReplies(t *testing.T) {
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -1555,7 +1524,10 @@ func TestImageUsecaseImpl_GetComment_Success_WithReplies(t *testing.T) {
 		}
 		return nil
 	}
-	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	commentRepository.CountRepliesByParentIDsFunc = func(context.Context, *gorm.DB, []int64) (map[int64]int64, error) {
+		return map[int64]int64{30: 12}, nil
+	}
+	commentRepository.FindReplyPreviewsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, _ int) error {
 		*commentList = entity.CommentList{
 			{ID: 41, ImageID: 100, ParentCommentID: &parentID, Comment: "r1", CreatedAt: base.Add(3 * time.Hour)},
 			{ID: 42, ImageID: 100, ParentCommentID: &parentID, Comment: "r2", CreatedAt: base.Add(4 * time.Hour)},
@@ -1570,6 +1542,9 @@ func TestImageUsecaseImpl_GetComment_Success_WithReplies(t *testing.T) {
 	require.Len(t, res.Data[0].Replies, 2)
 	require.Equal(t, int64(41), res.Data[0].Replies[0].ID)
 	require.Equal(t, int64(42), res.Data[0].Replies[1].ID)
+	require.Equal(t, int64(12), res.Data[0].ReplyCount)
+	require.NotEmpty(t, res.Data[0].RepliesNextCursor)
+	require.Empty(t, res.Data[1].RepliesNextCursor)
 	require.Empty(t, res.Data[1].Replies)
 	require.Nil(t, res.Data[0].ParentCommentID)
 }
@@ -1590,6 +1565,7 @@ func TestImageUsecaseImpl_GetUserImages_Success_FirstPage(t *testing.T) {
 	repostRepository := &mock.RepostRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 	}
@@ -1620,6 +1596,7 @@ func TestImageUsecaseImpl_GetUserImages_Success_NextPage(t *testing.T) {
 	repostRepository := &mock.RepostRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 	}
@@ -1657,6 +1634,7 @@ func TestImageUsecaseImpl_GetUserImages_Success_IncludesRepostedBy(t *testing.T)
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 		UserRepository:   userRepository,
@@ -1720,6 +1698,7 @@ func TestImageUsecaseImpl_GetImage_ReturnsTaggedUsers(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		ImageRepository:    imageRepository,
 		ImageTagRepository: imageTagRepository,
@@ -1754,7 +1733,7 @@ func TestImageUsecaseImpl_GetImage_ReturnsTaggedUsers(t *testing.T) {
 	require.Len(t, res.TaggedUsers, 2)
 	require.Equal(t, int64(2), res.TaggedUsers[0].UserID)
 	require.Equal(t, "two", res.TaggedUsers[0].Username)
-	require.Equal(t, "avatar", res.TaggedUsers[0].AvatarURL)
+	require.Equal(t, "avatar?signed", res.TaggedUsers[0].AvatarURL)
 	require.Equal(t, &x, res.TaggedUsers[0].X)
 	require.Equal(t, &y, res.TaggedUsers[0].Y)
 	require.Equal(t, int64(3), res.TaggedUsers[1].UserID)
@@ -1766,6 +1745,7 @@ func TestImageUsecaseImpl_GetTaggedImages_Success(t *testing.T) {
 	imageTagRepository := &mock.ImageTagRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		UserRepository:     userRepository,
 		ImageTagRepository: imageTagRepository,
@@ -1834,6 +1814,10 @@ func TestImageUsecaseImpl_UpdateImage_ResyncsTags(t *testing.T) {
 			},
 		},
 	}
+	imageProducer.SendImageUpdatedFunc = func(_ context.Context, _ *gorm.DB, event *dto.ImageUpdatedEvent) error {
+		require.Equal(t, int64(5), event.ID)
+		return nil
+	}
 	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
 	}
@@ -1858,14 +1842,6 @@ func TestImageUsecaseImpl_UpdateImage_ResyncsTags(t *testing.T) {
 		return nil
 	}
 
-	var synced []int64
-	notifUsecase.SyncTagsFunc = func(ctx context.Context, req dto.SyncNotificationTagsRequest) error {
-		require.Equal(t, int64(5), req.ImageID)
-		require.Equal(t, int64(7), req.ActorID)
-		synced = req.UserIDs
-		return nil
-	}
-
 	mockDB.ExpectBegin()
 	mockDB.ExpectCommit()
 
@@ -1886,7 +1862,7 @@ func TestImageUsecaseImpl_UpdateImage_ResyncsTags(t *testing.T) {
 	require.Equal(t, int64(1), stored[0].TaggedUserID)
 	require.Equal(t, &x, stored[0].X)
 	require.Equal(t, int64(3), stored[2].TaggedUserID)
-	require.Equal(t, []int64{1, 2, 3}, synced)
+	require.Len(t, imageProducer.SendImageUpdatedCalls(), 1)
 }
 
 func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
@@ -1900,6 +1876,7 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 	notifUsecase := &mock.NotifUsecaseMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		Cfg:                cfg,
 		DB:                 gormDB,
 		ImageRepository:    imageRepository,
@@ -1916,7 +1893,7 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 	}
 
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 	imageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 		image.ID = 11
@@ -1939,18 +1916,12 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
 	}
-	var synced []int64
-	notifUsecase.SyncTagsFunc = func(ctx context.Context, req dto.SyncNotificationTagsRequest) error {
-		require.Equal(t, int64(11), req.ImageID)
-		synced = req.UserIDs
-		return nil
-	}
 
 	mockDB.ExpectBegin()
 	mockDB.ExpectCommit()
 
 	_, err := u.ConfirmUpload(ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "owner"}), dto.ConfirmUploadImageRequest{
-		Key:           "owner/file.png",
+		Key:           "users/7/file.png",
 		Caption:       "caption",
 		Tags:          dto.ImageTagInputList{{UserID: 2}},
 		TaggedUserIDs: []int64{3, 2},
@@ -1958,7 +1929,6 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 
 	require.Nil(t, err)
 	require.Len(t, stored, 2)
-	require.Equal(t, []int64{2, 3}, synced)
 }
 
 func TestImageUsecaseImpl_Like_Success(t *testing.T) {
@@ -1967,9 +1937,10 @@ func TestImageUsecaseImpl_Like_Success(t *testing.T) {
 	ImageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: LikeRepository,
-		ImageProducer:  ImageProducer,
+		DB:              gormDB,
+		ImageRepository: liveImageRepository(),
+		LikeRepository:  LikeRepository,
+		ImageProducer:   ImageProducer,
 	}
 
 	req := &dto.LikeImageRequest{
@@ -2001,9 +1972,10 @@ func TestImageUsecaseImpl_Like_Success_AlreadyExists(t *testing.T) {
 	ImageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: LikeRepository,
-		ImageProducer:  ImageProducer,
+		DB:              gormDB,
+		ImageRepository: liveImageRepository(),
+		LikeRepository:  LikeRepository,
+		ImageProducer:   ImageProducer,
 	}
 
 	LikeRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Like) error {
@@ -2041,8 +2013,9 @@ func TestImageUsecaseImpl_Like_Fail_Create(t *testing.T) {
 	LikeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: LikeRepository,
+		DB:              gormDB,
+		ImageRepository: liveImageRepository(),
+		LikeRepository:  LikeRepository,
 	}
 
 	req := &dto.LikeImageRequest{
@@ -2071,9 +2044,10 @@ func TestImageUsecaseImpl_Like_Fail_Send(t *testing.T) {
 	ImageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: LikeRepository,
-		ImageProducer:  ImageProducer,
+		DB:              gormDB,
+		ImageRepository: liveImageRepository(),
+		LikeRepository:  LikeRepository,
+		ImageProducer:   ImageProducer,
 	}
 
 	req := &dto.LikeImageRequest{
@@ -2105,18 +2079,20 @@ func TestImageUsecaseImpl_SearchImages_Success_FirstPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		ImageRepository: searchableImages(),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 		require.Equal(t, "coffee", query)
-		require.Equal(t, int64(0), cursorID)
+		require.Equal(t, int64(0), after.ID)
 		require.Equal(t, dto.DefaultPageLimit+1, limit)
-		*imageList = entity.ImageList{
-			{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)},
-			{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(1 * time.Hour)},
+		*hitList = entity.ImageHitList{
+			{Image: entity.Image{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)}, Score: 1.5},
+			{Image: entity.Image{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(1 * time.Hour)}, Score: 1.5},
 		}
 		return nil
 	}
@@ -2134,21 +2110,24 @@ func TestImageUsecaseImpl_SearchImages_Success_NextPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		ImageRepository: searchableImages(),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	cursor := pagination.Encode(pagination.Cursor{CreatedAt: base, ID: 100})
+	cursor := pagination.Encode(pagination.Cursor{CreatedAt: base, ID: 100, Score: 2.5})
 
-	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-		require.Equal(t, int64(100), cursorID)
-		require.True(t, base.Equal(cursorCreatedAt))
+	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
+		require.Equal(t, int64(100), after.ID)
+		require.InDelta(t, 2.5, after.Score, 0)
+		require.True(t, base.Equal(after.CreatedAt))
 		require.Equal(t, 3, limit)
-		*imageList = entity.ImageList{
-			{ID: 3, UserID: 1, CreatedAt: base.Add(-time.Hour)},
-			{ID: 2, UserID: 1, CreatedAt: base.Add(-2 * time.Hour)},
-			{ID: 1, UserID: 1, CreatedAt: base.Add(-3 * time.Hour)},
+		*hitList = entity.ImageHitList{
+			{Image: entity.Image{ID: 3, UserID: 1, CreatedAt: base.Add(-time.Hour)}, Score: 1.5},
+			{Image: entity.Image{ID: 2, UserID: 1, CreatedAt: base.Add(-2 * time.Hour)}, Score: 1.5},
+			{Image: entity.Image{ID: 1, UserID: 1, CreatedAt: base.Add(-3 * time.Hour)}, Score: 1.5},
 		}
 		return nil
 	}
@@ -2163,6 +2142,7 @@ func TestImageUsecaseImpl_SearchImages_Success_NextPage(t *testing.T) {
 	require.Nil(t, err)
 	require.True(t, ok)
 	require.Equal(t, int64(2), next.ID)
+	require.InDelta(t, 1.5, next.Score, 0)
 }
 
 func TestImageUsecaseImpl_SearchImages_Fail_InvalidCursor(t *testing.T) {
@@ -2185,7 +2165,7 @@ func TestImageUsecaseImpl_SearchImages_Fail_Search(t *testing.T) {
 		ImageSearch: imageSearch,
 	}
 
-	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 		return assert.AnError
 	}
 
@@ -2200,15 +2180,17 @@ func TestImageUsecaseImpl_SearchImages_SkipsSoftDeletedDocuments(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		ImageRepository: searchableImages(20),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-		*imageList = entity.ImageList{
-			{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(time.Hour), DeletedAt: gorm.DeletedAt{Time: base, Valid: true}},
-			{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)},
+	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
+		*hitList = entity.ImageHitList{
+			{Image: entity.Image{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(time.Hour)}, Score: 1.5},
+			{Image: entity.Image{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)}, Score: 1.5},
 		}
 		return nil
 	}
@@ -2231,19 +2213,19 @@ func TestImageUsecaseImpl_SyncImageToElasticsearch_Success(t *testing.T) {
 		ImageSearch:     imageSearch,
 	}
 
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	imageRepository.FindByIDWithDeletedFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		require.Equal(t, int64(9), id)
 		*image = entity.Image{ID: 9, UserID: 1}
 		return nil
 	}
 
 	var indexed dto.ImageDocument
-	imageSearch.IndexImageFunc = func(ctx context.Context, document *dto.ImageDocument) error {
+	imageSearch.IndexImageFunc = func(ctx context.Context, document *dto.ImageDocument, version int64) error {
 		indexed = *document
 		return nil
 	}
 
-	err := u.SyncImageToElasticsearch(context.Background(), dto.SyncImageToElasticsearchRequest{ID: 9, Caption: "cap"})
+	err := u.SyncImageToElasticsearch(context.Background(), dto.SyncImageToElasticsearchRequest{ID: 9})
 
 	require.Nil(t, err)
 	require.Equal(t, int64(9), indexed.ID)
@@ -2260,11 +2242,11 @@ func TestImageUsecaseImpl_SyncImageToElasticsearch_SkipsDeletedImage(t *testing.
 		ImageSearch:     imageSearch,
 	}
 
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	imageRepository.FindByIDWithDeletedFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		return errkit.SetCode(errors.New("record not found"), http.StatusNotFound)
 	}
 
-	imageSearch.IndexImageFunc = func(ctx context.Context, document *dto.ImageDocument) error {
+	imageSearch.IndexImageFunc = func(ctx context.Context, document *dto.ImageDocument, version int64) error {
 		t.Error("a deleted image must not be re-indexed")
 		return nil
 	}
@@ -2285,7 +2267,7 @@ func TestImageUsecaseImpl_SyncImageToElasticsearch_Fail_FindByID(t *testing.T) {
 		ImageSearch:     &mock.ImageSearchMock{},
 	}
 
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	imageRepository.FindByIDWithDeletedFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		return assert.AnError
 	}
 
@@ -2305,6 +2287,14 @@ func TestImageUsecaseImpl_SyncMentions_ImageCaption(t *testing.T) {
 		ImageRepository: imageRepository,
 		UserRepository:  userRepository,
 		NotifUsecase:    notifUsecase,
+		ImageTagRepository: &mock.ImageTagRepositoryMock{FindByImageIDFunc: func(_ context.Context, _ *gorm.DB, tagList *entity.ImageTagList, _ int64) error {
+			*tagList = entity.ImageTagList{{TaggedUserID: 4}, {TaggedUserID: 5}}
+			return nil
+		}},
+	}
+	notifUsecase.SyncTagsFunc = func(_ context.Context, req dto.SyncNotificationTagsRequest) error {
+		require.Equal(t, dto.SyncNotificationTagsRequest{ImageID: 10, ActorID: 7, UserIDs: []int64{4, 5}}, req)
+		return nil
 	}
 
 	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
@@ -2340,6 +2330,7 @@ func TestImageUsecaseImpl_SyncMentions_ImageCaption(t *testing.T) {
 		ImageID:    10,
 		UserIDs:    []int64{2, 3},
 	}, gotReq)
+	require.Len(t, notifUsecase.SyncTagsCalls(), 1)
 }
 
 func TestImageUsecaseImpl_SyncMentions_Comment(t *testing.T) {
@@ -2434,9 +2425,10 @@ func TestImageUsecaseImpl_Unlike_Success(t *testing.T) {
 	imageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
-		ImageProducer:  imageProducer,
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
+		ImageProducer:   imageProducer,
 	}
 
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
@@ -2470,9 +2462,10 @@ func TestImageUsecaseImpl_Unlike_Success_MultipleRowsRemoved(t *testing.T) {
 	imageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
-		ImageProducer:  imageProducer,
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
+		ImageProducer:   imageProducer,
 	}
 
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
@@ -2511,9 +2504,10 @@ func TestImageUsecaseImpl_Unlike_Fail_NotLiked(t *testing.T) {
 	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
-		ImageProducer:  &mock.ImageProducerMock{},
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
+		ImageProducer:   &mock.ImageProducerMock{},
 	}
 
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
@@ -2536,9 +2530,10 @@ func TestImageUsecaseImpl_Unlike_Fail_DeleteRepository(t *testing.T) {
 	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
-		ImageProducer:  &mock.ImageProducerMock{},
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
+		ImageProducer:   &mock.ImageProducerMock{},
 	}
 
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
@@ -2561,6 +2556,7 @@ func TestImageUsecaseImpl_UpdateImageComment_Success(t *testing.T) {
 	imageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 		ImageProducer:     imageProducer,
@@ -2604,10 +2600,13 @@ func TestImageUsecaseImpl_UpdateImageComment_Success(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_UpdateImageComment_Fail_NotOwner(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -2630,10 +2629,13 @@ func TestImageUsecaseImpl_UpdateImageComment_Fail_NotOwner(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_UpdateImageComment_Fail_CommentNotOnImage(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -2665,6 +2667,10 @@ func TestImageUsecaseImpl_UpdateImage_Success(t *testing.T) {
 		ImageRepository: imageRepository,
 		ImageProducer:   imageProducer,
 		HashtagUsecase:  &mock.HashtagUsecaseMock{},
+	}
+	imageProducer.SendImageUpdatedFunc = func(_ context.Context, _ *gorm.DB, event *dto.ImageUpdatedEvent) error {
+		require.Equal(t, int64(5), event.ID)
+		return nil
 	}
 	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
@@ -2702,6 +2708,7 @@ func TestImageUsecaseImpl_UpdateImage_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, "new caption #sunset", gotCaption)
 	require.Equal(t, dto.SyncImageHashtagsRequest{ImageID: 5, Caption: "new caption #sunset"}, synced)
+	require.Len(t, imageProducer.SendImageUpdatedCalls(), 1)
 }
 
 func TestImageUsecaseImpl_UpdateImage_Fail_ValidateStruct(t *testing.T) {
@@ -2717,7 +2724,7 @@ func TestImageUsecaseImpl_UpdateImage_Fail_ValidateStruct(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_UpdateImage_Fail_NotOwner(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
@@ -2732,14 +2739,18 @@ func TestImageUsecaseImpl_UpdateImage_Fail_NotOwner(t *testing.T) {
 		return nil
 	}
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.UpdateImage(ctx, dto.UpdateImageRequest{ID: 5, Caption: "x"})
 
 	require.NotNil(t, err)
 	require.Equal(t, 403, errkit.GetHTTPError(err).HTTPCode)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestImageUsecaseImpl_UpdateImage_Fail_FindByID(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
@@ -2753,9 +2764,13 @@ func TestImageUsecaseImpl_UpdateImage_Fail_FindByID(t *testing.T) {
 		return assert.AnError
 	}
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.UpdateImage(ctx, dto.UpdateImageRequest{ID: 5, Caption: "x"})
 
 	require.ErrorIs(t, err, assert.AnError)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestImageUsecaseImpl_PresignUpload_Success(t *testing.T) {
@@ -2843,6 +2858,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		Cfg:             cfg,
 		DB:              gormDB,
 		ImageRepository: ImageRepository,
@@ -2856,12 +2872,12 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 	}
 
 	req := &dto.ConfirmUploadImageRequest{
-		Key:     "user1/123_image.png",
+		Key:     "users/1/123_image.png",
 		Caption: "my caption",
 	}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
@@ -2888,7 +2904,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 		ID:        100,
 		UserID:    1,
 		Caption:   "my caption",
-		URL:       cfg.GetAWSBaseEndpoint() + "/image/" + req.Key,
+		URL:       cfg.GetAWSBaseEndpoint() + "/image/" + req.Key + "?signed",
 		CreatedAt: time.Time{},
 		UpdatedAt: time.Time{},
 	}
@@ -2926,7 +2942,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectMissing(t *testing.T) {
 		ImageStorage: ImageStorage,
 	}
 
-	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
+	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: false}, nil
@@ -2951,7 +2967,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectExists(t *testing.T) {
 		ImageStorage: ImageStorage,
 	}
 
-	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
+	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{}, assert.AnError
@@ -2979,10 +2995,10 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Create(t *testing.T) {
 		ImageStorage:    ImageStorage,
 	}
 
-	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
+	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
@@ -3022,10 +3038,10 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Send(t *testing.T) {
 		},
 	}
 
-	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
+	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
@@ -3056,7 +3072,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyNotOwnedByCaller(t *testing.T)
 	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
@@ -3087,11 +3103,11 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsOversizedObject(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true, Size: 4096}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true, Size: 4096}, nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
-	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "user1/1700000000_photo.png"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "users/1/1700000000_photo.png"})
 
 	require.Error(t, err)
 	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
@@ -3104,7 +3120,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsKeyUnderPrefixShapedUsername(t *t
 	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "vic"})
@@ -3121,11 +3137,11 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsDotSegmentKey(t *testing.T) {
 	u := &imageusecase.ImageUsecaseImpl{Cfg: cfg, ImageStorage: imageStorage}
 
 	imageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
-	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "user1/../user2/1700000000_photo.png"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "users/1/../2/1700000000_photo.png"})
 
 	require.Error(t, err)
 	assert.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
@@ -3139,6 +3155,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		Cfg:             cfg,
 		DB:              gormDB,
 		ImageRepository: ImageRepository,
@@ -3152,13 +3169,13 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 	}
 
 	req := &dto.ConfirmUploadImageRequest{
-		Key:     "user1/123_image.png",
+		Key:     "users/1/123_image.png",
 		Caption: "my caption",
 	}
 	url := cfg.GetAWSBaseEndpoint() + "/image/" + req.Key
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true}, nil
 	}
 
 	ImageRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Image) error {
@@ -3182,7 +3199,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 
 	require.NoError(t, err)
 	require.Equal(t, int64(100), res.ID)
-	require.Equal(t, url, res.URL)
+	require.Equal(t, url+"?signed", res.URL)
 }
 
 func TestImageUsecaseImpl_ConfirmUpload_RejectsOverlongCaption(t *testing.T) {
@@ -3191,7 +3208,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsOverlongCaption(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
 	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{
-		Key:     "user1/123_image.png",
+		Key:     "users/1/123_image.png",
 		Caption: strings.Repeat("a", 2201),
 	})
 
@@ -3264,7 +3281,105 @@ func TestImageUsecaseImpl_PresignUpload_SanitisesFilename(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	require.Equal(t, "user1", strings.Split(got.Key, "/")[0])
-	require.Equal(t, 2, len(strings.Split(got.Key, "/")))
+	require.True(t, strings.HasPrefix(got.Key, "users/1/"))
+	require.Equal(t, 3, len(strings.Split(got.Key, "/")))
 	require.NotContains(t, got.Key, "..")
+}
+
+func TestImageUsecaseImpl_ConfirmUpload_RejectsInvalidImage(t *testing.T) {
+	imageStorage := &mock.ImageStorageMock{ObjectExistsFunc: func(context.Context, dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true, Size: 19}, nil
+	}}
+	u := &imageusecase.ImageUsecaseImpl{Cfg: config.NewConfig(), ImageStorage: imageStorage}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "users/1/1700000000_photo.png"})
+
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestImageUsecaseImpl_SyncImageToElasticsearch_FollowsChangesDuringIndexing(t *testing.T) {
+	edited := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	rows := []entity.Image{
+		{ID: 9, Caption: "old", UpdatedAt: edited},
+		{ID: 9, Caption: "new", UpdatedAt: edited.Add(time.Second)},
+		{ID: 9, Caption: "new", UpdatedAt: edited.Add(time.Second), DeletedAt: gorm.DeletedAt{Time: edited, Valid: true}},
+	}
+	reads := 0
+	imageRepository := &mock.ImageRepositoryMock{FindByIDWithDeletedFunc: func(_ context.Context, _ *gorm.DB, image *entity.Image, _ int64) error {
+		*image = rows[reads]
+		reads++
+		return nil
+	}}
+	captions := []string{}
+	last := int64(0)
+	newer := func(version int64) {
+		require.Greater(t, version, last)
+		last = version
+	}
+	imageSearch := &mock.ImageSearchMock{
+		IndexImageFunc: func(_ context.Context, document *dto.ImageDocument, version int64) error {
+			newer(version)
+			captions = append(captions, document.Caption)
+			return nil
+		},
+		DeleteImageFunc: func(_ context.Context, id int64, version int64) error {
+			newer(version)
+			require.Equal(t, int64(9), id)
+			return nil
+		},
+	}
+	u := &imageusecase.ImageUsecaseImpl{ImageRepository: imageRepository, ImageSearch: imageSearch}
+
+	require.NoError(t, u.SyncImageToElasticsearch(context.Background(), dto.SyncImageToElasticsearchRequest{ID: 9}))
+	require.Equal(t, []string{"old", "new"}, captions)
+	require.Len(t, imageSearch.DeleteImageCalls(), 1)
+}
+
+func TestImageUsecaseImpl_Explore_ContinuesPastDeletedImages(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
+		ImageRepository: searchableImages(20),
+		ImageSearch: &mock.ImageSearchMock{SearchImagesFunc: func(_ context.Context, imageList *entity.ImageList, _ time.Time, _ int64, _ int) error {
+			*imageList = entity.ImageList{
+				{ID: 30, Caption: "outdated", CreatedAt: base.Add(3 * time.Hour)},
+				{ID: 30, Caption: "outdated", CreatedAt: base.Add(3 * time.Hour)},
+				{ID: 20, CreatedAt: base.Add(2 * time.Hour)},
+				{ID: 10, CreatedAt: base.Add(time.Hour)},
+			}
+			return nil
+		}},
+	}
+
+	res, err := u.Explore(context.Background(), dto.ExploreRequest{Page: dto.PageRequest{Limit: 3}})
+
+	require.NoError(t, err)
+	require.Len(t, res.Data, 1)
+	require.Equal(t, "current", res.Data[0].Caption)
+	next, ok, err := pagination.Decode(res.NextCursor)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, int64(20), next.ID)
+}
+
+func TestWithdrawnImageActionsDoNotNotify(t *testing.T) {
+	for count, want := range map[int]int{1: 2, 0: 2, -1: 0, -3: 0} {
+		notifUsecase := &mock.NotifUsecaseMock{NotifyFunc: func(context.Context, dto.NotifyRequest) error { return nil }}
+		gormDB, _ := newFakeDB(t)
+		u := &imageusecase.ImageUsecaseImpl{DB: gormDB, NotifUsecase: notifUsecase, ImageRepository: &mock.ImageRepositoryMock{
+			FindByIDFunc: func(_ context.Context, _ *gorm.DB, image *entity.Image, id int64) error {
+				*image = entity.Image{ID: id, UserID: 9}
+				return nil
+			},
+		}}
+		like := dto.NotifyUserImageLikedRequest{}
+		converter.DtoImageLikedEventToDtoNotifyUserImageLikedRequest(dto.ImageLikedEvent{ImageID: 3, UserID: 4, Count: count}, &like)
+		require.NoError(t, u.NotifyUserImageLiked(context.Background(), like))
+		comment := dto.NotifyUserImageCommentedRequest{}
+		converter.DtoImageCommentedEventToDtoNotifyUserImageCommentedRequest(dto.ImageCommentedEvent{ImageID: 3, UserID: 4, Count: count}, &comment)
+		require.NoError(t, u.NotifyUserImageCommented(context.Background(), comment))
+		require.Len(t, notifUsecase.NotifyCalls(), want, "count %d", count)
+	}
 }

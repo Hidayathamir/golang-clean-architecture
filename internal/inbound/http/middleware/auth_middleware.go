@@ -37,7 +37,6 @@ func NewAuth(userUserCase userusecase.UserUsecase) fiber.Handler {
 		req := dto.VerifyUserRequest{Token: token}
 		userAuth, err := userUserCase.Verify(ctx.UserContext(), req)
 		if err != nil {
-			err = errkit.SetCode(err, http.StatusUnauthorized)
 			return errkit.AddFuncName(err, "middleware.NewAuth")
 		}
 

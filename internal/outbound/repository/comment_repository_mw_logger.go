@@ -112,6 +112,59 @@ func (r *CommentRepositoryMwLogger) FindRepliesByParentIDs(ctx context.Context, 
 	return err
 }
 
+func (r *CommentRepositoryMwLogger) FindReplyPreviews(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, perParent int) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindReplyPreviews(ctx, db, commentList, parentIDs, perParent)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"commentList": commentList,
+		"parentIDs":   parentIDs,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *CommentRepositoryMwLogger) FindReplies(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindReplies(ctx, db, commentList, parentID, cursorCreatedAt, cursorID, limit)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"commentList": commentList,
+		"parentID":    parentID,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *CommentRepositoryMwLogger) CountRepliesByParentIDs(ctx context.Context, db *gorm.DB, parentIDs []int64) (map[int64]int64, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	counts, err := retrykit.DBRetryWithData(ctx, func() (map[int64]int64, error) {
+		return r.Next.CountRepliesByParentIDs(ctx, db, parentIDs)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"parentIDs": parentIDs,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return counts, err
+}
+
 func (r *CommentRepositoryMwLogger) DeleteRepliesByParentID(ctx context.Context, db *gorm.DB, parentCommentID int64) (int64, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

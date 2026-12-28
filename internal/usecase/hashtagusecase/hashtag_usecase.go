@@ -6,6 +6,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"gorm.io/gorm"
 )
 
@@ -24,6 +25,8 @@ type HashtagUsecaseImpl struct {
 	DB  *gorm.DB
 
 	HashtagRepository repository.HashtagRepository
+
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewHashtagUsecase(
@@ -31,11 +34,14 @@ func NewHashtagUsecase(
 	DB *gorm.DB,
 
 	HashtagRepository repository.HashtagRepository,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *HashtagUsecaseImpl {
 	return &HashtagUsecaseImpl{
 		Cfg: Config,
 		DB:  DB,
 
 		HashtagRepository: HashtagRepository,
+
+		MediaUsecase: MediaUsecase,
 	}
 }

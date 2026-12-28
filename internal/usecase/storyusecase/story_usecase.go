@@ -5,8 +5,10 @@ import (
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/storage"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"gorm.io/gorm"
 )
 
@@ -14,7 +16,7 @@ import (
 
 type StoryUsecase interface {
 	Create(ctx context.Context, req dto.CreateStoryRequest) (dto.StoryResponse, error)
-	List(ctx context.Context) (dto.StoriesResponse, error)
+	List(ctx context.Context, req dto.ListStoriesRequest) (dto.StoriesResponse, error)
 	GetByUserID(ctx context.Context, req dto.GetUserStoriesRequest) (dto.UserStoriesResponse, error)
 	MarkSeen(ctx context.Context, req dto.MarkStorySeenRequest) error
 	GetViewers(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error)
@@ -31,7 +33,10 @@ type StoryUsecaseImpl struct {
 	StoryViewRepository repository.StoryViewRepository
 	UserRepository      repository.UserRepository
 
-	StoryStorage storage.StoryStorage
+	StoryStorage  storage.StoryStorage
+	ImageProducer messaging.ImageProducer
+
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewStoryUsecase(
@@ -43,6 +48,8 @@ func NewStoryUsecase(
 	UserRepository repository.UserRepository,
 
 	StoryStorage storage.StoryStorage,
+	ImageProducer messaging.ImageProducer,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *StoryUsecaseImpl {
 	return &StoryUsecaseImpl{
 		Cfg: Config,
@@ -52,6 +59,9 @@ func NewStoryUsecase(
 		StoryViewRepository: StoryViewRepository,
 		UserRepository:      UserRepository,
 
-		StoryStorage: StoryStorage,
+		StoryStorage:  StoryStorage,
+		ImageProducer: ImageProducer,
+
+		MediaUsecase: MediaUsecase,
 	}
 }

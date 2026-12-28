@@ -1,5 +1,5 @@
 // Command checkrules enforces the project rules that can be checked
-// mechanically: codegen freshness (via CI), decorator pattern, and file naming.
+// mechanically: codegen freshness (via make verify), decorator pattern, and file naming.
 //
 // Rules enforced here:
 //   - Decorator pattern (outbound): every outbound interface with a real
@@ -658,6 +658,10 @@ var routeFile *ast.File
 var idempotencyAllowlist = map[string]bool{
 	"ImageUploadedSyncSearch":         true,
 	"ImageUploadedSyncSearchRetry":    true,
+	"ImageUpdatedSyncSearch":          true,
+	"ImageUpdatedSyncSearchRetry":     true,
+	"ImageDeletedSyncSearch":          true,
+	"ImageDeletedSyncSearchRetry":     true,
 	"ImageDeletedCleanupStorage":      true,
 	"ImageDeletedCleanupStorageRetry": true,
 }

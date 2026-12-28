@@ -7,14 +7,28 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
 )
 
+func TestAccountKeyOwnership(t *testing.T) {
+	for _, filename := range []string{"photo.jpg", "a/b", "山田.jpg", strings.Repeat("z", 200)} {
+		key := s3key.Image(123, filename)
+		if !s3key.OwnedBy(key, 123) || s3key.OwnedBy(key, 12) {
+			t.Fatal(key)
+		}
+	}
+	for _, key := range []string{"alice/file", "users/123/..", "users/123/%2F", "users/123/../2/file", "users/0123/file"} {
+		if s3key.OwnedBy(key, 123) {
+			t.Fatal(key)
+		}
+	}
+}
+
 func TestImageBuildsDistinctKeysForRepeatedUploads(t *testing.T) {
-	first := s3key.Image("bob", "photo.jpg")
-	second := s3key.Image("bob", "photo.jpg")
+	first := s3key.Image(42, "photo.jpg")
+	second := s3key.Image(42, "photo.jpg")
 
 	if first == second {
 		t.Fatalf("two presigns produced the same key: %q", first)
 	}
-	if !strings.HasPrefix(first, "bob/") || !strings.HasPrefix(second, "bob/") {
+	if !s3key.OwnedBy(first, 42) || !s3key.OwnedBy(second, 42) || s3key.OwnedBy(first, 4) {
 		t.Fatalf("key is not namespaced by user: %q, %q", first, second)
 	}
 }
@@ -28,8 +42,8 @@ func TestImageKeepsClientFilenameInsideTheUserPrefix(t *testing.T) {
 	}
 
 	for filename, wantSuffix := range cases {
-		key := s3key.Image("bob", filename)
-		if !strings.HasPrefix(key, "bob/") {
+		key := s3key.Image(42, filename)
+		if !strings.HasPrefix(key, "users/42/") || !s3key.OwnedBy(key, 42) {
 			t.Errorf("%q escaped the user prefix: %q", filename, key)
 		}
 		if !strings.HasSuffix(key, wantSuffix) {

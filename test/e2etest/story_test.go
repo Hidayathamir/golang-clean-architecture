@@ -11,10 +11,11 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/inbound/http/response"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/stretchr/testify/require"
 )
 
-var storyImageBytes = []byte("\xff\xd8\xff\xe0story-image-bytes")
+var storyImageBytes = testkit.SampleJPEG()
 
 // createStory runs the real flow: presign through the images endpoint, PUT the
 // bytes to S3, then create the story from the returned key.

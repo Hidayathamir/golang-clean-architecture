@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"testing"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/inbound/http/response"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/stretchr/testify/require"
 )
 
@@ -86,7 +88,7 @@ func uploadImage(t *testing.T, token string) int64 {
 	t.Helper()
 
 	presigned := presignImage(t, token, "test.jpg")
-	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", []byte("dummy image content"))
+	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", testkit.SampleJPEG())
 	return confirmImage(t, token, presigned.Key, "")
 }
 
@@ -99,7 +101,7 @@ func TestUploadImage(t *testing.T) {
 	// Presign, upload bytes directly to S3, then confirm
 	presigned := presignImage(t, token, "test.jpg")
 	require.NotEmpty(t, presigned.URL)
-	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", []byte("dummy image content"))
+	putToPresignedURL(t, presigned.UploadURL, "image/jpeg", testkit.SampleJPEG())
 	imageID := confirmImage(t, token, presigned.Key, "My Caption")
 
 	// Verify database record
@@ -108,6 +110,28 @@ func TestUploadImage(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, "My Caption", image.Caption)
 	require.Equal(t, presigned.URL, image.URL)
+
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/api/images/%d", baseURL, imageID), nil)
+	require.Nil(t, err)
+	req.Header.Set("Authorization", bearerToken(token))
+	res, err := http.DefaultClient.Do(req)
+	require.Nil(t, err)
+	defer requireNil(t, res.Body.Close)
+	respBody := &response.WebResponse[dto.ImageResponse]{}
+	require.Nil(t, json.NewDecoder(res.Body).Decode(respBody))
+
+	for url, want := range map[string]int{respBody.Data.URL: http.StatusOK, presigned.URL: http.StatusForbidden} {
+		read, err := http.Get(url)
+		require.Nil(t, err)
+		data, err := io.ReadAll(read.Body)
+		require.Nil(t, err)
+		require.Nil(t, read.Body.Close())
+		require.Equal(t, want, read.StatusCode)
+		if want == http.StatusOK {
+			require.Equal(t, "image/jpeg", read.Header.Get("Content-Type"))
+			require.Equal(t, testkit.SampleJPEG(), data)
+		}
+	}
 }
 
 func TestLikeImage(t *testing.T) {

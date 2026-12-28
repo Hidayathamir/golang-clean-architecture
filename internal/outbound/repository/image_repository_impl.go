@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -10,21 +11,70 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+func (r *ImageRepositoryImpl) RetireUnusedObject(ctx context.Context, db *gorm.DB, key string) (bool, error) {
+	result := db.WithContext(ctx).Table(table.MediaObject).
+		Where(column.ObjectKey.Eq(key)).Where(column.LiveRefs.Eq(0)).
+		Update(column.Retired.Str(), true)
+	if result.Error != nil {
+		return false, errkit.AddFuncName(result.Error, "repository.(*ImageRepositoryImpl).RetireUnusedObject")
+	}
+	return result.RowsAffected == 1, nil
+}
+
+// retiredUploadAsConflict maps the media reference trigger's rejection of a
+// deleted upload to 409, and returns every other error unchanged.
+func retiredUploadAsConflict(err error) error {
+	var stateErr interface{ SQLState() string }
+	if errors.As(err, &stateErr) && stateErr.SQLState() == "P0001" {
+		err = errkit.SetMessage(err, "upload was already deleted, request a new upload")
+		return errkit.SetCode(err, http.StatusConflict)
+	}
+	return err
+}
 
 func (r *ImageRepositoryImpl) Create(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 	err := db.WithContext(ctx).Create(image).Error
 	if err != nil {
+		err = retiredUploadAsConflict(err)
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).Create")
 	}
 	return nil
 }
 
 func (r *ImageRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
-	err := db.WithContext(ctx).Where(column.ID.Eq(id)).Take(image).Error
+	query := db.WithContext(ctx)
+	// The reason only transactions lock the row is because a check must hold until the write commits, while a plain read must not wait for writers.
+	if _, inTransaction := db.Statement.ConnPool.(gorm.TxCommitter); inTransaction {
+		query = query.Clauses(clause.Locking{Strength: "NO KEY UPDATE"})
+	}
+	err := query.Where(column.ID.Eq(id)).Take(image).Error
 	if err != nil {
-		err = errkit.SetCode(err, http.StatusNotFound)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			err = errkit.SetCode(err, http.StatusNotFound)
+		}
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).FindByID")
+	}
+	return nil
+}
+
+func (r *ImageRepositoryImpl) FindByIDs(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, ids []int64) error {
+	err := db.WithContext(ctx).Where(column.ID.In(ids)).Find(imageList).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).FindByIDs")
+	}
+	return nil
+}
+
+func (r *ImageRepositoryImpl) FindByIDWithDeleted(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	err := db.WithContext(ctx).Unscoped().Where(column.ID.Eq(id)).Take(image).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			err = errkit.SetCode(err, http.StatusNotFound)
+		}
+		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).FindByIDWithDeleted")
 	}
 	return nil
 }
@@ -86,7 +136,11 @@ func (r *ImageRepositoryImpl) UpdateCaptionByID(ctx context.Context, db *gorm.DB
 	err := db.WithContext(ctx).
 		Model(&entity.Image{}).
 		Where(column.ID.Eq(id)).
-		Update(column.Caption.Str(), caption).Error
+		Updates(map[string]any{
+			column.Caption.Str(): caption,
+			// The reason the time never goes back is because it orders search updates, and server clocks can differ.
+			column.UpdatedAt.Str(): gorm.Expr("GREATEST(now(), " + column.UpdatedAt.Str() + " + interval '1 microsecond')"),
+		}).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).UpdateCaptionByID")
 	}
@@ -94,12 +148,7 @@ func (r *ImageRepositoryImpl) UpdateCaptionByID(ctx context.Context, db *gorm.DB
 }
 
 func (r *ImageRepositoryImpl) IncrementCommentCountByID(ctx context.Context, db *gorm.DB, id int64, count int) error {
-	err := db.WithContext(ctx).
-		Table(table.Image).
-		Where(column.ID.Eq(id)).
-		Updates(map[string]any{
-			column.CommentCount.Str(): gorm.Expr(column.CommentCount.Plus(count)),
-		}).Error
+	err := recountImage(ctx, db, id, table.Comment, column.CommentCount)
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).IncrementCommentCountByID")
 	}
@@ -107,23 +156,28 @@ func (r *ImageRepositoryImpl) IncrementCommentCountByID(ctx context.Context, db 
 }
 
 func (r *ImageRepositoryImpl) IncrementLikeCountByID(ctx context.Context, db *gorm.DB, id int64, count int) error {
-	err := db.WithContext(ctx).
-		Table(table.Image).
-		Where(column.ID.Eq(id)).
-		Updates(map[string]any{
-			column.LikeCount.Str(): gorm.Expr(column.LikeCount.Plus(count)),
-		}).Error
+	err := recountImage(ctx, db, id, table.Like, column.LikeCount)
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).IncrementLikeCountByID")
 	}
 	return nil
 }
 
-// FindCelebrityPostsForFollower lists recent posts by authors the follower
-// follows whose follower count is at or above threshold. Posts that already
-// have a notification row for this follower are excluded so the read merge
-// never shows the same post twice.
-func (r *ImageRepositoryImpl) FindCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+func recountImage(ctx context.Context, db *gorm.DB, id int64, child string, counter column.Column) error {
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// The reason locking precedes counting is because a waiting UPDATE can retain a stale statement snapshot.
+		if err := tx.Exec("SELECT 1 FROM "+table.Image+" WHERE "+column.ID.Str()+" = ? FOR NO KEY UPDATE", id).Error; err != nil {
+			return errkit.AddFuncName(err, "repository.recountImage")
+		}
+		return tx.Table(table.Image).Where(column.ID.Eq(id)).Updates(map[string]any{
+			counter.Str(): gorm.Expr("(SELECT count(*) FROM "+child+" WHERE "+column.ImageID.Str()+" = ? AND "+column.DeletedAt.Str()+" IS NULL)", id),
+		}).Error
+	})
+}
+
+// celebrityPosts selects the posts that a follower sees as pulled
+// notifications. Listing, counting and marking read share it, so they agree.
+func celebrityPosts(ctx context.Context, db *gorm.DB, followerID int64, threshold int64, since time.Time) *gorm.DB {
 	authors := db.WithContext(ctx).
 		Table(table.Follow).
 		Select(table.Follow+"."+column.FollowingID.Str()).
@@ -138,10 +192,31 @@ func (r *ImageRepositoryImpl) FindCelebrityPostsForFollower(ctx context.Context,
 	notifTable := table.Notification
 	dedupe := "NOT EXISTS (SELECT 1 FROM " + notifTable + " WHERE " + notifTable + "." + column.UserID.Str() + " = ? AND " + notifTable + "." + column.ActorID.Str() + " = " + table.Image + "." + column.UserID.Str() + " AND " + notifTable + "." + column.ImageID.Str() + " = " + table.Image + "." + column.ID.Str() + " AND " + notifTable + "." + column.DeletedAt.Str() + " IS NULL)"
 
-	query := db.WithContext(ctx).
+	return db.WithContext(ctx).
 		Where(whereIn, argsIn).
 		Where(whereSince, argSince).
-		Where(dedupe, followerID).
+		Where(dedupe, followerID)
+}
+
+func (r *ImageRepositoryImpl) FindCelebrityPostForFollower(ctx context.Context, db *gorm.DB, image *entity.Image, followerID int64, threshold int64, since time.Time, imageID int64) error {
+	err := celebrityPosts(ctx, db, followerID, threshold, since).
+		Where(column.ID.Eq(imageID)).
+		First(image).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			err = errkit.SetCode(err, http.StatusNotFound)
+		}
+		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).FindCelebrityPostForFollower")
+	}
+	return nil
+}
+
+// FindCelebrityPostsForFollower lists recent posts by authors the follower
+// follows whose follower count is at or above threshold. Posts that already
+// have a notification row for this follower are excluded so the read merge
+// never shows the same post twice.
+func (r *ImageRepositoryImpl) FindCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, threshold int64, since time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	query := celebrityPosts(ctx, db, followerID, threshold, since).
 		Order(column.CreatedAt.Desc()).
 		Order(column.ID.Desc()).
 		Limit(limit)
@@ -170,26 +245,9 @@ func (r *ImageRepositoryImpl) FindCelebrityPostsForFollower(ctx context.Context,
 // CountUnseenCelebrityPostsForFollower counts pull-stream posts newer than
 // since, with the same author and dedupe rules as the list query.
 func (r *ImageRepositoryImpl) CountUnseenCelebrityPostsForFollower(ctx context.Context, db *gorm.DB, followerID int64, threshold int64, since time.Time) (int64, error) {
-	authors := db.WithContext(ctx).
-		Table(table.Follow).
-		Select(table.Follow+"."+column.FollowingID.Str()).
-		Joins("JOIN "+table.UserStat+" ON "+table.UserStat+"."+column.UserID.Str()+" = "+table.Follow+"."+column.FollowingID.Str()).
-		Where(table.Follow+"."+column.FollowerID.Str()+" = ?", followerID).
-		Where(table.Follow+"."+column.DeletedAt.Str()+" IS NULL").
-		Where(table.UserStat+"."+column.FollowerCount.Str()+" >= ?", threshold).
-		Where(table.UserStat + "." + column.DeletedAt.Str() + " IS NULL")
-
-	whereIn, argsIn := column.UserID.InSubquery(authors)
-	whereSince, argSince := column.CreatedAt.Gt(since)
-	notifTable := table.Notification
-	dedupe := "NOT EXISTS (SELECT 1 FROM " + notifTable + " WHERE " + notifTable + "." + column.UserID.Str() + " = ? AND " + notifTable + "." + column.ActorID.Str() + " = " + table.Image + "." + column.UserID.Str() + " AND " + notifTable + "." + column.ImageID.Str() + " = " + table.Image + "." + column.ID.Str() + " AND " + notifTable + "." + column.DeletedAt.Str() + " IS NULL)"
-
 	var total int64
-	err := db.WithContext(ctx).
+	err := celebrityPosts(ctx, db, followerID, threshold, since).
 		Model(&entity.Image{}).
-		Where(whereIn, argsIn).
-		Where(whereSince, argSince).
-		Where(dedupe, followerID).
 		Count(&total).Error
 	if err != nil {
 		return 0, errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).CountUnseenCelebrityPostsForFollower")

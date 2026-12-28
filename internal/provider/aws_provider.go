@@ -33,6 +33,7 @@ func NewAWSS3Client(cfg *config.Config) *s3.Client {
 	awsS3Client := s3.NewFromConfig(awsConfig, func(o *s3.Options) {
 		o.BaseEndpoint = aws.String(baseEndpoint)
 		o.UsePathStyle = true
+		o.DisableLogOutputChecksumValidationSkipped = true
 	})
 
 	ensureBucketExists(awsS3Client, bucketname.Image)
@@ -52,7 +53,7 @@ func ensureBucketExists(client *s3.Client, bucket string) {
 		if err == nil {
 			return
 		}
-		logkit.Logger.Warnf("s3 bucket %q attempt %d/%d failed: %v", bucket, attempt, maxAttempts, err)
+		logkit.Logger.Warnf("s3 bucket %q attempt %d/%d failed", bucket, attempt, maxAttempts)
 		time.Sleep(1 * time.Second)
 	}
 

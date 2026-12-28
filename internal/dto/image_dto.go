@@ -33,6 +33,15 @@ type TaggedUserResponse struct {
 
 type TaggedUserResponseList []TaggedUserResponse
 
+// AvatarURLs returns the avatar URL of each tagged user.
+func (l TaggedUserResponseList) AvatarURLs() AvatarURLList {
+	avatars := make(AvatarURLList, len(l))
+	for i := range l {
+		avatars[i] = AvatarURL{UserID: l[i].UserID, URL: &l[i].AvatarURL}
+	}
+	return avatars
+}
+
 // ImageTagInput is one tagged user in a create/update request. Coordinates are
 // optional and normalized to 0..1 of the image bounds.
 type ImageTagInput struct {
@@ -56,10 +65,13 @@ type PresignUploadImageRequest struct {
 	Size        int64  `json:"size"         validate:"omitempty,min=1"`
 }
 
+// PresignUploadImageResponse tells the client where to upload. URL identifies
+// the upload and is not readable: use the signed URL that confirmation returns.
 type PresignUploadImageResponse struct {
-	UploadURL string `json:"upload_url"`
-	Key       string `json:"key"`
-	URL       string `json:"url"`
+	UploadURL     string            `json:"upload_url"`
+	Key           string            `json:"key"`
+	URL           string            `json:"url"`
+	UploadHeaders map[string]string `json:"upload_headers"`
 }
 
 // ConfirmUploadImageRequest finalizes a client-side upload after the bytes have
@@ -110,8 +122,8 @@ type DeleteImageCommentRequest struct {
 }
 
 type CommentImageRequest struct {
-	ImageID         int64  `json:"image_id"          validate:"required"`
-	Comment         string `json:"comment"           validate:"required"`
+	ImageID         int64  `json:"image_id"          validate:"required,gt=0"`
+	Comment         string `json:"comment"           validate:"required,max=2200"`
 	ParentCommentID *int64 `json:"parent_comment_id" validate:"omitempty,gt=0"`
 }
 
@@ -162,18 +174,26 @@ type LikeResponseList []LikeResponse
 // LikesResponse is a page of an image's likes, newest first.
 type LikesResponse = CursorPage[LikeResponseList]
 
+// ReplyPreviewLimit is the number of replies shown under each listed comment.
+const ReplyPreviewLimit = 10
+
+// CommentResponse is a top-level comment with its oldest replies.
+// RepliesNextCursor continues them through
+// GET /api/images/:imageId/comments/:commentId/replies.
 type CommentResponse struct {
-	ID              int64                    `json:"id"`
-	UserID          int64                    `json:"user_id"`
-	ImageID         int64                    `json:"image_id"`
-	ParentCommentID *int64                   `json:"parent_comment_id"`
-	Comment         string                   `json:"comment"`
-	CreatedAt       time.Time                `json:"created_at"`
-	UpdatedAt       time.Time                `json:"updated_at"`
-	DeletedAt       gorm.DeletedAt           `json:"deleted_at"`
-	Replies         CommentReplyResponseList `json:"replies"`
-	LikeCount       int                      `json:"like_count"`
-	Liked           bool                     `json:"liked"`
+	ID                int64                    `json:"id"`
+	UserID            int64                    `json:"user_id"`
+	ImageID           int64                    `json:"image_id"`
+	ParentCommentID   *int64                   `json:"parent_comment_id"`
+	Comment           string                   `json:"comment"`
+	CreatedAt         time.Time                `json:"created_at"`
+	UpdatedAt         time.Time                `json:"updated_at"`
+	DeletedAt         gorm.DeletedAt           `json:"deleted_at"`
+	Replies           CommentReplyResponseList `json:"replies"`
+	ReplyCount        int64                    `json:"reply_count"`
+	RepliesNextCursor string                   `json:"replies_next_cursor"`
+	LikeCount         int                      `json:"like_count"`
+	Liked             bool                     `json:"liked"`
 }
 
 type CommentResponseList []CommentResponse
@@ -203,6 +223,15 @@ type FeedRequest struct {
 }
 
 type ImageResponseList []ImageResponse
+
+// URLs returns a pointer to the media URL of each image.
+func (l ImageResponseList) URLs() []*string {
+	urls := make([]*string, len(l))
+	for i := range l {
+		urls[i] = &l[i].URL
+	}
+	return urls
+}
 
 // FeedResponse is the feed page: images from followed users, newest first.
 type FeedResponse = CursorPage[ImageResponseList]
@@ -257,27 +286,32 @@ type GetCommentRequest struct {
 	Page    PageRequest
 }
 
+// GetCommentRepliesRequest is the input for
+// GET /api/images/:imageId/comments/:commentId/replies.
+type GetCommentRepliesRequest struct {
+	ImageID   int64 `validate:"required,gt=0"`
+	CommentID int64 `validate:"required,gt=0"`
+	Page      PageRequest
+}
+
+// CommentRepliesResponse is a page of the replies to one comment, oldest first.
+type CommentRepliesResponse = CursorPage[CommentReplyResponseList]
+
 type NotifyFollowerOnUploadRequest struct {
-	UserID  int64
-	ImageID int64
-	URL     string
+	UserID      int64
+	ImageID     int64
+	URL         string
+	RecipientID int64
 }
 
 type SyncImageToElasticsearchRequest struct {
-	ID           int64
-	UserID       int64
-	Caption      string
-	URL          string
-	LikeCount    int
-	CommentCount int
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DeletedAt    gorm.DeletedAt
+	ID int64
 }
 
 type NotifyUserImageCommentedRequest struct {
 	ImageID         int64
 	CommenterUserID int64
+	Count           int
 }
 
 type BatchUpdateImageCommentCountRequest struct {
@@ -294,6 +328,7 @@ type ImageIncreaseCommentCountList []ImageIncreaseCommentCount
 type NotifyUserImageLikedRequest struct {
 	ImageID     int64
 	LikerUserID int64
+	Count       int
 }
 
 type BatchUpdateImageLikeCountRequest struct {
@@ -307,6 +342,8 @@ type ImageIncreaseLikeCount struct {
 
 type ImageIncreaseLikeCountList []ImageIncreaseLikeCount
 
+// ImageUploadedEvent announces a new image. RecipientID is set only when the
+// event repairs the notification of one follower.
 type ImageUploadedEvent struct {
 	ID           int64          `json:"id"`
 	UserID       int64          `json:"user_id"`
@@ -317,6 +354,7 @@ type ImageUploadedEvent struct {
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	DeletedAt    gorm.DeletedAt `json:"deleted_at"`
+	RecipientID  int64          `json:"recipient_id,omitempty"`
 }
 
 type ImageDocument struct {
@@ -350,6 +388,10 @@ type ImageCommentedEvent struct {
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `json:"deleted_at"`
+}
+
+type ImageUpdatedEvent struct {
+	ID int64 `json:"id"`
 }
 
 type ImageDeletedEvent struct {

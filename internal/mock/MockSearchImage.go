@@ -8,6 +8,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/search"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
 	"sync"
 	"time"
 )
@@ -22,16 +23,16 @@ var _ search.ImageSearch = &ImageSearchMock{}
 //
 //		// make and configure a mocked search.ImageSearch
 //		mockedImageSearch := &ImageSearchMock{
-//			DeleteImageFunc: func(ctx context.Context, id int64) error {
+//			DeleteImageFunc: func(ctx context.Context, id int64, version int64) error {
 //				panic("mock out the DeleteImage method")
 //			},
-//			IndexImageFunc: func(ctx context.Context, document *dto.ImageDocument) error {
+//			IndexImageFunc: func(ctx context.Context, document *dto.ImageDocument, version int64) error {
 //				panic("mock out the IndexImage method")
 //			},
 //			SearchImagesFunc: func(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 //				panic("mock out the SearchImages method")
 //			},
-//			SearchImagesByCaptionFunc: func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+//			SearchImagesByCaptionFunc: func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 //				panic("mock out the SearchImagesByCaption method")
 //			},
 //		}
@@ -42,16 +43,16 @@ var _ search.ImageSearch = &ImageSearchMock{}
 //	}
 type ImageSearchMock struct {
 	// DeleteImageFunc mocks the DeleteImage method.
-	DeleteImageFunc func(ctx context.Context, id int64) error
+	DeleteImageFunc func(ctx context.Context, id int64, version int64) error
 
 	// IndexImageFunc mocks the IndexImage method.
-	IndexImageFunc func(ctx context.Context, document *dto.ImageDocument) error
+	IndexImageFunc func(ctx context.Context, document *dto.ImageDocument, version int64) error
 
 	// SearchImagesFunc mocks the SearchImages method.
 	SearchImagesFunc func(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error
 
 	// SearchImagesByCaptionFunc mocks the SearchImagesByCaption method.
-	SearchImagesByCaptionFunc func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error
+	SearchImagesByCaptionFunc func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -61,6 +62,8 @@ type ImageSearchMock struct {
 			Ctx context.Context
 			// ID is the id argument value.
 			ID int64
+			// Version is the version argument value.
+			Version int64
 		}
 		// IndexImage holds details about calls to the IndexImage method.
 		IndexImage []struct {
@@ -68,6 +71,8 @@ type ImageSearchMock struct {
 			Ctx context.Context
 			// Document is the document argument value.
 			Document *dto.ImageDocument
+			// Version is the version argument value.
+			Version int64
 		}
 		// SearchImages holds details about calls to the SearchImages method.
 		SearchImages []struct {
@@ -86,14 +91,12 @@ type ImageSearchMock struct {
 		SearchImagesByCaption []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
-			// ImageList is the imageList argument value.
-			ImageList *entity.ImageList
+			// HitList is the hitList argument value.
+			HitList *entity.ImageHitList
 			// Query is the query argument value.
 			Query string
-			// CursorCreatedAt is the cursorCreatedAt argument value.
-			CursorCreatedAt time.Time
-			// CursorID is the cursorID argument value.
-			CursorID int64
+			// After is the after argument value.
+			After pagination.Cursor
 			// Limit is the limit argument value.
 			Limit int
 		}
@@ -105,21 +108,23 @@ type ImageSearchMock struct {
 }
 
 // DeleteImage calls DeleteImageFunc.
-func (mock *ImageSearchMock) DeleteImage(ctx context.Context, id int64) error {
+func (mock *ImageSearchMock) DeleteImage(ctx context.Context, id int64, version int64) error {
 	if mock.DeleteImageFunc == nil {
 		panic("ImageSearchMock.DeleteImageFunc: method is nil but ImageSearch.DeleteImage was just called")
 	}
 	callInfo := struct {
-		Ctx context.Context
-		ID  int64
+		Ctx     context.Context
+		ID      int64
+		Version int64
 	}{
-		Ctx: ctx,
-		ID:  id,
+		Ctx:     ctx,
+		ID:      id,
+		Version: version,
 	}
 	mock.lockDeleteImage.Lock()
 	mock.calls.DeleteImage = append(mock.calls.DeleteImage, callInfo)
 	mock.lockDeleteImage.Unlock()
-	return mock.DeleteImageFunc(ctx, id)
+	return mock.DeleteImageFunc(ctx, id, version)
 }
 
 // DeleteImageCalls gets all the calls that were made to DeleteImage.
@@ -127,12 +132,14 @@ func (mock *ImageSearchMock) DeleteImage(ctx context.Context, id int64) error {
 //
 //	len(mockedImageSearch.DeleteImageCalls())
 func (mock *ImageSearchMock) DeleteImageCalls() []struct {
-	Ctx context.Context
-	ID  int64
+	Ctx     context.Context
+	ID      int64
+	Version int64
 } {
 	var calls []struct {
-		Ctx context.Context
-		ID  int64
+		Ctx     context.Context
+		ID      int64
+		Version int64
 	}
 	mock.lockDeleteImage.RLock()
 	calls = mock.calls.DeleteImage
@@ -141,21 +148,23 @@ func (mock *ImageSearchMock) DeleteImageCalls() []struct {
 }
 
 // IndexImage calls IndexImageFunc.
-func (mock *ImageSearchMock) IndexImage(ctx context.Context, document *dto.ImageDocument) error {
+func (mock *ImageSearchMock) IndexImage(ctx context.Context, document *dto.ImageDocument, version int64) error {
 	if mock.IndexImageFunc == nil {
 		panic("ImageSearchMock.IndexImageFunc: method is nil but ImageSearch.IndexImage was just called")
 	}
 	callInfo := struct {
 		Ctx      context.Context
 		Document *dto.ImageDocument
+		Version  int64
 	}{
 		Ctx:      ctx,
 		Document: document,
+		Version:  version,
 	}
 	mock.lockIndexImage.Lock()
 	mock.calls.IndexImage = append(mock.calls.IndexImage, callInfo)
 	mock.lockIndexImage.Unlock()
-	return mock.IndexImageFunc(ctx, document)
+	return mock.IndexImageFunc(ctx, document, version)
 }
 
 // IndexImageCalls gets all the calls that were made to IndexImage.
@@ -165,10 +174,12 @@ func (mock *ImageSearchMock) IndexImage(ctx context.Context, document *dto.Image
 func (mock *ImageSearchMock) IndexImageCalls() []struct {
 	Ctx      context.Context
 	Document *dto.ImageDocument
+	Version  int64
 } {
 	var calls []struct {
 		Ctx      context.Context
 		Document *dto.ImageDocument
+		Version  int64
 	}
 	mock.lockIndexImage.RLock()
 	calls = mock.calls.IndexImage
@@ -225,29 +236,27 @@ func (mock *ImageSearchMock) SearchImagesCalls() []struct {
 }
 
 // SearchImagesByCaption calls SearchImagesByCaptionFunc.
-func (mock *ImageSearchMock) SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+func (mock *ImageSearchMock) SearchImagesByCaption(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 	if mock.SearchImagesByCaptionFunc == nil {
 		panic("ImageSearchMock.SearchImagesByCaptionFunc: method is nil but ImageSearch.SearchImagesByCaption was just called")
 	}
 	callInfo := struct {
-		Ctx             context.Context
-		ImageList       *entity.ImageList
-		Query           string
-		CursorCreatedAt time.Time
-		CursorID        int64
-		Limit           int
+		Ctx     context.Context
+		HitList *entity.ImageHitList
+		Query   string
+		After   pagination.Cursor
+		Limit   int
 	}{
-		Ctx:             ctx,
-		ImageList:       imageList,
-		Query:           query,
-		CursorCreatedAt: cursorCreatedAt,
-		CursorID:        cursorID,
-		Limit:           limit,
+		Ctx:     ctx,
+		HitList: hitList,
+		Query:   query,
+		After:   after,
+		Limit:   limit,
 	}
 	mock.lockSearchImagesByCaption.Lock()
 	mock.calls.SearchImagesByCaption = append(mock.calls.SearchImagesByCaption, callInfo)
 	mock.lockSearchImagesByCaption.Unlock()
-	return mock.SearchImagesByCaptionFunc(ctx, imageList, query, cursorCreatedAt, cursorID, limit)
+	return mock.SearchImagesByCaptionFunc(ctx, hitList, query, after, limit)
 }
 
 // SearchImagesByCaptionCalls gets all the calls that were made to SearchImagesByCaption.
@@ -255,20 +264,18 @@ func (mock *ImageSearchMock) SearchImagesByCaption(ctx context.Context, imageLis
 //
 //	len(mockedImageSearch.SearchImagesByCaptionCalls())
 func (mock *ImageSearchMock) SearchImagesByCaptionCalls() []struct {
-	Ctx             context.Context
-	ImageList       *entity.ImageList
-	Query           string
-	CursorCreatedAt time.Time
-	CursorID        int64
-	Limit           int
+	Ctx     context.Context
+	HitList *entity.ImageHitList
+	Query   string
+	After   pagination.Cursor
+	Limit   int
 } {
 	var calls []struct {
-		Ctx             context.Context
-		ImageList       *entity.ImageList
-		Query           string
-		CursorCreatedAt time.Time
-		CursorID        int64
-		Limit           int
+		Ctx     context.Context
+		HitList *entity.ImageHitList
+		Query   string
+		After   pagination.Cursor
+		Limit   int
 	}
 	mock.lockSearchImagesByCaption.RLock()
 	calls = mock.calls.SearchImagesByCaption

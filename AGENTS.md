@@ -41,7 +41,9 @@ make swag             # Regenerate swagger docs in api/ (deletes dir first)
 
 **Never edit `internal/mock/` or `api/` by hand.** Both are fully generated. Editing them is denied via `permissions` in `opencode.jsonc` (as are `logs/`).
 
-**Enforced** by a shared pre-commit hook (`.githooks/pre-commit` → `make check-rules`). Stale generated code is caught by the **pre-push** hook (`.githooks/pre-push` → `make check-codegen`): regenerate + assert no diff, so a push is blocked until the regenerated `internal/mock`/`api` is committed.
+**Enforced** by a shared pre-commit hook (`.githooks/pre-commit` → `make check-rules`). Stale generated code is caught by the **pre-push** hook (`.githooks/pre-push` → `make verify`): regenerate + assert no diff, so a push is blocked until the regenerated `internal/mock`/`api` is committed.
+
+This project is local-first and has no CI. `make verify` takes its place: project rules, generated code, build, vet, and the unit tests with the race detector, on a clean working tree. Every `make` command activates the hooks. Run `make e2e-full` before a merge.
 
 ## Commit messages — Conventional Commits 1.0.0
 
@@ -209,7 +211,7 @@ Inspect with `docker compose -p <project> ps`, and read live logs with `docker c
 
 **Always start services with the `make run-*` / `make run-all` commands.** Never use `go run` or `nohup` directly — they bypass Compose and cause stale-process conflicts. One-shot targets (`make migrate`, `make go-test`, `make go-e2e-test`) call plain `docker compose run` / `go test` and exit cleanly.
 
-Dev UIs and host DB access are opt-in via `docker-compose.dev.yml` (loaded with `-f docker-compose.dev.yml`) and profiles: `--profile dev-ui` (Kibana, Redpanda Console). LGTM runs by default (no profile); its host ports come from the dev file. Host ports are overridable (`DB_HOST_PORT`, `MAILPIT_UI_PORT`, `KAFKA_HOST_PORT`, …). Host Kafka access needs the dev file: without it nothing publishes the advertised `localhost:${KAFKA_HOST_PORT:-29093}` listener. Host-run binaries without the dev file cannot reach the published ports in `settings/config.json`. There is no `email.verification_url` in the file: set `EMAIL_VERIFICATION_URL`, or Compose derives the URL from `AWS_EXTERNAL_ENDPOINT`. `AWS_EXTERNAL_ENDPOINT` must be a bare origin (`scheme://host[:port]`): path prefixes, queries, fragments, and credentials are rejected at boot.
+Dev UIs and host DB access are opt-in via `docker-compose.dev.yml` (loaded with `-f docker-compose.dev.yml`) and profiles: `--profile dev-ui` (Kibana, Redpanda Console). LGTM runs by default (no profile); its host ports come from the dev file. Host ports are overridable (`DB_HOST_PORT`, `MAILPIT_UI_PORT`, `KAFKA_HOST_PORT`, …). The agent tools in `opencode.jsonc` start through `scripts/dev/mcp.sh`, which reads the same `DB_HOST_PORT` and `KAFKA_HOST_PORT`. Host Kafka access needs the dev file: without it nothing publishes the advertised `localhost:${KAFKA_HOST_PORT:-29093}` listener. Host-run binaries without the dev file cannot reach the published ports in `settings/config.json`. There is no `email.verification_url` in the file: set `EMAIL_VERIFICATION_URL`, or Compose derives the URL from `AWS_EXTERNAL_ENDPOINT`. `AWS_EXTERNAL_ENDPOINT` must be a bare origin (`scheme://host[:port]`): path prefixes, queries, fragments, and credentials are rejected at boot.
 
 ## Tooling prerequisites
 
@@ -217,8 +219,8 @@ Dev UIs and host DB access are opt-in via `docker-compose.dev.yml` (loaded with 
 
 - **go** — compiler/runtime (host dev tools only; the stack itself needs Docker only).
 - **docker** — the full stack via `make run-all`.
-- **swag** — `make swag` (swagger docs). `go install github.com/swaggo/swag/cmd/swag@latest`.
-- **moq** — `make generate` (mocks). `go install github.com/matryer/moq@latest`.
+- **swag** — `make swag` (swagger docs). Pinned version: `make install-generators`.
+- **moq** — `make generate` (mocks). Pinned version: `make install-generators`.
 - **golangci-lint** — `make format`. `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest`.
 - **npm / Node** — `make diagram` (mmdc).
 

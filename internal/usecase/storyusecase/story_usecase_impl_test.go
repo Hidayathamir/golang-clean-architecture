@@ -11,8 +11,8 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/storyusecase"
-	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
@@ -27,6 +27,7 @@ func TestStoryUsecaseImpl_Create_Success(t *testing.T) {
 	storyStorage := &mock.StoryStorageMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		Cfg:             cfg,
 		StoryRepository: storyRepository,
 		StoryStorage:    storyStorage,
@@ -35,7 +36,7 @@ func TestStoryUsecaseImpl_Create_Success(t *testing.T) {
 	var existsReq dto.S3ObjectExistsRequest
 	storyStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		existsReq = req
-		return dto.S3ObjectExistsResponse{Exists: true, Size: 1024}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true, Size: 1024}, nil
 	}
 
 	var created entity.Story
@@ -48,16 +49,16 @@ func TestStoryUsecaseImpl_Create_Success(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	res, err := u.Create(ctx, dto.CreateStoryRequest{Key: "user7/123-file.png"})
+	res, err := u.Create(ctx, dto.CreateStoryRequest{Key: "users/7/123-file.png"})
 
 	require.Nil(t, err)
-	require.Equal(t, "user7/123-file.png", existsReq.Key)
+	require.Equal(t, "users/7/123-file.png", existsReq.Key)
 	require.Equal(t, int64(7), created.UserID)
-	require.Contains(t, created.ImageURL, "user7/123-file.png")
+	require.Contains(t, created.ImageURL, "users/7/123-file.png")
 	require.WithinDuration(t, time.Now().Add(24*time.Hour), created.ExpiresAt, time.Minute)
 	require.Equal(t, int64(11), res.ID)
 	require.Equal(t, int64(7), res.UserID)
-	require.Equal(t, created.ImageURL, res.ImageURL)
+	require.Equal(t, created.ImageURL+"?signed", res.ImageURL)
 }
 
 func TestStoryUsecaseImpl_Create_Fail_ValidateStruct(t *testing.T) {
@@ -76,7 +77,7 @@ func TestStoryUsecaseImpl_Create_Fail_KeyNotOwnedByCaller(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "victim"})
 
-	_, err := u.Create(ctx, dto.CreateStoryRequest{Key: "victim2/123-file.png"})
+	_, err := u.Create(ctx, dto.CreateStoryRequest{Key: "users/72/123-file.png"})
 
 	require.NotNil(t, err)
 	require.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
@@ -95,7 +96,7 @@ func TestStoryUsecaseImpl_Create_Fail_ObjectMissingInStorage(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	_, err := u.Create(ctx, dto.CreateStoryRequest{Key: "user7/123-file.png"})
+	_, err := u.Create(ctx, dto.CreateStoryRequest{Key: "users/7/123-file.png"})
 
 	require.NotNil(t, err)
 	require.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
@@ -104,7 +105,7 @@ func TestStoryUsecaseImpl_Create_Fail_ObjectMissingInStorage(t *testing.T) {
 func TestStoryUsecaseImpl_Create_Fail_Repository(t *testing.T) {
 	storyStorage := &mock.StoryStorageMock{}
 	storyStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
-		return dto.S3ObjectExistsResponse{Exists: true, Size: 10}, nil
+		return dto.S3ObjectExistsResponse{Exists: true, ValidImage: true, Size: 10}, nil
 	}
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, story *entity.Story) error {
@@ -119,7 +120,7 @@ func TestStoryUsecaseImpl_Create_Fail_Repository(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	_, err := u.Create(ctx, dto.CreateStoryRequest{Key: "user7/123-file.png"})
+	_, err := u.Create(ctx, dto.CreateStoryRequest{Key: "users/7/123-file.png"})
 
 	require.NotNil(t, err)
 }
@@ -152,10 +153,12 @@ func TestStoryUsecaseImpl_Delete_Success(t *testing.T) {
 		return nil
 	}
 
-	var deletedKey string
-	storyStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
-		deletedKey = req.Key
-		return dto.S3DeleteObjectResponse{Deleted: true}, nil
+	producer := &mock.ImageProducerMock{}
+	u.ImageProducer = producer
+	producer.SendImageDeletedFunc = func(ctx context.Context, tx *gorm.DB, event *dto.ImageDeletedEvent) error {
+		require.NotSame(t, gormDB, tx)
+		require.Equal(t, imageURL, event.URL)
+		return nil
 	}
 
 	mockDB.ExpectBegin()
@@ -165,7 +168,8 @@ func TestStoryUsecaseImpl_Delete_Success(t *testing.T) {
 
 	require.Nil(t, err)
 	require.Equal(t, int64(5), deletedID)
-	require.Equal(t, s3key.KeyFromImageURL(cfg.GetAWSEndpoints(), imageURL), deletedKey)
+	require.Len(t, producer.SendImageDeletedCalls(), 1)
+	require.Empty(t, storyStorage.DeleteObjectCalls())
 }
 
 func TestStoryUsecaseImpl_Delete_Fail_ValidateStruct(t *testing.T) {
@@ -202,7 +206,7 @@ func TestStoryUsecaseImpl_Delete_Fail_NotOwner(t *testing.T) {
 	require.Empty(t, storyRepository.DeleteByIDCalls())
 }
 
-func TestStoryUsecaseImpl_Delete_Fail_DeleteObject(t *testing.T) {
+func TestStoryUsecaseImpl_Delete_Fail_EnqueueCleanup(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyStorage := &mock.StoryStorageMock{}
@@ -223,9 +227,9 @@ func TestStoryUsecaseImpl_Delete_Fail_DeleteObject(t *testing.T) {
 	storyRepository.DeleteByIDFunc = func(ctx context.Context, db *gorm.DB, story *entity.Story) error {
 		return nil
 	}
-	storyStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
-		return dto.S3DeleteObjectResponse{}, errors.New("s3 delete failed")
-	}
+	u.ImageProducer = &mock.ImageProducerMock{SendImageDeletedFunc: func(context.Context, *gorm.DB, *dto.ImageDeletedEvent) error {
+		return errors.New("enqueue failed")
+	}}
 
 	mockDB.ExpectBegin()
 	mockDB.ExpectRollback()
@@ -233,6 +237,8 @@ func TestStoryUsecaseImpl_Delete_Fail_DeleteObject(t *testing.T) {
 	err := u.Delete(ctx, dto.DeleteStoryRequest{ID: 5})
 
 	require.NotNil(t, err)
+	require.Empty(t, storyStorage.DeleteObjectCalls())
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 var errDB = errors.New("db failed")
@@ -241,11 +247,12 @@ func TestStoryUsecaseImpl_GetByUserID_Success(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		StoryRepository: storyRepository,
 	}
 
 	now := time.Now()
-	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time) error {
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time, _ time.Time, _ int64, _ int) error {
 		require.Equal(t, int64(3), userID)
 		require.WithinDuration(t, now, nowArg, time.Minute)
 		*storyList = entity.StoryList{
@@ -260,7 +267,7 @@ func TestStoryUsecaseImpl_GetByUserID_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Len(t, res.Stories, 2)
 	require.Equal(t, int64(2), res.Stories[0].ID)
-	require.Equal(t, "url-1", res.Stories[1].ImageURL)
+	require.Equal(t, "url-1?signed", res.Stories[1].ImageURL)
 }
 
 func TestStoryUsecaseImpl_GetByUserID_Fail_ValidateStruct(t *testing.T) {
@@ -273,7 +280,7 @@ func TestStoryUsecaseImpl_GetByUserID_Fail_ValidateStruct(t *testing.T) {
 
 func TestStoryUsecaseImpl_GetByUserID_Fail_Repository(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
-	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time) error {
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time, _ time.Time, _ int64, _ int) error {
 		return errDB
 	}
 
@@ -290,12 +297,13 @@ func TestStoryUsecaseImpl_GetByUserID_Success_SeenFlag(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 	}
 
 	now := time.Now()
-	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time) error {
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time, _ time.Time, _ int64, _ int) error {
 		*storyList = entity.StoryList{
 			{ID: 2, UserID: 3, ImageURL: "url-2", ExpiresAt: now.Add(time.Hour)},
 			{ID: 1, UserID: 3, ImageURL: "url-1", ExpiresAt: now.Add(time.Hour)},
@@ -319,6 +327,7 @@ func TestStoryUsecaseImpl_GetViewers_Success(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 	}
@@ -351,7 +360,7 @@ func TestStoryUsecaseImpl_GetViewers_Success(t *testing.T) {
 	require.Equal(t, int64(2), res.Data[0].UserID)
 	require.Equal(t, "two", res.Data[0].Username)
 	require.Equal(t, "Two", res.Data[0].Name)
-	require.Equal(t, "a-2", res.Data[0].AvatarURL)
+	require.Equal(t, "a-2?signed", res.Data[0].AvatarURL)
 	require.Equal(t, now, res.Data[0].SeenAt)
 	require.NotEmpty(t, res.NextCursor)
 	require.Equal(t, int64(101), decodeCursorID(t, res.NextCursor))
@@ -361,6 +370,7 @@ func TestStoryUsecaseImpl_GetViewers_Success_LastPage(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 	}
@@ -387,6 +397,7 @@ func TestStoryUsecaseImpl_GetViewers_Success_PassesCursor(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 	}
@@ -504,15 +515,25 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 		UserRepository:      userRepository,
 	}
 
 	now := time.Now()
-	storyRepository.FindActiveFeedByFollowerIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, nowArg time.Time) error {
+	storyRepository.FindFeedAuthorsLatestFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, nowArg time.Time, _ time.Time, _ int64, _ int) error {
 		require.Equal(t, int64(7), followerID)
 		require.WithinDuration(t, now, nowArg, time.Minute)
+		*storyList = entity.StoryList{
+			{ID: 3, UserID: 2},
+			{ID: 1, UserID: 9},
+		}
+		return nil
+	}
+	storyRepository.FindActivePreviewsFunc = func(_ context.Context, _ *gorm.DB, storyList *entity.StoryList, userIDs []int64, _ time.Time, perUser int) error {
+		require.Equal(t, []int64{2, 9}, userIDs)
+		require.Equal(t, dto.StoryPreviewLimit+1, perUser)
 		*storyList = entity.StoryList{
 			{ID: 3, UserID: 2, ImageURL: "url-3", ExpiresAt: now.Add(time.Hour)},
 			{ID: 2, UserID: 2, ImageURL: "url-2", ExpiresAt: now.Add(time.Hour)},
@@ -538,7 +559,7 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	res, err := u.List(ctx)
+	res, err := u.List(ctx, dto.ListStoriesRequest{})
 
 	require.Nil(t, err)
 	require.Equal(t, []int64{2, 9}, requestedIDs)
@@ -561,7 +582,7 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 
 func TestStoryUsecaseImpl_List_Success_NoStories(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
-	storyRepository.FindActiveFeedByFollowerIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error {
+	storyRepository.FindFeedAuthorsLatestFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time, _ time.Time, _ int64, _ int) error {
 		return nil
 	}
 
@@ -571,7 +592,7 @@ func TestStoryUsecaseImpl_List_Success_NoStories(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	res, err := u.List(ctx)
+	res, err := u.List(ctx, dto.ListStoriesRequest{})
 
 	require.Nil(t, err)
 	require.NotNil(t, res.Groups)
@@ -580,7 +601,7 @@ func TestStoryUsecaseImpl_List_Success_NoStories(t *testing.T) {
 
 func TestStoryUsecaseImpl_List_Fail_Repository(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
-	storyRepository.FindActiveFeedByFollowerIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error {
+	storyRepository.FindFeedAuthorsLatestFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time, _ time.Time, _ int64, _ int) error {
 		return errDB
 	}
 
@@ -590,7 +611,7 @@ func TestStoryUsecaseImpl_List_Fail_Repository(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	_, err := u.List(ctx)
+	_, err := u.List(ctx, dto.ListStoriesRequest{})
 
 	require.NotNil(t, err)
 }
@@ -726,4 +747,17 @@ func TestStoryUsecaseImpl_MarkSeen_Fail_Repository(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 	require.NotNil(t, u.MarkSeen(ctx, dto.MarkStorySeenRequest{ID: 5}))
+}
+
+func TestStoryUsecaseImpl_Create_Fail_InvalidImage(t *testing.T) {
+	storyStorage := &mock.StoryStorageMock{ObjectExistsFunc: func(context.Context, dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
+		return dto.S3ObjectExistsResponse{Exists: true, Size: 19}, nil
+	}}
+	u := &storyusecase.StoryUsecaseImpl{Cfg: config.NewConfig(), StoryStorage: storyStorage}
+
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
+	_, err := u.Create(ctx, dto.CreateStoryRequest{Key: "users/7/123-file.png"})
+
+	require.Error(t, err)
+	require.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
 }

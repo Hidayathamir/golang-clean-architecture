@@ -2,9 +2,12 @@ package dto
 
 import "time"
 
+// SendChatRequest is the input for POST /api/chats. A client that repeats a
+// request with the same client_message_id gets the message stored first.
 type SendChatRequest struct {
-	RecipientID int64  `json:"recipient_id" validate:"required"`
-	Content     string `json:"content"      validate:"required,max=2000"`
+	RecipientID     int64  `json:"recipient_id" validate:"required,gt=0"`
+	Content         string `json:"content"      validate:"required,max=2000"`
+	ClientMessageID string `json:"client_message_id" validate:"omitempty,max=64"`
 }
 
 type ChatResponse struct {
@@ -19,7 +22,7 @@ type ChatResponse struct {
 type ChatResponseList []ChatResponse
 
 type GetThreadRequest struct {
-	PeerID int64 `json:"peer_id" validate:"required"`
+	PeerID int64 `json:"peer_id" validate:"required,gt=0"`
 	Page   PageRequest
 }
 
@@ -35,12 +38,15 @@ type ConversationResponse struct {
 
 type ConversationResponseList []ConversationResponse
 
-type ConversationsResponse struct {
-	Data ConversationResponseList `json:"data"`
+// ListConversationsRequest is the input for GET /api/chats/conversations.
+type ListConversationsRequest struct {
+	Page PageRequest
 }
 
+type ConversationsResponse = CursorPage[ConversationResponseList]
+
 type MarkChatReadRequest struct {
-	PeerID int64 `json:"peer_id" validate:"required"`
+	PeerID int64 `json:"peer_id" validate:"required,gt=0"`
 }
 
 type UnreadChatCountResponse struct {

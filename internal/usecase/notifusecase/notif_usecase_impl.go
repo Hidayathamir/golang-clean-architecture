@@ -60,7 +60,7 @@ func (u *NotifUsecaseImpl) createAndPush(ctx context.Context, req dto.NotifyRequ
 			logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("notification publish failed after commit")
 			return
 		}
-		logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("notification published")
+		logkit.Logger.WithContext(ctx).Debug("notification published")
 	})
 	return nil
 }
@@ -96,6 +96,10 @@ func (u *NotifUsecaseImpl) List(ctx context.Context, req dto.NotificationsReques
 		sort.SliceStable(res, func(i, j int) bool {
 			if !res[i].CreatedAt.Equal(res[j].CreatedAt) {
 				return res[i].CreatedAt.After(res[j].CreatedAt)
+			}
+			if res[i].ID < 0 && res[j].ID < 0 {
+				// The reason pulled items compare in reverse is because their ids are negated image ids, and the query pages images by descending image id.
+				return res[i].ID < res[j].ID
 			}
 			return res[i].ID > res[j].ID
 		})
@@ -218,7 +222,7 @@ func (u *NotifUsecaseImpl) MarkRead(ctx context.Context, req dto.MarkNotificatio
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).MarkRead")
 		}
 		image := entity.Image{}
-		err = u.ImageRepository.FindByID(ctx, u.DB, &image, -req.NotificationID)
+		err = u.ImageRepository.FindCelebrityPostForFollower(ctx, u.DB, &image, userAuth.ID, u.celebrityThreshold(), u.pullWindowStart(), -req.NotificationID)
 		if err != nil {
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).MarkRead")
 		}
@@ -352,7 +356,7 @@ func (u *NotifUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncNotific
 				logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("mention notification publish failed after commit")
 				return
 			}
-			logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("mention notification published")
+			logkit.Logger.WithContext(ctx).Debug("mention notification published")
 		})
 	}
 
@@ -407,12 +411,12 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 
 	desired := mentionedUserIDs(req.UserIDs, req.ActorID)
 
-	existing, err := u.NotificationRepository.FindTaggedUserIDsByImageID(ctx, u.DB, req.ImageID)
+	existing, err := u.NotificationRepository.FindTaggedUserIDsByImageID(ctx, ctxtx.DB(ctx, u.DB), req.ImageID)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 	}
 
-	err = u.NotificationRepository.DeleteTagsExceptUsers(ctx, u.DB, req.ImageID, desired)
+	err = u.NotificationRepository.DeleteTagsExceptUsers(ctx, ctxtx.DB(ctx, u.DB), req.ImageID, desired)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 	}
@@ -423,7 +427,7 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 	}
 
 	actor := entity.User{}
-	err = u.UserRepository.FindByID(ctx, u.DB, &actor, req.ActorID)
+	err = u.UserRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &actor, req.ActorID)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 	}
@@ -435,7 +439,7 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 			Type:    entity.NotificationTypeTag,
 			ImageID: req.ImageID,
 		}
-		inserted, err := u.NotificationRepository.CreateTagIfAbsent(ctx, u.DB, &notification)
+		inserted, err := u.NotificationRepository.CreateTagIfAbsent(ctx, ctxtx.DB(ctx, u.DB), &notification)
 		if err != nil {
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 		}
@@ -452,11 +456,15 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 			IsRead:    notification.IsRead,
 			CreatedAt: notification.CreatedAt,
 		}
-		err = u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res)
-		if err != nil {
-			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
-		}
-		logkit.Logger.WithContext(ctx).WithField("notification", res).Debug("tag notification published")
+		ctxtx.AfterCommit(ctx, func() {
+			if err := u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
+				// The reason this publish failure is log-only is because it follows
+				// the same post-commit rule as createAndPush.
+				logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("tag notification publish failed after commit")
+				return
+			}
+			logkit.Logger.WithContext(ctx).Debug("tag notification published")
+		})
 	}
 
 	return nil

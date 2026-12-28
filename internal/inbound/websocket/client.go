@@ -7,7 +7,8 @@ const clientSendBuffer = 64
 type Client struct {
 	UserID int64
 	Send   chan []byte
-	once   sync.Once
+	mu     sync.Mutex
+	closed bool
 }
 
 func NewClient(userID int64) *Client {
@@ -17,10 +18,23 @@ func NewClient(userID int64) *Client {
 	}
 }
 
-// Close makes the client's send channel safe to abandon; it is idempotent so
-// both the reader and writer loop can call it.
+func (c *Client) trySend(payload []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.closed {
+		select {
+		case c.Send <- payload:
+		default:
+		}
+	}
+}
+
+// Close stops delivery even when a sender still holds a client snapshot.
 func (c *Client) Close() {
-	c.once.Do(func() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.closed {
+		c.closed = true
 		close(c.Send)
-	})
+	}
 }

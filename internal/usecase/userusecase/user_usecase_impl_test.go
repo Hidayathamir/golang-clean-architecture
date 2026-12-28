@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
@@ -18,6 +19,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/email"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
@@ -59,7 +61,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_FollowerCount(t *tes
 	userStatRepository.IncrementFollowerCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		incremented++
 		require.Equal(t, int64(9), id)
-		require.Equal(t, 2, count)
+		require.Equal(t, 0, count)
 		return nil
 	}
 
@@ -98,7 +100,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_FollowingCount(t *te
 	incremented := 0
 	userStatRepository.IncrementFollowingCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		incremented++
-		require.Equal(t, 2, count)
+		require.Equal(t, 0, count)
 		return nil
 	}
 
@@ -133,8 +135,9 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_AlreadyInSync(t *tes
 		return nil
 	}
 
+	incremented := 0
 	userStatRepository.IncrementFollowerCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
-		t.Fatal("stats should not be incremented when already in sync")
+		incremented++
 		return nil
 	}
 
@@ -145,6 +148,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_AlreadyInSync(t *tes
 	})
 
 	require.Nil(t, err)
+	require.Equal(t, 1, incremented)
 }
 
 func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Success_NoCount(t *testing.T) {
@@ -181,7 +185,7 @@ func TestUserUsecaseImpl_BatchUpdateUserFollowStats_Fail_FindByUserID(t *testing
 		FollowRepository:   &mock.FollowRepositoryMock{},
 	}
 
-	userStatRepository.FindByUserIDFunc = func(ctx context.Context, db *gorm.DB, userStat *entity.UserStat, userID int64) error {
+	userStatRepository.IncrementFollowerCountByIDFunc = func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 		return assert.AnError
 	}
 
@@ -404,6 +408,7 @@ func TestUserUsecaseImpl_Current_Success(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	UserRepository := &mock.UserRepositoryMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		UserRepository: UserRepository,
 		UserCache:      newUserCacheMock(t),
@@ -491,6 +496,7 @@ func TestUserUsecaseImpl_Current_Success_BioFromCache(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	UserRepository := &mock.UserRepositoryMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		UserRepository: UserRepository,
 		UserCache: &mock.UserCacheMock{
@@ -519,6 +525,7 @@ func TestUserUsecaseImpl_Current_Success_AvatarFromCache(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	UserRepository := &mock.UserRepositoryMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		UserRepository: UserRepository,
 		UserCache: &mock.UserCacheMock{
@@ -541,7 +548,7 @@ func TestUserUsecaseImpl_Current_Success_AvatarFromCache(t *testing.T) {
 	res, err := u.Current(context.Background(), *req)
 
 	require.NoError(t, err)
-	require.Equal(t, "https://cdn.example/avatar.png", res.AvatarURL)
+	require.Equal(t, "https://cdn.example/avatar.png?signed", res.AvatarURL)
 	require.False(t, findCalled, "a cache hit must not hit the database")
 }
 
@@ -1032,6 +1039,7 @@ func TestUserUsecaseImpl_GetProfile_Success(t *testing.T) {
 	userStatRepository := &mock.UserStatRepositoryMock{}
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		UserRepository:     userRepository,
 		UserStatRepository: userStatRepository,
@@ -1052,7 +1060,7 @@ func TestUserUsecaseImpl_GetProfile_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, int64(3), res.ID)
 	require.Equal(t, "alice", res.Username)
-	require.Equal(t, "https://cdn.example/alice.png", res.AvatarURL)
+	require.Equal(t, "https://cdn.example/alice.png?signed", res.AvatarURL)
 	require.Equal(t, "hello bio", res.Bio)
 	require.Equal(t, 10, res.FollowerCount)
 	require.Equal(t, 4, res.FollowingCount)
@@ -1064,6 +1072,7 @@ func TestUserUsecaseImpl_GetProfile_Success_NoStatRow(t *testing.T) {
 	userStatRepository := &mock.UserStatRepositoryMock{}
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		UserRepository:     userRepository,
 		UserStatRepository: userStatRepository,
@@ -1132,6 +1141,7 @@ func newLoginUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRepo
 	cfg.SetAuthJWTExpireSeconds(60)
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		Config:         cfg,
 		DB:             gormDB,
 		UserRepository: repo,
@@ -1140,6 +1150,52 @@ func newLoginUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRepo
 	}
 
 	return u, repo, producer
+}
+
+func TestProductionAuthAcrossReplicas(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("AUTH_JWT_SECRET", "")
+	t.Setenv("AUTH_ENFORCE_EMAIL_VERIFICATION", "true")
+	t.Setenv("AUTH_JWT_ISSUER", "production-fixture")
+	missing := config.NewConfig()
+	require.False(t, missing.IsDevelopment())
+	require.Empty(t, missing.GetAuthJWTSecret())
+	require.Error(t, missing.ValidateAuthJWTSecret())
+
+	t.Setenv("AUTH_JWT_SECRET", "independent-replica-test-secret-0123456789")
+	login, users, _ := newLoginUsecase(t)
+	verify, readers := newVerifyUsecase(t)
+	login.Config = config.NewConfig()
+	verify.Config = config.NewConfig()
+	require.NoError(t, login.Config.ValidateAuthJWTSecret())
+	require.NoError(t, verify.Config.ValidateAuthJWTSecret())
+	hash, err := bcrypt.GenerateFromPassword([]byte("password1"), bcrypt.DefaultCost)
+	require.NoError(t, err)
+	account := entity.User{ID: 123, Username: "user1", Password: string(hash)}
+	users.FindByUsernameFunc = func(_ context.Context, _ *gorm.DB, dst *entity.User, _ string) error {
+		*dst = account
+		return nil
+	}
+	readers.FindByIDFunc = func(_ context.Context, _ *gorm.DB, dst *entity.User, _ int64) error {
+		*dst = account
+		return nil
+	}
+	ctx := context.Background()
+	req := dto.LoginUserRequest{Username: account.Username, Password: "password1"}
+	_, err = login.Login(ctx, req)
+	require.Error(t, err)
+	require.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
+	now := time.Now()
+	account.EmailVerifiedAt = &now
+	res, err := login.Login(ctx, req)
+	require.NoError(t, err)
+	auth, err := verify.Verify(ctx, dto.VerifyUserRequest{Token: res.Token})
+	require.NoError(t, err)
+	require.Equal(t, account.ID, auth.ID)
+	account.EmailVerifiedAt = nil
+	_, err = verify.Verify(ctx, dto.VerifyUserRequest{Token: res.Token})
+	require.Error(t, err)
+	require.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
 }
 
 func TestUserUsecaseImpl_Login_Success(t *testing.T) {
@@ -1168,7 +1224,7 @@ func TestUserUsecaseImpl_Login_Success(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	require.NotEmpty(t, res.Token)
-	require.Equal(t, "https://cdn.example/avatar.png", res.AvatarURL)
+	require.Equal(t, "https://cdn.example/avatar.png?signed", res.AvatarURL)
 
 	claims := &jwt.RegisteredClaims{}
 	token, err := jwt.ParseWithClaims(res.Token, claims, func(token *jwt.Token) (interface{}, error) {
@@ -1231,7 +1287,7 @@ func TestUserUsecaseImpl_Login_Fail_FindByUsername(t *testing.T) {
 
 	require.Equal(t, dto.UserLoginResponse{}, res)
 	require.NotNil(t, err)
-	assert.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
+	assert.Equal(t, http.StatusInternalServerError, errkit.GetHTTPError(err).HTTPCode)
 }
 
 func TestUserUsecaseImpl_Login_Fail_CompareHashAndPassword(t *testing.T) {
@@ -1272,6 +1328,7 @@ func TestUserUsecaseImpl_Login_Fail_SignAccessToken(t *testing.T) {
 	cfg.SetAuthJWTExpireSeconds(60)
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		Config:         cfg,
 		DB:             gormDB,
 		UserRepository: repo,
@@ -1580,6 +1637,7 @@ func TestUserUsecaseImpl_Update_Success(t *testing.T) {
 	UserRepository := &mock.UserRepositoryMock{}
 	UserProducer := &mock.UserProducerMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		Config:         config.NewConfig(),
 		UserRepository: UserRepository,
@@ -1622,6 +1680,7 @@ func TestUserUsecaseImpl_Update_Fail_ValidateStruct(t *testing.T) {
 	UserRepository := &mock.UserRepositoryMock{}
 	UserProducer := &mock.UserProducerMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		Config:         config.NewConfig(),
 		UserRepository: UserRepository,
@@ -1660,6 +1719,7 @@ func TestUserUsecaseImpl_Update_Fail_FindByID(t *testing.T) {
 	UserRepository := &mock.UserRepositoryMock{}
 	UserProducer := &mock.UserProducerMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		Config:         config.NewConfig(),
 		UserRepository: UserRepository,
@@ -1697,6 +1757,7 @@ func TestUserUsecaseImpl_Update_Fail_Update(t *testing.T) {
 	UserRepository := &mock.UserRepositoryMock{}
 	UserProducer := &mock.UserProducerMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		Config:         config.NewConfig(),
 		UserRepository: UserRepository,
@@ -1819,7 +1880,7 @@ func TestUserUsecaseImpl_Update_SetsAvatarURL(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, avatar, saved.AvatarURL)
-	assert.Equal(t, avatar, res.AvatarURL)
+	assert.Equal(t, avatar+"?signed", res.AvatarURL)
 	assert.Equal(t, "name1", saved.Name)
 }
 
@@ -1988,14 +2049,13 @@ func TestNewUserUsecase(t *testing.T) {
 	var FollowRepository repository.FollowRepository = &mock.FollowRepositoryMock{}
 
 	var UserProducer messaging.UserProducer = &mock.UserProducerMock{}
-	var NotifProducer messaging.NotifProducer = &mock.NotifProducerMock{}
 	var EmailProducer messaging.EmailProducer = &mock.EmailProducerMock{}
 
 	var EmailSender email.UserEmailSender = &mock.UserEmailSenderMock{}
 	var UserCache cache.UserCache = &mock.UserCacheMock{}
 	var NotifUsecase notifusecase.NotifUsecase = &mock.NotifUsecaseMock{}
 
-	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, NotifProducer, EmailProducer, EmailSender, UserCache, NotifUsecase)
+	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, EmailProducer, &mock.ImageProducerMock{}, EmailSender, UserCache, NotifUsecase, testkit.MediaSigner())
 
 	require.NotEmpty(t, u)
 }
@@ -2004,6 +2064,7 @@ func TestUserUsecaseImpl_VerifyEmail_Success(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	userRepository := &mock.UserRepositoryMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		UserRepository: userRepository,
 		UserCache:      newUserCacheMock(t),
@@ -2165,6 +2226,7 @@ func newVerifyUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRep
 	cfg.SetAuthJWTExpireSeconds(60)
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		Config:         cfg,
 		DB:             gormDB,
 		UserRepository: repo,
@@ -2225,7 +2287,8 @@ func TestUserUsecaseImpl_Verify_Success(t *testing.T) {
 	res, err := u.Verify(context.Background(), *req)
 
 	require.NoError(t, err)
-	require.Equal(t, dto.UserAuth{ID: 1}, res)
+	require.True(t, res.ExpiresAt.After(time.Now()))
+	require.Equal(t, dto.UserAuth{ID: 1, ExpiresAt: res.ExpiresAt}, res)
 }
 
 func TestUserUsecaseImpl_Verify_CachesAuthViewWithoutPassword(t *testing.T) {
@@ -2253,6 +2316,7 @@ func TestUserUsecaseImpl_Verify_CachesAuthViewWithoutPassword(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, cached)
 	assert.Equal(t, int64(3), cached.TokenVersion)
+	assert.True(t, cached.ExpiresAt.IsZero())
 	assert.Equal(t, "user1", cached.Username)
 }
 
@@ -2312,8 +2376,81 @@ func TestUserUsecaseImpl_Verify_FindByID(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 }
 
+func TestVerifyRejectsUnavailableRedis(t *testing.T) {
+	u, _ := newVerifyUsecase(t)
+	u.UserCache = &mock.UserCacheMock{
+		GetFunc: func(context.Context, int64) (*dto.UserAuth, error) { return nil, assert.AnError },
+	}
+	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedToken(t, u.Config, 1)})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusServiceUnavailable, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestRevocationWithStaleCache(t *testing.T) {
+	for _, scenario := range []string{"failed delete", "late fill"} {
+		t.Run(scenario, func(t *testing.T) {
+			u, repo := newVerifyUsecase(t)
+			u.Config.SetAuthEnforceEmailVerification(false)
+			ctx := context.Background()
+			hash, err := bcrypt.GenerateFromPassword([]byte("old-password"), bcrypt.DefaultCost)
+			require.NoError(t, err)
+			account := entity.User{ID: 123, Password: string(hash), TokenVersion: 1}
+			repo.FindByIDFunc = func(_ context.Context, _ *gorm.DB, dst *entity.User, _ int64) error {
+				*dst = account
+				return nil
+			}
+			repo.UpdateFunc = func(_ context.Context, _ *gorm.DB, src *entity.User) error {
+				account = *src
+				return nil
+			}
+			change := func() {
+				_, err := u.Update(ctx, dto.UpdateUserRequest{ID: account.ID, CurrentPassword: "old-password", Password: "new-password"})
+				require.NoError(t, err)
+			}
+			var cached *dto.UserAuth
+			u.UserCache = &mock.UserCacheMock{
+				GetFunc: func(context.Context, int64) (*dto.UserAuth, error) { return cached, nil },
+				DeleteFunc: func(context.Context, int64) error {
+					if scenario == "failed delete" {
+						return errors.New("delete failed")
+					}
+					cached = nil
+					return nil
+				},
+				SetFunc: func(_ context.Context, auth *dto.UserAuth) error {
+					if scenario == "late fill" && account.TokenVersion == 1 {
+						change()
+					}
+					cached = auth
+					return nil
+				},
+			}
+			old := dto.VerifyUserRequest{Token: newSignedTokenWithVersion(t, u.Config, account.ID, 1)}
+			_, err = u.Verify(ctx, old)
+			require.NoError(t, err)
+			if scenario == "failed delete" {
+				change()
+			}
+			require.NotNil(t, cached)
+			require.Equal(t, int64(1), cached.TokenVersion)
+			require.Equal(t, int64(2), account.TokenVersion)
+			_, err = u.Verify(ctx, old)
+			require.Error(t, err)
+			require.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
+			auth, err := u.Verify(ctx, dto.VerifyUserRequest{Token: newSignedTokenWithVersion(t, u.Config, account.ID, 2)})
+			require.NoError(t, err)
+			require.Equal(t, int64(2), auth.TokenVersion)
+		})
+	}
+}
+
 func TestUserUsecaseImpl_Verify_RejectsStaleTokenVersion(t *testing.T) {
 	u, repo := newVerifyUsecase(t)
+	u.UserCache = &mock.UserCacheMock{
+		GetFunc: func(context.Context, int64) (*dto.UserAuth, error) {
+			return &dto.UserAuth{ID: 1, TokenVersion: 1}, nil
+		},
+	}
 
 	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
 		user.ID = id
@@ -2338,4 +2475,35 @@ func TestUserUsecaseImpl_Verify_RejectsSoftDeletedUser(t *testing.T) {
 	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedTokenWithVersion(t, u.Config, 1, 0)})
 	require.Error(t, err)
 	assert.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestWithdrawnFollowDoesNotNotify(t *testing.T) {
+	for count, want := range map[int]int{1: 1, 0: 1, -1: 0} {
+		notifUsecase := &mock.NotifUsecaseMock{NotifyFunc: func(context.Context, dto.NotifyRequest) error { return nil }}
+		u := &userusecase.UserUsecaseImpl{NotifUsecase: notifUsecase}
+		req := dto.NotifyUserBeingFollowedRequest{}
+		converter.DtoUserFollowedEventToDtoNotifyUserBeingFollowedRequest(dto.UserFollowedEvent{FollowerID: 4, FollowingID: 9, Count: count}, &req)
+		require.NoError(t, u.NotifyUserBeingFollowed(context.Background(), req))
+		require.Len(t, notifUsecase.NotifyCalls(), want, "count %d", count)
+	}
+}
+
+func TestUpdateKeepsUnchangedAvatar(t *testing.T) {
+	const old = "https://app.example/image/image/users/8/old.png"
+	u, repo := newUpdateUsecase(t)
+	u.MediaUsecase = &mock.MediaUsecaseMock{
+		StoredAvatarURLFunc: func(context.Context, int64, string) (string, error) { return "", assert.AnError },
+		SignAvatarURLsFunc:  func(context.Context, dto.AvatarURLList) error { return nil },
+	}
+	repo.FindByIDFunc = func(_ context.Context, _ *gorm.DB, user *entity.User, id int64) error {
+		*user = entity.User{ID: id, AvatarURL: old}
+		return nil
+	}
+	repo.UpdateFunc = func(context.Context, *gorm.DB, *entity.User) error { return nil }
+	same, other := old, old+"x"
+	res, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Name: "New", AvatarURL: &same})
+	require.NoError(t, err)
+	require.Equal(t, old, res.AvatarURL)
+	_, err = u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Name: "New", AvatarURL: &other})
+	require.ErrorIs(t, err, assert.AnError)
 }

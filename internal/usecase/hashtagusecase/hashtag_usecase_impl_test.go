@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/hashtagusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/stretchr/testify/require"
@@ -19,6 +20,7 @@ func TestHashtagUsecaseImpl_GetImagesByTag_Success(t *testing.T) {
 	hashtagRepository := &mock.HashtagRepositoryMock{}
 
 	u := &hashtagusecase.HashtagUsecaseImpl{
+		MediaUsecase:      testkit.MediaSigner(),
 		HashtagRepository: hashtagRepository,
 	}
 
@@ -63,6 +65,7 @@ func TestHashtagUsecaseImpl_GetImagesByTag_LastPage(t *testing.T) {
 	hashtagRepository := &mock.HashtagRepositoryMock{}
 
 	u := &hashtagusecase.HashtagUsecaseImpl{
+		MediaUsecase:      testkit.MediaSigner(),
 		HashtagRepository: hashtagRepository,
 	}
 

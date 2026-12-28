@@ -57,6 +57,11 @@ func (c *ImageConsumer) SyncImageToElasticsearch(ctx context.Context, record *kg
 		return errkit.AddFuncName(errkit.WrapNonRetryable(err), "messaging.(*ImageConsumer).SyncImageToElasticsearch")
 	}
 
+	// The reason negative ids are skipped is because story deletions share the image.deleted topic for storage cleanup and are never indexed.
+	if event.ID < 0 {
+		return nil
+	}
+
 	req := dto.SyncImageToElasticsearchRequest{}
 	converter.DtoImageUploadedEventToDtoSyncImageToElasticsearchRequest(event, &req)
 

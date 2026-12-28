@@ -1,4 +1,6 @@
 x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-production}
+  AUTH_ENFORCE_EMAIL_VERIFICATION: ${AUTH_ENFORCE_EMAIL_VERIFICATION:-false}
   # Any config key can be set here as KEY_WITH_UNDERSCORES (Viper AutomaticEnv).
   RATELIMIT_ENABLED: ${RATELIMIT_ENABLED:-false}
   DATABASE_HOST: postgres
@@ -50,7 +52,12 @@ services:
 
   webserver:
     <<: *app-service
+    environment:
+      <<: *app-env
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-}
     command: ["/app/bin/webserver"]
+    stop_grace_period: 30s
     ports:
       - "${APP_PORT:-23001}:3000"
     depends_on:
@@ -68,6 +75,7 @@ services:
   workerconsumer:
     <<: *app-service
     command: ["/app/bin/workerconsumer"]
+    stop_grace_period: 30s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -83,6 +91,7 @@ services:
   workerproducer:
     <<: *app-service
     command: ["/app/bin/workerproducer"]
+    stop_grace_period: 30s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -94,6 +103,7 @@ services:
   workeridempotencycleaner:
     <<: *app-service
     command: ["/app/bin/workeridempotencycleaner"]
+    stop_grace_period: 30s
     depends_on:
       migrate:
         condition: service_completed_successfully
