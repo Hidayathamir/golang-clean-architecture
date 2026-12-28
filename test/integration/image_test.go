@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/topic"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
@@ -51,6 +53,53 @@ type observingImages struct {
 func (r observingImages) FindByID(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 	r.started <- struct{}{}
 	return r.ImageRepository.FindByID(ctx, db, image, id)
+}
+
+func TestConcurrentCommentDeletionPostgres(t *testing.T) {
+	ctx, u := imageFixture(t)
+	tx := u.DB.Begin()
+	require.NoError(t, tx.Error)
+	defer tx.Rollback()
+	require.NoError(t, u.ImageRepository.FindByID(ctx, tx, &entity.Image{}, 1))
+	started := make(chan struct{}, 2)
+	deleting := *u
+	deleting.ImageRepository = observingImages{u.ImageRepository, started}
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			results <- deleting.DeleteImageComment(ctx, dto.DeleteImageCommentRequest{ImageID: 1, CommentID: 2})
+		}()
+	}
+	for range 2 {
+		select {
+		case <-started:
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+	require.NoError(t, tx.Commit().Error)
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	require.NoError(t, first)
+	require.Error(t, second)
+	require.Equal(t, http.StatusNotFound, errkit.GetHTTPError(second).HTTPCode)
+	var rows []entity.Outbox
+	require.NoError(t, u.DB.Where("topic = ?", topic.ImageCommented.Primary).Find(&rows).Error)
+	require.Len(t, rows, 1)
+	var event dto.ImageCommentedEvent
+	require.NoError(t, json.Unmarshal(rows[0].Payload, &event))
+	require.Equal(t, -2, event.Count)
+	require.NoError(t, u.BatchUpdateImageCommentCount(ctx, dto.BatchUpdateImageCommentCountRequest{
+		ImageIncreaseCommentCountList: dto.ImageIncreaseCommentCountList{{ImageID: event.ImageID, Count: event.Count}},
+	}))
+	var image entity.Image
+	require.NoError(t, u.ImageRepository.FindByID(ctx, u.DB, &image, 1))
+	require.Zero(t, image.CommentCount)
+	var live int64
+	require.NoError(t, u.DB.Model(&entity.Comment{}).Count(&live).Error)
+	require.Zero(t, live)
 }
 
 func TestDeletedImagePostgres(t *testing.T) {
