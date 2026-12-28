@@ -28,17 +28,78 @@ func DetectType(data []byte) string {
 func isComplete(data []byte, format string) bool {
 	switch format {
 	case "jpeg":
-		// The reason the last scan marker is compared is because an embedded thumbnail carries its own end marker before the main image data.
-		scan := bytes.LastIndex(data, []byte{0xff, 0xda})
-		return scan >= 0 && bytes.LastIndex(data, []byte{0xff, 0xd9}) > scan
+		return isJPEGComplete(data)
 	case "png":
 		pixels := bytes.Index(data, []byte("IDAT"))
 		return pixels >= 0 && bytes.LastIndex(data, []byte("IEND\xae\x42\x60\x82")) > pixels
 	case "gif":
-		return bytes.HasSuffix(bytes.TrimRight(data, "\x00"), []byte{0x3b})
+		return isGIFComplete(data)
 	default:
 		return false
 	}
+}
+
+// isJPEGComplete walks the segments to the first scan of the main image, so an
+// embedded thumbnail or data appended after the image cannot mislead it.
+func isJPEGComplete(data []byte) bool {
+	const (
+		startOfScan = 0xda
+		endOfImage  = 0xd9
+	)
+	for pos := 2; pos+4 <= len(data); {
+		if data[pos] != 0xff {
+			return false
+		}
+		marker := data[pos+1]
+		switch {
+		case marker == 0xff:
+			pos++
+		case marker == startOfScan:
+			return bytes.Contains(data[pos+2:], []byte{0xff, endOfImage})
+		case marker == endOfImage:
+			return false
+		case marker == 0x01 || marker >= 0xd0 && marker <= 0xd7:
+			pos += 2
+		default:
+			pos += 2 + int(binary.BigEndian.Uint16(data[pos+2:]))
+		}
+	}
+	return false
+}
+
+// isGIFComplete reports whether the first frame is stored in full. Later data
+// is ignored because the file is displayable without it.
+func isGIFComplete(data []byte) bool {
+	const extension, frame = 0x21, 0x2c
+	colorTable := func(flags byte) int {
+		if flags&0x80 == 0 {
+			return 0
+		}
+		return 3 << (flags&7 + 1)
+	}
+	pos := 13 + colorTable(data[10])
+	for pos+10 < len(data) {
+		isFrame := data[pos] == frame
+		switch {
+		case isFrame:
+			pos += 11 + colorTable(data[pos+9])
+		case data[pos] == extension:
+			pos += 2
+		default:
+			return false
+		}
+		for pos < len(data) && data[pos] != 0 {
+			pos += 1 + int(data[pos])
+		}
+		if pos >= len(data) {
+			return false
+		}
+		pos++
+		if isFrame {
+			return true
+		}
+	}
+	return false
 }
 
 func isWebP(data []byte) bool {
