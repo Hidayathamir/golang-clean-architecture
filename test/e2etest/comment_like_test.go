@@ -61,7 +61,7 @@ func TestCommentLike(t *testing.T) {
 
 	tokenA := registerAndLoginDefaultUser(t)
 	imageID := uploadImage(t, tokenA)
-	tokenB := registerAndLoginUser(t, "comment-liker", "password1234", "Comment Liker")
+	tokenB := registerAndLoginUser(t, "comment_liker", "password1234", "Comment Liker")
 
 	parentID := createComment(t, tokenA, imageID, "parent")
 	replyID := createReply(t, tokenB, imageID, parentID, "a reply")
