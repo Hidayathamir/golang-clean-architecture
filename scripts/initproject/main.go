@@ -3,17 +3,21 @@
 //
 // It is meant to be the single mechanical step an agent or a human runs after
 // cloning the template. It refuses to run twice: the TEMPLATE_NOT_INITIALIZED
-// marker only exists in an uninitialized fork, and is deleted on success.
+// marker only exists in an uninitialized fork, and is deleted on success. A
+// failure restores the original files, so the same command can run again.
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 )
 
 const (
@@ -93,18 +97,25 @@ func run(name, module, db string) error {
 		db = strings.NewReplacer("-", "_", ".", "_").Replace(name)
 	}
 
-	renamed, err := rewriteTree(module, name, db)
+	saved, err := takeBackup()
 	if err != nil {
 		return err
 	}
 
-	// The bootstrap section only makes sense before the rewrite, so it goes away
-	// together with the marker.
-	if err := stripBootstrap("README.md"); err != nil {
-		return err
+	// The reason signals are caught is because an interrupted generator must still lead to a restored tree.
+	interrupted := make(chan os.Signal, 1)
+	signal.Notify(interrupted, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(interrupted)
+
+	renamed, err := rename(module, name, db)
+	if err == nil && len(interrupted) > 0 {
+		err = errors.New("interrupted")
 	}
-	if err := os.Remove(markerFile); err != nil {
-		return fmt.Errorf("remove %s: %w", markerFile, err)
+	if err != nil {
+		if restoreErr := saved.restore(); restoreErr != nil {
+			return fmt.Errorf("%w\nrestoring the template also failed; run `git checkout . && git clean -n` to inspect it: %w", err, restoreErr)
+		}
+		return fmt.Errorf("%w\nthe template was restored; fix the problem and run init-project again", err)
 	}
 
 	fmt.Printf("✅ Renamed %d files\n", renamed)
@@ -113,14 +124,31 @@ func run(name, module, db string) error {
 	fmt.Printf("   database: %s\n", db)
 	fmt.Println()
 
-	if err := regenerate(); err != nil {
-		return err
-	}
 	if err := activateHooks(); err != nil {
 		return err
 	}
 	fmt.Println("Next: make setup")
 	return nil
+}
+
+// rename rewrites the tree and removes the marker last, so the marker is gone
+// only when the whole project is renamed and its generated code is rebuilt.
+func rename(module, name, db string) (int, error) {
+	renamed, err := rewriteTree(module, name, db)
+	if err != nil {
+		return 0, err
+	}
+	// The reason the bootstrap section goes away is because its instructions apply only before the rename.
+	if err := stripBootstrap("README.md"); err != nil {
+		return 0, err
+	}
+	if err := regenerate(); err != nil {
+		return 0, err
+	}
+	if err := os.Remove(markerFile); err != nil {
+		return 0, fmt.Errorf("remove %s: %w", markerFile, err)
+	}
+	return renamed, nil
 }
 
 // activateHooks turns the shared hooks on (core.hooksPath = .githooks) so a
