@@ -3,6 +3,7 @@ package testkit
 import (
 	"context"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 )
 
@@ -13,5 +14,14 @@ func MediaSigner() *mock.MediaUsecaseMock {
 			*url += "?signed"
 		}
 		return nil
+	}, SignAvatarURLsFunc: func(_ context.Context, avatars dto.AvatarURLList) error {
+		for _, avatar := range avatars {
+			if *avatar.URL != "" {
+				*avatar.URL += "?signed"
+			}
+		}
+		return nil
+	}, StoredAvatarURLFunc: func(_ context.Context, _ int64, url string) (string, error) {
+		return url, nil
 	}}
 }

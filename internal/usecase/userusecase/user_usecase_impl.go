@@ -167,6 +167,11 @@ func (u *UserUsecaseImpl) Current(ctx context.Context, req dto.GetUserRequest) (
 	if err == nil && cachedUserAuth != nil {
 		res := dto.UserResponse{}
 		converter.DtoUserAuthToDtoUserResponse(*cachedUserAuth, &res)
+
+		err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+		if err != nil {
+			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Current")
+		}
 		return res, nil
 	}
 
@@ -184,6 +189,11 @@ func (u *UserUsecaseImpl) Current(ctx context.Context, req dto.GetUserRequest) (
 
 	res := dto.UserResponse{}
 	converter.EntityUserToDtoUserResponse(user, &res)
+
+	err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+	if err != nil {
+		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Current")
+	}
 
 	return res, nil
 }
@@ -395,6 +405,11 @@ func (u *UserUsecaseImpl) GetProfile(ctx context.Context, req dto.GetProfileRequ
 	res := dto.ProfileResponse{}
 	converter.EntityUserAndUserStatToDtoProfileResponse(user, userStat, &res)
 
+	err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+	if err != nil {
+		return dto.ProfileResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).GetProfile")
+	}
+
 	return res, nil
 }
 
@@ -541,6 +556,11 @@ func (u *UserUsecaseImpl) Login(ctx context.Context, req dto.LoginUserRequest) (
 
 	res := dto.UserLoginResponse{}
 	converter.EntityUserToDtoUserLoginResponse(user, &res)
+
+	err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+	if err != nil {
+		return dto.UserLoginResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Login")
+	}
 	res.Token = token
 
 	return res, nil
@@ -640,6 +660,12 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 			err = errkit.SetMessage(errkit.SetCode(err, http.StatusBadRequest), "avatar_url must be an absolute http(s) URL")
 			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 		}
+
+		stored, err := u.MediaUsecase.StoredAvatarURL(ctx, req.ID, *req.AvatarURL)
+		if err != nil {
+			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+		}
+		req.AvatarURL = &stored
 	}
 
 	user := entity.User{}
@@ -695,6 +721,11 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 
 	res := dto.UserResponse{}
 	converter.EntityUserToDtoUserResponse(user, &res)
+
+	err = u.MediaUsecase.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: res.ID, URL: &res.AvatarURL}})
+	if err != nil {
+		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+	}
 
 	return res, nil
 }

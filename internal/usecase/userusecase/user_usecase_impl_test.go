@@ -18,6 +18,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/email"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
@@ -406,6 +407,7 @@ func TestUserUsecaseImpl_Current_Success(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	UserRepository := &mock.UserRepositoryMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		UserRepository: UserRepository,
 		UserCache:      newUserCacheMock(t),
@@ -493,6 +495,7 @@ func TestUserUsecaseImpl_Current_Success_BioFromCache(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	UserRepository := &mock.UserRepositoryMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		UserRepository: UserRepository,
 		UserCache: &mock.UserCacheMock{
@@ -521,6 +524,7 @@ func TestUserUsecaseImpl_Current_Success_AvatarFromCache(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	UserRepository := &mock.UserRepositoryMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		UserRepository: UserRepository,
 		UserCache: &mock.UserCacheMock{
@@ -543,7 +547,7 @@ func TestUserUsecaseImpl_Current_Success_AvatarFromCache(t *testing.T) {
 	res, err := u.Current(context.Background(), *req)
 
 	require.NoError(t, err)
-	require.Equal(t, "https://cdn.example/avatar.png", res.AvatarURL)
+	require.Equal(t, "https://cdn.example/avatar.png?signed", res.AvatarURL)
 	require.False(t, findCalled, "a cache hit must not hit the database")
 }
 
@@ -1034,6 +1038,7 @@ func TestUserUsecaseImpl_GetProfile_Success(t *testing.T) {
 	userStatRepository := &mock.UserStatRepositoryMock{}
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		UserRepository:     userRepository,
 		UserStatRepository: userStatRepository,
@@ -1054,7 +1059,7 @@ func TestUserUsecaseImpl_GetProfile_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, int64(3), res.ID)
 	require.Equal(t, "alice", res.Username)
-	require.Equal(t, "https://cdn.example/alice.png", res.AvatarURL)
+	require.Equal(t, "https://cdn.example/alice.png?signed", res.AvatarURL)
 	require.Equal(t, "hello bio", res.Bio)
 	require.Equal(t, 10, res.FollowerCount)
 	require.Equal(t, 4, res.FollowingCount)
@@ -1066,6 +1071,7 @@ func TestUserUsecaseImpl_GetProfile_Success_NoStatRow(t *testing.T) {
 	userStatRepository := &mock.UserStatRepositoryMock{}
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		UserRepository:     userRepository,
 		UserStatRepository: userStatRepository,
@@ -1134,6 +1140,7 @@ func newLoginUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRepo
 	cfg.SetAuthJWTExpireSeconds(60)
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		Config:         cfg,
 		DB:             gormDB,
 		UserRepository: repo,
@@ -1216,7 +1223,7 @@ func TestUserUsecaseImpl_Login_Success(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	require.NotEmpty(t, res.Token)
-	require.Equal(t, "https://cdn.example/avatar.png", res.AvatarURL)
+	require.Equal(t, "https://cdn.example/avatar.png?signed", res.AvatarURL)
 
 	claims := &jwt.RegisteredClaims{}
 	token, err := jwt.ParseWithClaims(res.Token, claims, func(token *jwt.Token) (interface{}, error) {
@@ -1320,6 +1327,7 @@ func TestUserUsecaseImpl_Login_Fail_SignAccessToken(t *testing.T) {
 	cfg.SetAuthJWTExpireSeconds(60)
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		Config:         cfg,
 		DB:             gormDB,
 		UserRepository: repo,
@@ -1628,6 +1636,7 @@ func TestUserUsecaseImpl_Update_Success(t *testing.T) {
 	UserRepository := &mock.UserRepositoryMock{}
 	UserProducer := &mock.UserProducerMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		Config:         config.NewConfig(),
 		UserRepository: UserRepository,
@@ -1670,6 +1679,7 @@ func TestUserUsecaseImpl_Update_Fail_ValidateStruct(t *testing.T) {
 	UserRepository := &mock.UserRepositoryMock{}
 	UserProducer := &mock.UserProducerMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		Config:         config.NewConfig(),
 		UserRepository: UserRepository,
@@ -1708,6 +1718,7 @@ func TestUserUsecaseImpl_Update_Fail_FindByID(t *testing.T) {
 	UserRepository := &mock.UserRepositoryMock{}
 	UserProducer := &mock.UserProducerMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		Config:         config.NewConfig(),
 		UserRepository: UserRepository,
@@ -1745,6 +1756,7 @@ func TestUserUsecaseImpl_Update_Fail_Update(t *testing.T) {
 	UserRepository := &mock.UserRepositoryMock{}
 	UserProducer := &mock.UserProducerMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		Config:         config.NewConfig(),
 		UserRepository: UserRepository,
@@ -1867,7 +1879,7 @@ func TestUserUsecaseImpl_Update_SetsAvatarURL(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, avatar, saved.AvatarURL)
-	assert.Equal(t, avatar, res.AvatarURL)
+	assert.Equal(t, avatar+"?signed", res.AvatarURL)
 	assert.Equal(t, "name1", saved.Name)
 }
 
@@ -2043,7 +2055,7 @@ func TestNewUserUsecase(t *testing.T) {
 	var UserCache cache.UserCache = &mock.UserCacheMock{}
 	var NotifUsecase notifusecase.NotifUsecase = &mock.NotifUsecaseMock{}
 
-	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, NotifProducer, EmailProducer, EmailSender, UserCache, NotifUsecase)
+	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, NotifProducer, EmailProducer, EmailSender, UserCache, NotifUsecase, testkit.MediaSigner())
 
 	require.NotEmpty(t, u)
 }
@@ -2052,6 +2064,7 @@ func TestUserUsecaseImpl_VerifyEmail_Success(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	userRepository := &mock.UserRepositoryMock{}
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		DB:             gormDB,
 		UserRepository: userRepository,
 		UserCache:      newUserCacheMock(t),
@@ -2213,6 +2226,7 @@ func newVerifyUsecase(t *testing.T) (*userusecase.UserUsecaseImpl, *mock.UserRep
 	cfg.SetAuthJWTExpireSeconds(60)
 
 	u := &userusecase.UserUsecaseImpl{
+		MediaUsecase:   testkit.MediaSigner(),
 		Config:         cfg,
 		DB:             gormDB,
 		UserRepository: repo,

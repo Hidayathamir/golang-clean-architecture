@@ -208,6 +208,11 @@ func (u *StoryUsecaseImpl) GetViewers(ctx context.Context, req dto.StoryViewersR
 	res := dto.StoryViewerResponseList{}
 	converter.EntityStoryViewerListToDtoStoryViewerResponseList(storyViewerList, &res)
 
+	err = u.MediaUsecase.SignAvatarURLs(ctx, res.AvatarURLs())
+	if err != nil {
+		return dto.StoryViewersResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).GetViewers")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(storyViewerList) > 0 {

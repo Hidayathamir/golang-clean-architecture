@@ -5,6 +5,7 @@ package mock
 
 import (
 	"context"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"sync"
 )
@@ -19,8 +20,14 @@ var _ mediausecase.MediaUsecase = &MediaUsecaseMock{}
 //
 //		// make and configure a mocked mediausecase.MediaUsecase
 //		mockedMediaUsecase := &MediaUsecaseMock{
+//			SignAvatarURLsFunc: func(ctx context.Context, avatars dto.AvatarURLList) error {
+//				panic("mock out the SignAvatarURLs method")
+//			},
 //			SignReadURLsFunc: func(ctx context.Context, urls []*string) error {
 //				panic("mock out the SignReadURLs method")
+//			},
+//			StoredAvatarURLFunc: func(ctx context.Context, userID int64, url string) (string, error) {
+//				panic("mock out the StoredAvatarURL method")
 //			},
 //		}
 //
@@ -29,11 +36,24 @@ var _ mediausecase.MediaUsecase = &MediaUsecaseMock{}
 //
 //	}
 type MediaUsecaseMock struct {
+	// SignAvatarURLsFunc mocks the SignAvatarURLs method.
+	SignAvatarURLsFunc func(ctx context.Context, avatars dto.AvatarURLList) error
+
 	// SignReadURLsFunc mocks the SignReadURLs method.
 	SignReadURLsFunc func(ctx context.Context, urls []*string) error
 
+	// StoredAvatarURLFunc mocks the StoredAvatarURL method.
+	StoredAvatarURLFunc func(ctx context.Context, userID int64, url string) (string, error)
+
 	// calls tracks calls to the methods.
 	calls struct {
+		// SignAvatarURLs holds details about calls to the SignAvatarURLs method.
+		SignAvatarURLs []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Avatars is the avatars argument value.
+			Avatars dto.AvatarURLList
+		}
 		// SignReadURLs holds details about calls to the SignReadURLs method.
 		SignReadURLs []struct {
 			// Ctx is the ctx argument value.
@@ -41,8 +61,55 @@ type MediaUsecaseMock struct {
 			// Urls is the urls argument value.
 			Urls []*string
 		}
+		// StoredAvatarURL holds details about calls to the StoredAvatarURL method.
+		StoredAvatarURL []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID int64
+			// URL is the url argument value.
+			URL string
+		}
 	}
-	lockSignReadURLs sync.RWMutex
+	lockSignAvatarURLs  sync.RWMutex
+	lockSignReadURLs    sync.RWMutex
+	lockStoredAvatarURL sync.RWMutex
+}
+
+// SignAvatarURLs calls SignAvatarURLsFunc.
+func (mock *MediaUsecaseMock) SignAvatarURLs(ctx context.Context, avatars dto.AvatarURLList) error {
+	if mock.SignAvatarURLsFunc == nil {
+		panic("MediaUsecaseMock.SignAvatarURLsFunc: method is nil but MediaUsecase.SignAvatarURLs was just called")
+	}
+	callInfo := struct {
+		Ctx     context.Context
+		Avatars dto.AvatarURLList
+	}{
+		Ctx:     ctx,
+		Avatars: avatars,
+	}
+	mock.lockSignAvatarURLs.Lock()
+	mock.calls.SignAvatarURLs = append(mock.calls.SignAvatarURLs, callInfo)
+	mock.lockSignAvatarURLs.Unlock()
+	return mock.SignAvatarURLsFunc(ctx, avatars)
+}
+
+// SignAvatarURLsCalls gets all the calls that were made to SignAvatarURLs.
+// Check the length with:
+//
+//	len(mockedMediaUsecase.SignAvatarURLsCalls())
+func (mock *MediaUsecaseMock) SignAvatarURLsCalls() []struct {
+	Ctx     context.Context
+	Avatars dto.AvatarURLList
+} {
+	var calls []struct {
+		Ctx     context.Context
+		Avatars dto.AvatarURLList
+	}
+	mock.lockSignAvatarURLs.RLock()
+	calls = mock.calls.SignAvatarURLs
+	mock.lockSignAvatarURLs.RUnlock()
+	return calls
 }
 
 // SignReadURLs calls SignReadURLsFunc.
@@ -78,5 +145,45 @@ func (mock *MediaUsecaseMock) SignReadURLsCalls() []struct {
 	mock.lockSignReadURLs.RLock()
 	calls = mock.calls.SignReadURLs
 	mock.lockSignReadURLs.RUnlock()
+	return calls
+}
+
+// StoredAvatarURL calls StoredAvatarURLFunc.
+func (mock *MediaUsecaseMock) StoredAvatarURL(ctx context.Context, userID int64, url string) (string, error) {
+	if mock.StoredAvatarURLFunc == nil {
+		panic("MediaUsecaseMock.StoredAvatarURLFunc: method is nil but MediaUsecase.StoredAvatarURL was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		UserID int64
+		URL    string
+	}{
+		Ctx:    ctx,
+		UserID: userID,
+		URL:    url,
+	}
+	mock.lockStoredAvatarURL.Lock()
+	mock.calls.StoredAvatarURL = append(mock.calls.StoredAvatarURL, callInfo)
+	mock.lockStoredAvatarURL.Unlock()
+	return mock.StoredAvatarURLFunc(ctx, userID, url)
+}
+
+// StoredAvatarURLCalls gets all the calls that were made to StoredAvatarURL.
+// Check the length with:
+//
+//	len(mockedMediaUsecase.StoredAvatarURLCalls())
+func (mock *MediaUsecaseMock) StoredAvatarURLCalls() []struct {
+	Ctx    context.Context
+	UserID int64
+	URL    string
+} {
+	var calls []struct {
+		Ctx    context.Context
+		UserID int64
+		URL    string
+	}
+	mock.lockStoredAvatarURL.RLock()
+	calls = mock.calls.StoredAvatarURL
+	mock.lockStoredAvatarURL.RUnlock()
 	return calls
 }

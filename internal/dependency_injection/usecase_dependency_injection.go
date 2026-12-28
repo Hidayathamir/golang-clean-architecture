@@ -51,7 +51,7 @@ func SetupUsecases(
 	notifUsecase = notifusecase.NewNotifUsecaseMwLogger(notifUsecase)
 
 	var userUsecase userusecase.UserUsecase
-	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, repositories.UserStatRepository, repositories.FollowRepository, messagings.UserProducer, messagings.NotifProducer, messagings.EmailProducer, emails.UserEmailSender, caches.UserCache, notifUsecase)
+	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, repositories.UserStatRepository, repositories.FollowRepository, messagings.UserProducer, messagings.NotifProducer, messagings.EmailProducer, emails.UserEmailSender, caches.UserCache, notifUsecase, mediaUsecase)
 	userUsecase = userusecase.NewUserUsecaseMwLogger(userUsecase)
 
 	var hashtagUsecase hashtagusecase.HashtagUsecase

@@ -76,6 +76,18 @@ func TestS3PrivateRead(t *testing.T) {
 	require.Equal(t, "image/jpeg", contentType)
 	require.Equal(t, picture, data)
 
+	avatar, err := signer.StoredAvatarURL(ctx, 7, readURL)
+	require.NoError(t, err)
+	require.Equal(t, stored, avatar, "a stored avatar must not keep its signature")
+	require.NoError(t, signer.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: 7, URL: &avatar}}))
+	status, _, data = send(http.MethodGet, avatar, nil)
+	require.Equal(t, http.StatusOK, status)
+	require.Equal(t, picture, data)
+	foreign := s3key.ImageURL(cfg.GetAWSBrowserEndpoint(), keys[1])
+	require.NoError(t, signer.SignAvatarURLs(ctx, dto.AvatarURLList{{UserID: 7, URL: &foreign}}))
+	status, _, _ = send(http.MethodGet, foreign, nil)
+	require.Equal(t, http.StatusForbidden, status, "an avatar must not open another user's image")
+
 	status, _, _ = send(http.MethodGet, strings.Replace(readURL, keys[0], keys[1], 1), nil)
 	require.Equal(t, http.StatusForbidden, status, "signature reused for another object")
 

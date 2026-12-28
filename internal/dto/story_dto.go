@@ -53,6 +53,15 @@ type StoryViewerResponse struct {
 
 type StoryViewerResponseList []StoryViewerResponse
 
+// AvatarURLs returns the avatar URL of each viewer.
+func (l StoryViewerResponseList) AvatarURLs() AvatarURLList {
+	avatars := make(AvatarURLList, len(l))
+	for i := range l {
+		avatars[i] = AvatarURL{UserID: l[i].UserID, URL: &l[i].AvatarURL}
+	}
+	return avatars
+}
+
 type StoryViewersResponse = CursorPage[StoryViewerResponseList]
 
 // StoryGroup is one author's active stories, newest first.

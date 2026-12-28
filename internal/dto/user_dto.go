@@ -180,3 +180,11 @@ type UserFollowedEvent struct {
 func (u *UserFollowedEvent) GetID() string {
 	return strconv.FormatInt(u.ID, 10)
 }
+
+// AvatarURL points at the avatar URL of one user inside a response.
+type AvatarURL struct {
+	UserID int64
+	URL    *string
+}
+
+type AvatarURLList []AvatarURL

@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/email"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"gorm.io/gorm"
 )
@@ -52,6 +53,7 @@ type UserUsecaseImpl struct {
 	UserCache cache.UserCache
 
 	NotifUsecase notifusecase.NotifUsecase
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewUserUsecase(
@@ -71,6 +73,7 @@ func NewUserUsecase(
 	UserCache cache.UserCache,
 
 	NotifUsecase notifusecase.NotifUsecase,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *UserUsecaseImpl {
 	return &UserUsecaseImpl{
 		Config: Cfg,
@@ -89,5 +92,6 @@ func NewUserUsecase(
 		UserCache: UserCache,
 
 		NotifUsecase: NotifUsecase,
+		MediaUsecase: MediaUsecase,
 	}
 }

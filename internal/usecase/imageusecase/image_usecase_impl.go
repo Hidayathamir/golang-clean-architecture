@@ -932,6 +932,11 @@ func (u *ImageUsecaseImpl) findTaggedUsers(ctx context.Context, imageID int64) (
 
 	converter.EntityImageTagListAndUserListToDtoTaggedUserResponseList(tagList, users, &res)
 
+	err = u.MediaUsecase.SignAvatarURLs(ctx, res.AvatarURLs())
+	if err != nil {
+		return res, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).findTaggedUsers")
+	}
+
 	return res, nil
 }
 

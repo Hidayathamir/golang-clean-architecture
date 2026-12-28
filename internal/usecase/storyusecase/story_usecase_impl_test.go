@@ -327,6 +327,7 @@ func TestStoryUsecaseImpl_GetViewers_Success(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 	}
@@ -359,7 +360,7 @@ func TestStoryUsecaseImpl_GetViewers_Success(t *testing.T) {
 	require.Equal(t, int64(2), res.Data[0].UserID)
 	require.Equal(t, "two", res.Data[0].Username)
 	require.Equal(t, "Two", res.Data[0].Name)
-	require.Equal(t, "a-2", res.Data[0].AvatarURL)
+	require.Equal(t, "a-2?signed", res.Data[0].AvatarURL)
 	require.Equal(t, now, res.Data[0].SeenAt)
 	require.NotEmpty(t, res.NextCursor)
 	require.Equal(t, int64(101), decodeCursorID(t, res.NextCursor))
@@ -369,6 +370,7 @@ func TestStoryUsecaseImpl_GetViewers_Success_LastPage(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 	}
@@ -395,6 +397,7 @@ func TestStoryUsecaseImpl_GetViewers_Success_PassesCursor(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 	}

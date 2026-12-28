@@ -1723,7 +1723,7 @@ func TestImageUsecaseImpl_GetImage_ReturnsTaggedUsers(t *testing.T) {
 	require.Len(t, res.TaggedUsers, 2)
 	require.Equal(t, int64(2), res.TaggedUsers[0].UserID)
 	require.Equal(t, "two", res.TaggedUsers[0].Username)
-	require.Equal(t, "avatar", res.TaggedUsers[0].AvatarURL)
+	require.Equal(t, "avatar?signed", res.TaggedUsers[0].AvatarURL)
 	require.Equal(t, &x, res.TaggedUsers[0].X)
 	require.Equal(t, &y, res.TaggedUsers[0].Y)
 	require.Equal(t, int64(3), res.TaggedUsers[1].UserID)

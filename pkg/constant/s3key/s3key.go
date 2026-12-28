@@ -84,6 +84,19 @@ func KeyFromImageURL(endpoints []string, url string) string {
 	return url
 }
 
+// MediaKey returns the object key of a URL on one of our own endpoints. Any
+// query, such as an old signature, is ignored. Other URLs return false.
+func MediaKey(endpoints []string, raw string) (string, bool) {
+	raw, _, _ = strings.Cut(raw, "?")
+	for _, endpoint := range endpoints {
+		prefix := ImageURL(strings.TrimSuffix(endpoint, "/"), "")
+		if key, found := strings.CutPrefix(raw, prefix); found && key != "" {
+			return key, true
+		}
+	}
+	return "", false
+}
+
 // stripBucketAfterAuthority returns the object key after the bucket segment
 // following the URL authority, or "" when the shape does not match. The
 // browser form (/image/image/<key>) is tried first because it is the only

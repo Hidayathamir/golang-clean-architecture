@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/storage"
 )
 
@@ -12,6 +13,8 @@ import (
 // MediaUsecase turns stored media URLs into URLs a viewer can fetch.
 type MediaUsecase interface {
 	SignReadURLs(ctx context.Context, urls []*string) error
+	SignAvatarURLs(ctx context.Context, avatars dto.AvatarURLList) error
+	StoredAvatarURL(ctx context.Context, userID int64, url string) (string, error)
 }
 
 var _ MediaUsecase = &MediaUsecaseImpl{}

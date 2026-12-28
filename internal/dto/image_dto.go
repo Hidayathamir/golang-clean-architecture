@@ -33,6 +33,15 @@ type TaggedUserResponse struct {
 
 type TaggedUserResponseList []TaggedUserResponse
 
+// AvatarURLs returns the avatar URL of each tagged user.
+func (l TaggedUserResponseList) AvatarURLs() AvatarURLList {
+	avatars := make(AvatarURLList, len(l))
+	for i := range l {
+		avatars[i] = AvatarURL{UserID: l[i].UserID, URL: &l[i].AvatarURL}
+	}
+	return avatars
+}
+
 // ImageTagInput is one tagged user in a create/update request. Coordinates are
 // optional and normalized to 0..1 of the image bounds.
 type ImageTagInput struct {
@@ -56,6 +65,8 @@ type PresignUploadImageRequest struct {
 	Size        int64  `json:"size"         validate:"omitempty,min=1"`
 }
 
+// PresignUploadImageResponse tells the client where to upload. URL identifies
+// the upload and is not readable: use the signed URL that confirmation returns.
 type PresignUploadImageResponse struct {
 	UploadURL     string            `json:"upload_url"`
 	Key           string            `json:"key"`
