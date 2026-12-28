@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -24,7 +25,9 @@ func (r *CommentRepositoryImpl) Create(ctx context.Context, db *gorm.DB, comment
 func (r *CommentRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 	err := db.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where(column.ID.Eq(id)).Take(comment).Error
 	if err != nil {
-		err = errkit.SetCode(err, http.StatusNotFound)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			err = errkit.SetCode(err, http.StatusNotFound)
+		}
 		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).FindByID")
 	}
 	return nil

@@ -1,0 +1,99 @@
+package integration_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+)
+
+func imageFixture(t *testing.T) (context.Context, *imageusecase.ImageUsecaseImpl) {
+	t.Helper()
+	cfg, db := testkit.DisposableSchema(t)
+	cfg.Set(config.KafkaProducerEnabled, true)
+	validatorkit.SetupValidator(cfg)
+	for _, table := range []string{"images", "comments", "likes", "comment_likes", "outboxes"} {
+		require.NoError(t, db.Exec("CREATE TABLE "+table+" (LIKE public."+table+" INCLUDING DEFAULTS)").Error)
+	}
+	require.NoError(t, db.Create(&entity.Image{ID: 1, UserID: 7, URL: "fixture", CommentCount: 2}).Error)
+	parent := int64(2)
+	require.NoError(t, db.Create(&entity.Comment{ID: parent, UserID: 7, ImageID: 1, Comment: "root"}).Error)
+	require.NoError(t, db.Create(&entity.Comment{ID: 3, UserID: 7, ImageID: 1, ParentCommentID: &parent, Comment: "reply"}).Error)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+	return ctxuserauth.Set(ctx, &dto.UserAuth{ID: 7}), &imageusecase.ImageUsecaseImpl{
+		Cfg: cfg, DB: db, ImageRepository: repository.NewImageRepository(cfg),
+		CommentRepository:     repository.NewCommentRepository(cfg),
+		LikeRepository:        repository.NewLikeRepository(cfg),
+		CommentLikeRepository: repository.NewCommentLikeRepository(cfg),
+		ImageProducer:         messaging.NewImageProducer(cfg, repository.NewOutboxRepository(cfg)),
+	}
+}
+
+type observingImages struct {
+	repository.ImageRepository
+	started chan struct{}
+}
+
+func (r observingImages) FindByID(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	r.started <- struct{}{}
+	return r.ImageRepository.FindByID(ctx, db, image, id)
+}
+
+func TestDeletedImagePostgres(t *testing.T) {
+	ctx, u := imageFixture(t)
+	require.NoError(t, u.DB.Create(&entity.Like{ID: 1, UserID: 7, ImageID: 1}).Error)
+	missing := func(err error) {
+		t.Helper()
+		require.Error(t, err)
+		require.Equal(t, http.StatusNotFound, errkit.GetHTTPError(err).HTTPCode)
+	}
+	tx := u.DB.Begin()
+	require.NoError(t, tx.Error)
+	defer tx.Rollback()
+	require.NoError(t, u.ImageRepository.DeleteByID(ctx, tx, &entity.Image{ID: 1}))
+	started := make(chan struct{}, 1)
+	concurrent := *u
+	concurrent.ImageRepository = observingImages{u.ImageRepository, started}
+	done := make(chan error, 1)
+	go func() { done <- concurrent.Comment(ctx, dto.CommentImageRequest{ImageID: 1, Comment: "late"}) }()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	require.NoError(t, tx.Commit().Error)
+	missing(<-done)
+	_, err := u.GetLike(ctx, dto.GetLikeRequest{ImageID: 1})
+	missing(err)
+	_, err = u.GetComment(ctx, dto.GetCommentRequest{ImageID: 1})
+	missing(err)
+	missing(u.Like(ctx, dto.LikeImageRequest{ImageID: 1}))
+	missing(u.Unlike(ctx, dto.UnlikeImageRequest{ImageID: 1}))
+	parent := int64(2)
+	missing(u.Comment(ctx, dto.CommentImageRequest{ImageID: 1, ParentCommentID: &parent, Comment: "late reply"}))
+	missing(u.UpdateImageComment(ctx, dto.UpdateImageCommentRequest{ImageID: 1, CommentID: 2, Comment: "changed"}))
+	missing(u.DeleteImageComment(ctx, dto.DeleteImageCommentRequest{ImageID: 1, CommentID: 2}))
+	_, err = u.LikeComment(ctx, dto.LikeCommentRequest{ImageID: 1, CommentID: 2})
+	missing(err)
+	_, err = u.UnlikeComment(ctx, dto.UnlikeCommentRequest{ImageID: 1, CommentID: 2})
+	missing(err)
+	for model, expected := range map[any]int64{&entity.Comment{}: 2, &entity.Like{}: 1, &entity.CommentLike{}: 0, &entity.Outbox{}: 0} {
+		var count int64
+		require.NoError(t, u.DB.Model(model).Count(&count).Error)
+		require.Equal(t, expected, count)
+	}
+}

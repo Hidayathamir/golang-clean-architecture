@@ -219,6 +219,7 @@ func newCommentLikeUsecase(t *testing.T) (*imageusecase.ImageUsecaseImpl, *mock.
 	commentLikeRepository := &mock.CommentLikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:       liveImageRepository(),
 		DB:                    gormDB,
 		CommentRepository:     commentRepository,
 		CommentLikeRepository: commentLikeRepository,
@@ -359,6 +360,7 @@ func TestImageUsecaseImpl_GetComment_LikeCountAndLiked(t *testing.T) {
 	commentLikeRepository := &mock.CommentLikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:       liveImageRepository(),
 		DB:                    gormDB,
 		CommentRepository:     commentRepository,
 		CommentLikeRepository: commentLikeRepository,
@@ -1416,8 +1418,9 @@ func TestImageUsecaseImpl_GetLike_Success_FirstPage(t *testing.T) {
 	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1445,8 +1448,9 @@ func TestImageUsecaseImpl_GetLike_Success_NextPage(t *testing.T) {
 	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1492,6 +1496,7 @@ func TestImageUsecaseImpl_GetComment_Success_FirstPage(t *testing.T) {
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -1525,6 +1530,7 @@ func TestImageUsecaseImpl_GetComment_Success_NextPage(t *testing.T) {
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -1565,6 +1571,7 @@ func TestImageUsecaseImpl_GetComment_Success_WithReplies(t *testing.T) {
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -2461,9 +2468,10 @@ func TestImageUsecaseImpl_Unlike_Success(t *testing.T) {
 	imageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
-		ImageProducer:  imageProducer,
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
+		ImageProducer:   imageProducer,
 	}
 
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
@@ -2497,9 +2505,10 @@ func TestImageUsecaseImpl_Unlike_Success_MultipleRowsRemoved(t *testing.T) {
 	imageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
-		ImageProducer:  imageProducer,
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
+		ImageProducer:   imageProducer,
 	}
 
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
@@ -2538,9 +2547,10 @@ func TestImageUsecaseImpl_Unlike_Fail_NotLiked(t *testing.T) {
 	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
-		ImageProducer:  &mock.ImageProducerMock{},
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
+		ImageProducer:   &mock.ImageProducerMock{},
 	}
 
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
@@ -2563,9 +2573,10 @@ func TestImageUsecaseImpl_Unlike_Fail_DeleteRepository(t *testing.T) {
 	likeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: likeRepository,
-		ImageProducer:  &mock.ImageProducerMock{},
+		ImageRepository: liveImageRepository(),
+		DB:              gormDB,
+		LikeRepository:  likeRepository,
+		ImageProducer:   &mock.ImageProducerMock{},
 	}
 
 	likeRepository.DeleteByUserIDAndImageIDFunc = func(ctx context.Context, db *gorm.DB, userID int64, imageID int64) (int64, error) {
@@ -2588,6 +2599,7 @@ func TestImageUsecaseImpl_UpdateImageComment_Success(t *testing.T) {
 	imageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 		ImageProducer:     imageProducer,
@@ -2631,10 +2643,13 @@ func TestImageUsecaseImpl_UpdateImageComment_Success(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_UpdateImageComment_Fail_NotOwner(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}
@@ -2657,10 +2672,13 @@ func TestImageUsecaseImpl_UpdateImageComment_Fail_NotOwner(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_UpdateImageComment_Fail_CommentNotOnImage(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
 	commentRepository := &mock.CommentRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		ImageRepository:   liveImageRepository(),
 		DB:                gormDB,
 		CommentRepository: commentRepository,
 	}

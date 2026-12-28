@@ -239,6 +239,9 @@ func (u *ImageUsecaseImpl) UnlikeComment(ctx context.Context, req dto.UnlikeComm
 // findCommentForImage enforces that the comment exists, isn't deleted, and
 // belongs to the image. FindByID filters soft-deleted comments (gorm.DeletedAt).
 func (u *ImageUsecaseImpl) findCommentForImage(ctx context.Context, db *gorm.DB, imageID int64, commentID int64) (entity.Comment, error) {
+	if err := u.ImageRepository.FindByID(ctx, db, &entity.Image{}, imageID); err != nil {
+		return entity.Comment{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).findCommentForImage")
+	}
 	comment := entity.Comment{}
 	err := u.CommentRepository.FindByID(ctx, db, &comment, commentID)
 	if err != nil {
@@ -539,6 +542,9 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 
 	limit := req.Page.NormalizedLimit()
 
+	if err := u.ImageRepository.FindByID(ctx, u.DB, &entity.Image{}, req.ImageID); err != nil {
+		return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
+	}
 	commentList := entity.CommentList{}
 	err = u.CommentRepository.FindTopLevelByImageID(ctx, u.DB, &commentList, req.ImageID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -691,6 +697,9 @@ func (u *ImageUsecaseImpl) GetLike(ctx context.Context, req dto.GetLikeRequest) 
 
 	limit := req.Page.NormalizedLimit()
 
+	if err := u.ImageRepository.FindByID(ctx, u.DB, &entity.Image{}, req.ImageID); err != nil {
+		return dto.LikesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetLike")
+	}
 	likeList := entity.LikeList{}
 	err = u.LikeRepository.FindByImageID(ctx, u.DB, &likeList, req.ImageID, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
@@ -1289,6 +1298,9 @@ func (u *ImageUsecaseImpl) Unlike(ctx context.Context, req dto.UnlikeImageReques
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		if err := u.ImageRepository.FindByID(ctx, tx, &entity.Image{}, req.ImageID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Unlike")
+		}
 		deleted, err := u.LikeRepository.DeleteByUserIDAndImageID(ctx, tx, userAuth.ID, req.ImageID)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Unlike")
@@ -1388,26 +1400,16 @@ func (u *ImageUsecaseImpl) UpdateImageComment(ctx context.Context, req dto.Updat
 
 	userAuth := ctxuserauth.Get(ctx)
 
-	comment := entity.Comment{}
-	err = u.CommentRepository.FindByID(ctx, u.DB, &comment, req.CommentID)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
-	}
-
-	if comment.ImageID != req.ImageID {
-		err := errors.New("comment does not belong to this image")
-		err = errkit.SetCode(err, http.StatusNotFound)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
-	}
-
-	if comment.UserID != userAuth.ID {
-		err := errors.New("only the comment owner may edit this comment")
-		err = errkit.SetCode(err, http.StatusForbidden)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
-	}
-
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.CommentRepository.UpdateCommentByID(ctx, tx, req.CommentID, req.Comment)
+		comment, err := u.findCommentForImage(ctx, tx, req.ImageID, req.CommentID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
+		}
+		if comment.UserID != userAuth.ID {
+			err := errkit.SetCode(errors.New("only the comment owner may edit this comment"), http.StatusForbidden)
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
+		}
+		err = u.CommentRepository.UpdateCommentByID(ctx, tx, req.CommentID, req.Comment)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImageComment")
 		}
