@@ -96,6 +96,7 @@ func setupAuthRoute(router fiber.Router, controllers *dependency_injection.Contr
 		images.Delete("/:imageId/like", controllers.ImageController.Unlike)
 		images.Delete("/:imageId/save", controllers.SavedController.Unsave)
 		images.Get("/:imageId/comments", controllers.ImageController.GetComment)
+		images.Get("/:imageId/comments/:commentId/replies", controllers.ImageController.GetCommentReplies)
 		images.Delete("/:imageId/comments/:commentId", controllers.ImageController.DeleteImageComment)
 		images.Patch("/:imageId/comments/:commentId", controllers.ImageController.UpdateImageComment)
 		images.Post("/:imageId/comments/:commentId/like", controllers.ImageController.LikeComment)

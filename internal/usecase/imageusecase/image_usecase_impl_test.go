@@ -375,7 +375,10 @@ func TestImageUsecaseImpl_GetComment_LikeCountAndLiked(t *testing.T) {
 		*commentList = entity.CommentList{{ID: 30, ImageID: 100}}
 		return nil
 	}
-	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	commentRepository.CountRepliesByParentIDsFunc = func(context.Context, *gorm.DB, []int64) (map[int64]int64, error) {
+		return map[int64]int64{30: 12}, nil
+	}
+	commentRepository.FindReplyPreviewsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, _ int) error {
 		*commentList = entity.CommentList{{ID: 41, ImageID: 100, ParentCommentID: &parentID}}
 		return nil
 	}
@@ -1442,7 +1445,10 @@ func TestImageUsecaseImpl_GetComment_Success_FirstPage(t *testing.T) {
 		}
 		return nil
 	}
-	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	commentRepository.CountRepliesByParentIDsFunc = func(context.Context, *gorm.DB, []int64) (map[int64]int64, error) {
+		return map[int64]int64{30: 12}, nil
+	}
+	commentRepository.FindReplyPreviewsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, _ int) error {
 		require.Equal(t, []int64{30, 20}, parentIDs)
 		return nil
 	}
@@ -1479,7 +1485,10 @@ func TestImageUsecaseImpl_GetComment_Success_NextPage(t *testing.T) {
 		}
 		return nil
 	}
-	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	commentRepository.CountRepliesByParentIDsFunc = func(context.Context, *gorm.DB, []int64) (map[int64]int64, error) {
+		return map[int64]int64{30: 12}, nil
+	}
+	commentRepository.FindReplyPreviewsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, _ int) error {
 		require.Equal(t, []int64{3, 2}, parentIDs)
 		return nil
 	}
@@ -1515,7 +1524,10 @@ func TestImageUsecaseImpl_GetComment_Success_WithReplies(t *testing.T) {
 		}
 		return nil
 	}
-	commentRepository.FindRepliesByParentIDsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64) error {
+	commentRepository.CountRepliesByParentIDsFunc = func(context.Context, *gorm.DB, []int64) (map[int64]int64, error) {
+		return map[int64]int64{30: 12}, nil
+	}
+	commentRepository.FindReplyPreviewsFunc = func(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, _ int) error {
 		*commentList = entity.CommentList{
 			{ID: 41, ImageID: 100, ParentCommentID: &parentID, Comment: "r1", CreatedAt: base.Add(3 * time.Hour)},
 			{ID: 42, ImageID: 100, ParentCommentID: &parentID, Comment: "r2", CreatedAt: base.Add(4 * time.Hour)},
@@ -1530,6 +1542,9 @@ func TestImageUsecaseImpl_GetComment_Success_WithReplies(t *testing.T) {
 	require.Len(t, res.Data[0].Replies, 2)
 	require.Equal(t, int64(41), res.Data[0].Replies[0].ID)
 	require.Equal(t, int64(42), res.Data[0].Replies[1].ID)
+	require.Equal(t, int64(12), res.Data[0].ReplyCount)
+	require.NotEmpty(t, res.Data[0].RepliesNextCursor)
+	require.Empty(t, res.Data[1].RepliesNextCursor)
 	require.Empty(t, res.Data[1].Replies)
 	require.Nil(t, res.Data[0].ParentCommentID)
 }

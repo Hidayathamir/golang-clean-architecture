@@ -302,6 +302,22 @@ func (u *ImageUsecaseMwLogger) GetComment(ctx context.Context, req dto.GetCommen
 	return res, err
 }
 
+func (u *ImageUsecaseMwLogger) GetCommentReplies(ctx context.Context, req dto.GetCommentRepliesRequest) (dto.CommentRepliesResponse, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	res, err := u.Next.GetCommentReplies(ctx, req)
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"req": req,
+		"res": res,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return res, err
+}
+
 func (u *ImageUsecaseMwLogger) GetLike(ctx context.Context, req dto.GetLikeRequest) (dto.LikesResponse, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

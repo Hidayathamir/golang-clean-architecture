@@ -596,7 +596,7 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 		}
 
 		replyList := entity.CommentList{}
-		err = u.CommentRepository.FindRepliesByParentIDs(ctx, u.DB, &replyList, parentIDs)
+		err = u.CommentRepository.FindReplyPreviews(ctx, u.DB, &replyList, parentIDs, dto.ReplyPreviewLimit)
 		if err != nil {
 			return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
 		}
@@ -612,6 +612,18 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 			r := dto.CommentReplyResponse{}
 			converter.EntityCommentToDtoCommentReplyResponse(reply, &r)
 			res[i].Replies = append(res[i].Replies, r)
+		}
+
+		counts, err := u.CommentRepository.CountRepliesByParentIDs(ctx, u.DB, parentIDs)
+		if err != nil {
+			return dto.CommentsResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetComment")
+		}
+		for i := range res {
+			res[i].ReplyCount = counts[res[i].ID]
+			if shown := len(res[i].Replies); shown > 0 && res[i].ReplyCount > int64(shown) {
+				last := res[i].Replies[shown-1]
+				res[i].RepliesNextCursor = pagination.Encode(pagination.Cursor{CreatedAt: last.CreatedAt, ID: last.ID})
+			}
 		}
 	}
 
@@ -629,6 +641,52 @@ func (u *ImageUsecaseImpl) GetComment(ctx context.Context, req dto.GetCommentReq
 	}
 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
+}
+
+// GetCommentReplies returns the replies to one top-level comment, oldest first.
+func (u *ImageUsecaseImpl) GetCommentReplies(ctx context.Context, req dto.GetCommentRepliesRequest) (dto.CommentRepliesResponse, error) {
+	err := validatorkit.Validate.Struct(&req)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+
+	cursor, _, err := req.Page.DecodeCursor()
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+
+	comment, err := u.findCommentForImage(ctx, u.DB, req.ImageID, req.CommentID)
+	if err != nil {
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+
+	limit := req.Page.NormalizedLimit()
+	replyList := entity.CommentList{}
+	err = u.CommentRepository.FindReplies(ctx, u.DB, &replyList, comment.ID, cursor.CreatedAt, cursor.ID, limit+1)
+	if err != nil {
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+	hasMore := len(replyList) > limit
+	if hasMore {
+		replyList = replyList[:limit]
+	}
+	if len(replyList) == 0 {
+		return dto.CommentRepliesResponse{Data: dto.CommentReplyResponseList{}}, nil
+	}
+
+	parent := dto.CommentResponse{ID: comment.ID, Replies: make(dto.CommentReplyResponseList, len(replyList))}
+	for i := range replyList {
+		converter.EntityCommentToDtoCommentReplyResponse(replyList[i], &parent.Replies[i])
+	}
+	err = u.enrichCommentLikes(ctx, u.DB, ctxuserauth.Get(ctx), &dto.CommentResponseList{parent})
+	if err != nil {
+		return dto.CommentRepliesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetCommentReplies")
+	}
+
+	last := replyList[len(replyList)-1]
+	return dto.PageFrom(parent.Replies, hasMore, last.CreatedAt, last.ID), nil
 }
 
 func (u *ImageUsecaseImpl) GetFeed(ctx context.Context, req dto.FeedRequest) (dto.FeedResponse, error) {

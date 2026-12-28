@@ -36,6 +36,7 @@ type ImageUsecase interface {
 	DeleteImageComment(ctx context.Context, req dto.DeleteImageCommentRequest) error
 	UpdateImageComment(ctx context.Context, req dto.UpdateImageCommentRequest) error
 	GetLike(ctx context.Context, req dto.GetLikeRequest) (dto.LikesResponse, error)
+	GetCommentReplies(ctx context.Context, req dto.GetCommentRepliesRequest) (dto.CommentRepliesResponse, error)
 	GetComment(ctx context.Context, req dto.GetCommentRequest) (dto.CommentsResponse, error)
 	NotifyFollowerOnUpload(ctx context.Context, req dto.NotifyFollowerOnUploadRequest) error
 	SyncImageToElasticsearch(ctx context.Context, req dto.SyncImageToElasticsearchRequest) error

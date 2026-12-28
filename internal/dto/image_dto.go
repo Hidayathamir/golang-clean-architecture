@@ -174,18 +174,26 @@ type LikeResponseList []LikeResponse
 // LikesResponse is a page of an image's likes, newest first.
 type LikesResponse = CursorPage[LikeResponseList]
 
+// ReplyPreviewLimit is the number of replies shown under each listed comment.
+const ReplyPreviewLimit = 10
+
+// CommentResponse is a top-level comment with its oldest replies.
+// RepliesNextCursor continues them through
+// GET /api/images/:imageId/comments/:commentId/replies.
 type CommentResponse struct {
-	ID              int64                    `json:"id"`
-	UserID          int64                    `json:"user_id"`
-	ImageID         int64                    `json:"image_id"`
-	ParentCommentID *int64                   `json:"parent_comment_id"`
-	Comment         string                   `json:"comment"`
-	CreatedAt       time.Time                `json:"created_at"`
-	UpdatedAt       time.Time                `json:"updated_at"`
-	DeletedAt       gorm.DeletedAt           `json:"deleted_at"`
-	Replies         CommentReplyResponseList `json:"replies"`
-	LikeCount       int                      `json:"like_count"`
-	Liked           bool                     `json:"liked"`
+	ID                int64                    `json:"id"`
+	UserID            int64                    `json:"user_id"`
+	ImageID           int64                    `json:"image_id"`
+	ParentCommentID   *int64                   `json:"parent_comment_id"`
+	Comment           string                   `json:"comment"`
+	CreatedAt         time.Time                `json:"created_at"`
+	UpdatedAt         time.Time                `json:"updated_at"`
+	DeletedAt         gorm.DeletedAt           `json:"deleted_at"`
+	Replies           CommentReplyResponseList `json:"replies"`
+	ReplyCount        int64                    `json:"reply_count"`
+	RepliesNextCursor string                   `json:"replies_next_cursor"`
+	LikeCount         int                      `json:"like_count"`
+	Liked             bool                     `json:"liked"`
 }
 
 type CommentResponseList []CommentResponse
@@ -277,6 +285,17 @@ type GetCommentRequest struct {
 	ImageID int64
 	Page    PageRequest
 }
+
+// GetCommentRepliesRequest is the input for
+// GET /api/images/:imageId/comments/:commentId/replies.
+type GetCommentRepliesRequest struct {
+	ImageID   int64 `validate:"required,gt=0"`
+	CommentID int64 `validate:"required,gt=0"`
+	Page      PageRequest
+}
+
+// CommentRepliesResponse is a page of the replies to one comment, oldest first.
+type CommentRepliesResponse = CursorPage[CommentReplyResponseList]
 
 type NotifyFollowerOnUploadRequest struct {
 	UserID  int64

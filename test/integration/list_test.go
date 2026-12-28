@@ -122,3 +122,50 @@ func TestConversationPagesPostgres(t *testing.T) {
 	}
 	require.Len(t, peers, 5000)
 }
+
+type boundedLikes struct {
+	repository.CommentLikeRepository
+	t *testing.T
+}
+
+func (r boundedLikes) CountByCommentIDs(ctx context.Context, db *gorm.DB, ids []int64) (map[int64]int64, error) {
+	require.LessOrEqual(r.t, len(ids), dto.MaxPageLimit+1)
+	return r.CommentLikeRepository.CountByCommentIDs(ctx, db, ids)
+}
+
+func TestReplyPagesPostgres(t *testing.T) {
+	ctx, u := imageFixture(t)
+	u.CommentLikeRepository = boundedLikes{u.CommentLikeRepository, t}
+	// The reason replies share a time is because ties must page by id.
+	require.NoError(t, u.DB.Exec("INSERT INTO comments(id, user_id, image_id, parent_comment_id, comment, created_at) SELECT i, 7, 1, 50, 'reply', now() + (i / 30) * interval '1 second' FROM generate_series(101, 10100) i").Error)
+	require.NoError(t, u.DB.Exec("INSERT INTO comments(id, user_id, image_id, comment, created_at) VALUES (50, 7, 1, 'popular', now() + interval '1 hour')").Error)
+	require.NoError(t, u.DB.Create(&entity.CommentLike{UserID: 7, CommentID: 5000}).Error)
+
+	res, err := u.GetComment(ctx, dto.GetCommentRequest{ImageID: 1, Page: dto.PageRequest{Limit: 1}})
+	require.NoError(t, err)
+	require.Len(t, res.Data, 1)
+	require.Equal(t, int64(50), res.Data[0].ID)
+	require.Equal(t, int64(10000), res.Data[0].ReplyCount)
+	require.Len(t, res.Data[0].Replies, dto.ReplyPreviewLimit)
+
+	got := []int64{}
+	add := func(replies dto.CommentReplyResponseList) {
+		for _, reply := range replies {
+			got = append(got, reply.ID)
+			require.Equal(t, reply.ID == 5000, reply.Liked)
+		}
+	}
+	add(res.Data[0].Replies)
+	page := dto.PageRequest{Limit: 5000, Cursor: res.Data[0].RepliesNextCursor}
+	for page.Cursor != "" {
+		more, err := u.GetCommentReplies(ctx, dto.GetCommentRepliesRequest{ImageID: 1, CommentID: 50, Page: page})
+		require.NoError(t, err)
+		require.LessOrEqual(t, len(more.Data), dto.MaxPageLimit)
+		add(more.Data)
+		page.Cursor = more.NextCursor
+	}
+	require.Len(t, got, 10000)
+	for i, id := range got {
+		require.Equal(t, int64(101+i), id)
+	}
+}

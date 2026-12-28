@@ -60,6 +60,11 @@ func KeysetBefore(cursorCreatedAt any, cursorID any) (string, any, any) {
 	return "(" + CreatedAt.Str() + ", " + ID.Str() + ") < (?, ?)", cursorCreatedAt, cursorID
 }
 
+// KeysetAfter continues an oldest-first list after a cursor.
+func KeysetAfter(cursorCreatedAt any, cursorID any) (string, any, any) {
+	return "(" + CreatedAt.Str() + ", " + ID.Str() + ") > (?, ?)", cursorCreatedAt, cursorID
+}
+
 func (c Column) Plus(value any) (string, any) {
 	return string(c) + " + ?", value
 }

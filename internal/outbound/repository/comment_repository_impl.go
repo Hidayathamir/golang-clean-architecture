@@ -73,6 +73,77 @@ func (r *CommentRepositoryImpl) FindRepliesByParentIDs(ctx context.Context, db *
 	return nil
 }
 
+// FindReplyPreviews returns up to perParent oldest replies of each parent.
+func (r *CommentRepositoryImpl) FindReplyPreviews(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentIDs []int64, perParent int) error {
+	if len(parentIDs) == 0 {
+		return nil
+	}
+
+	whereParentIDs, argParentIDs := column.ParentCommentID.In(parentIDs)
+	ranked := db.WithContext(ctx).
+		Model(&entity.Comment{}).
+		Select("*, row_number() OVER (PARTITION BY "+column.ParentCommentID.Str()+" ORDER BY "+column.CreatedAt.Str()+", "+column.ID.Str()+") AS place").
+		Where(whereParentIDs, argParentIDs)
+	err := db.WithContext(ctx).
+		Table("(?) AS ranked", ranked).
+		Where("place <= ?", perParent).
+		Order(column.CreatedAt.Str()).
+		Order(column.ID.Str()).
+		Find(commentList).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).FindReplyPreviews")
+	}
+	return nil
+}
+
+func (r *CommentRepositoryImpl) FindReplies(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, parentID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	query := db.WithContext(ctx).
+		Where(column.ParentCommentID.Eq(parentID)).
+		Order(column.CreatedAt.Str()).
+		Order(column.ID.Str()).
+		Limit(limit)
+
+	if cursorID > 0 {
+		whereKeyset, argCreatedAt, argID := column.KeysetAfter(cursorCreatedAt, cursorID)
+		query = query.Where(whereKeyset, argCreatedAt, argID)
+	}
+
+	err := query.Find(commentList).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).FindReplies")
+	}
+	return nil
+}
+
+func (r *CommentRepositoryImpl) CountRepliesByParentIDs(ctx context.Context, db *gorm.DB, parentIDs []int64) (map[int64]int64, error) {
+	counts := map[int64]int64{}
+	if len(parentIDs) == 0 {
+		return counts, nil
+	}
+
+	type replyCount struct {
+		ParentCommentID int64
+		Total           int64
+	}
+
+	whereParentIDs, argParentIDs := column.ParentCommentID.In(parentIDs)
+	rows := []replyCount{}
+	err := db.WithContext(ctx).
+		Model(&entity.Comment{}).
+		Select(column.ParentCommentID.Str()+", count(*) AS total").
+		Where(whereParentIDs, argParentIDs).
+		Group(column.ParentCommentID.Str()).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, errkit.AddFuncName(err, "repository.(*CommentRepositoryImpl).CountRepliesByParentIDs")
+	}
+
+	for _, row := range rows {
+		counts[row.ParentCommentID] = row.Total
+	}
+	return counts, nil
+}
+
 func (r *CommentRepositoryImpl) DeleteByID(ctx context.Context, db *gorm.DB, comment *entity.Comment) error {
 	res := db.WithContext(ctx).Delete(comment)
 	if res.Error != nil {
