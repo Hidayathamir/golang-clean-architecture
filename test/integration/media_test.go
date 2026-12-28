@@ -26,6 +26,17 @@ import (
 	"gorm.io/gorm"
 )
 
+type racingUsers struct {
+	repository.UserRepository
+	afterRead func()
+}
+
+func (r *racingUsers) FindByID(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
+	err := r.UserRepository.FindByID(ctx, db, user, id)
+	r.afterRead()
+	return err
+}
+
 func TestMediaCleanupPostgres(t *testing.T) {
 	cfg, db := testkit.DisposableSchema(t)
 	cfg.Set(config.KafkaProducerEnabled, true)
@@ -121,8 +132,26 @@ func TestMediaCleanupPostgres(t *testing.T) {
 	cleanup()
 	require.Len(t, storage.DeleteObjectCalls(), 1)
 	require.Equal(t, http.StatusConflict, errkit.GetHTTPError(setAvatar(avatar)).HTTPCode, "a deleted file cannot become the avatar")
+
+	// racing runs another avatar edit after the usecase reads the user and before it writes.
+	reader := users.UserRepository
+	racing := func(other string, req dto.UpdateUserRequest) error {
+		edits := *users
+		edits.UserRepository = &racingUsers{UserRepository: reader, afterRead: func() {
+			require.NoError(t, db.Exec("UPDATE users SET avatar_url = ? WHERE id = 7", other).Error)
+		}}
+		_, err := edits.Update(ctx, req)
+		return err
+	}
+	next, third, bio := "https://web/image/image/users/7/next.png", "https://web/image/image/users/7/third.png", "bio"
+	require.NoError(t, db.Model(&entity.User{}).Where("id = 7").Pluck("avatar_url", &next).Error)
+	require.NoError(t, racing(third, dto.UpdateUserRequest{ID: 7, Bio: &bio, AvatarURL: &next}), "a profile edit that repeats the avatar")
+	require.Equal(t, []int64{0, 1}, []int64{refs("users/7/next.png"), refs("users/7/third.png")}, "the newer avatar must stay")
 	require.NoError(t, setAvatar(""))
-	require.Zero(t, refs("users/7/next.png"))
+	require.Zero(t, refs("users/7/third.png"))
+	first := "https://web/image/image/users/7/first.png"
+	require.Equal(t, http.StatusConflict, errkit.GetHTTPError(racing(first, dto.UpdateUserRequest{ID: 7, AvatarURL: &third})).HTTPCode, "two first avatars at once")
+	require.Equal(t, int64(1), refs("users/7/first.png"))
 	for _, err := range []error{
 		images.ImageRepository.Create(ctx, db, &entity.Image{ID: 5, UserID: 7, URL: image.URL}),
 		stories.StoryRepository.Create(ctx, db, &entity.Story{ID: 5, UserID: 7, ImageURL: image.URL, ExpiresAt: time.Now()}),

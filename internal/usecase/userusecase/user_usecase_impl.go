@@ -681,6 +681,10 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 		}
 		req.AvatarURL = &stored
 	}
+	if req.AvatarURL != nil && *req.AvatarURL == user.AvatarURL {
+		// The reason an unchanged avatar is not written is because it would undo an avatar change that another edit makes at the same time.
+		req.AvatarURL = nil
+	}
 
 	previousAvatar := user.AvatarURL
 	var password string
@@ -690,6 +694,8 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 	}
 	if req.AvatarURL != nil {
 		fields = append(fields, column.AvatarURL.Str())
+		// The reason the old avatar is expected is because two edits at once would otherwise lose track of the file that the first one stored.
+		user.ExpectedAvatarURL = &previousAvatar
 	}
 	if req.Bio != nil {
 		fields = append(fields, column.Bio.Str())
@@ -720,11 +726,9 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 	converter.DtoUpdateUserRequestToEntityUser(req, &user, password)
 	user.UpdateFields = fields
 
-	replaced := req.AvatarURL != nil && user.AvatarURL != previousAvatar &&
+	replaced := req.AvatarURL != nil &&
 		s3key.OwnedBy(s3key.KeyFromImageURL(u.Config.GetAWSEndpoints(), previousAvatar), user.ID)
 	if replaced {
-		// The reason the old avatar is expected is because two edits at once would otherwise lose track of the file that the first one stored.
-		user.ExpectedAvatarURL = &previousAvatar
 		err = u.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			err := u.UserRepository.Update(ctx, tx, &user)
 			if err != nil {
