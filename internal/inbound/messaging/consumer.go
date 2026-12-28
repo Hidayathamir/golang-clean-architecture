@@ -313,7 +313,7 @@ func consumeEventBatch(ctx context.Context, producer Producer, client ConsumerCl
 				continue
 			}
 
-			err = client.CommitUncommittedOffsets(ctx)
+			err = commitProcessed(ctx, client)
 			if err != nil {
 				localLogger.WithError(err).Error("client error commit")
 			}
@@ -351,6 +351,25 @@ func ConsumeEventSingleWithClient(ctx context.Context, producer Producer, client
 	consumeEventSingle(ctx, producer, client, consumerGroup, _topic, handler, 0, false, _topic.Primary)
 }
 
+// recordTimeout bounds each write that records finished work.
+const recordTimeout = 3 * time.Second
+
+// finishedWork returns a context for recording work that is already done. A
+// stop signal must not cut it, or the next start would do the work again.
+func finishedWork(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+}
+
+func commitProcessed(ctx context.Context, client ConsumerClient) error {
+	ctx, cancel := finishedWork(ctx)
+	defer cancel()
+	err := client.CommitUncommittedOffsets(ctx)
+	if err != nil {
+		return errkit.AddFuncName(err, "messaging.commitProcessed")
+	}
+	return nil
+}
+
 func consumeEventSingle(ctx context.Context, producer Producer, client ConsumerClient, consumerGroup string, _topic topic.Topic, handler ConsumerHandlerSingle, maxRetries int, enforceMaxRetries bool, consumeTopic string) {
 	localLogger := logkit.Logger.WithContext(ctx).WithFields(logrus.Fields{
 		"consumerGroup": consumerGroup,
@@ -374,7 +393,7 @@ func consumeEventSingle(ctx context.Context, producer Producer, client ConsumerC
 			if enforceMaxRetries {
 				target := strings.TrimSpace(recordHeader(record, "x-consumer-group"))
 				if target != "" && logicalConsumerGroup(target) != logicalConsumerGroup(consumerGroup) {
-					err := client.CommitUncommittedOffsets(ctx)
+					err := commitProcessed(ctx, client)
 					if err != nil {
 						localLogger.WithError(err).Error("client error commit")
 					}
@@ -412,7 +431,7 @@ func consumeEventSingle(ctx context.Context, producer Producer, client ConsumerC
 				continue
 			}
 
-			err = client.CommitUncommittedOffsets(ctx)
+			err = commitProcessed(ctx, client)
 			if err != nil {
 				localLogger.WithError(err).Error("client error commit")
 			}
