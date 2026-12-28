@@ -204,6 +204,24 @@ func TestConsumeEventSingle_DLQPublishFailure_DoesNotCommitAndRewinds(t *testing
 	assert.Equal(t, kgo.EpochOffset{Epoch: 3, Offset: 7}, calls[0][topic.UserFollowed.Primary][2])
 }
 
+func TestMixedBatchFailureSeparatesInvalidRecords(t *testing.T) {
+	producer := &fakeProducer{}
+	valid := makeRecord(topic.UserFollowed.Primary, 0, 1)
+	invalid := makeRecord(topic.UserFollowed.Primary, 0, 2)
+	handler := messaging.QuarantineInvalidBatch(producer, topic.UserFollowed, "g1", func(record *kgo.Record) error {
+		if record == invalid {
+			return errHandler
+		}
+		return nil
+	}, func(_ context.Context, records []*kgo.Record) error {
+		require.Equal(t, []*kgo.Record{valid}, records)
+		return errHandler
+	})
+	require.NoError(t, handler(context.Background(), []*kgo.Record{valid, invalid}))
+	assert.Equal(t, topic.UserFollowed.Retry(), valid.Topic)
+	assert.Equal(t, topic.UserFollowed.DLQ(), invalid.Topic)
+}
+
 func TestConsumeEventRetry_ExhaustedDLQPublishFailure_DoesNotCommitAndRewinds(t *testing.T) {
 	producer := &fakeProducer{err: errPublish}
 	record := makeRecord(topic.UserFollowed.Retry(), 0, 9, kgo.RecordHeader{Key: "x-retry-count", Value: []byte("3")}, kgo.RecordHeader{Key: "x-consumer-group", Value: []byte("g1")})

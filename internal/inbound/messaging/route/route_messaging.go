@@ -168,6 +168,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.UserFollowedBatchStatsRetry
 		_topic := topic.UserFollowed
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.UserConsumer.UpdateUserFollowStats)
+		handler = messaging.ValidateRetry(converter.ValidateUserFollowedEventRecord, handler)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -175,6 +176,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageLikedBatchCountRetry
 		_topic := topic.ImageLiked
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.UpdateImageLikeCount)
+		handler = messaging.ValidateRetry(converter.ValidateImageLikedEventRecord, handler)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 
@@ -182,6 +184,7 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageCommentedBatchCountRetry
 		_topic := topic.ImageCommented
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.UpdateImageCommentCount)
+		handler = messaging.ValidateRetry(converter.ValidateImageCommentedEventRecord, handler)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 }
