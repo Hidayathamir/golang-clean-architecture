@@ -1374,23 +1374,23 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 
 	userAuth := ctxuserauth.Get(ctx)
 
-	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ID)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
-	}
-
-	if image.UserID != userAuth.ID {
-		err := errors.New("only the owner may edit this image")
-		err = errkit.SetCode(err, http.StatusForbidden)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
-	}
-
 	tagsProvided := req.TaggedUserIDs != nil || req.Tags != nil
 	taggedUserIDs := []int64{}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.ImageRepository.UpdateCaptionByID(ctx, tx, req.ID, req.Caption)
+		image := entity.Image{}
+		err := u.ImageRepository.FindByID(ctx, tx, &image, req.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		}
+
+		if image.UserID != userAuth.ID {
+			err := errors.New("only the owner may edit this image")
+			err = errkit.SetCode(err, http.StatusForbidden)
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
+		}
+
+		err = u.ImageRepository.UpdateCaptionByID(ctx, tx, req.ID, req.Caption)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 		}
@@ -1420,7 +1420,7 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 	}
 
 	if tagsProvided {
-		err = u.syncTagNotifications(ctx, image.ID, userAuth.ID, taggedUserIDs)
+		err = u.syncTagNotifications(ctx, req.ID, userAuth.ID, taggedUserIDs)
 		if err != nil {
 			return err
 		}

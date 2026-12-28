@@ -128,10 +128,12 @@ func TestSavedUsecaseImpl_List_Fail_Find(t *testing.T) {
 }
 
 func TestSavedUsecaseImpl_Save_Success(t *testing.T) {
+	gormDB, mockDB := newFakeDB(t)
 	SavedRepository := &mock.SavedRepositoryMock{}
 	ImageRepository := &mock.ImageRepositoryMock{}
 
 	u := &savedusecase.SavedUsecaseImpl{
+		DB:              gormDB,
 		SavedRepository: SavedRepository,
 		ImageRepository: ImageRepository,
 	}
@@ -148,19 +150,25 @@ func TestSavedUsecaseImpl_Save_Success(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectCommit()
+
 	err := u.Save(ctx, dto.SaveImageRequest{ImageID: 100})
 
 	require.Nil(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, int64(7), got.UserID)
 	assert.Equal(t, int64(100), got.ImageID)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestSavedUsecaseImpl_Save_Success_AlreadyExists(t *testing.T) {
+	gormDB, mockDB := newFakeDB(t)
 	SavedRepository := &mock.SavedRepositoryMock{}
 	ImageRepository := &mock.ImageRepositoryMock{}
 
 	u := &savedusecase.SavedUsecaseImpl{
+		DB:              gormDB,
 		SavedRepository: SavedRepository,
 		ImageRepository: ImageRepository,
 	}
@@ -175,9 +183,13 @@ func TestSavedUsecaseImpl_Save_Success_AlreadyExists(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.Save(ctx, dto.SaveImageRequest{ImageID: 100})
 
 	require.Nil(t, err)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestSavedUsecaseImpl_Save_Fail_ValidateStruct(t *testing.T) {
@@ -191,10 +203,12 @@ func TestSavedUsecaseImpl_Save_Fail_ValidateStruct(t *testing.T) {
 }
 
 func TestSavedUsecaseImpl_Save_Fail_ImageNotFound(t *testing.T) {
+	gormDB, mockDB := newFakeDB(t)
 	SavedRepository := &mock.SavedRepositoryMock{}
 	ImageRepository := &mock.ImageRepositoryMock{}
 
 	u := &savedusecase.SavedUsecaseImpl{
+		DB:              gormDB,
 		SavedRepository: SavedRepository,
 		ImageRepository: ImageRepository,
 	}
@@ -205,16 +219,22 @@ func TestSavedUsecaseImpl_Save_Fail_ImageNotFound(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.Save(ctx, dto.SaveImageRequest{ImageID: 100})
 
 	require.ErrorIs(t, err, assert.AnError)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestSavedUsecaseImpl_Save_Fail_Create(t *testing.T) {
+	gormDB, mockDB := newFakeDB(t)
 	SavedRepository := &mock.SavedRepositoryMock{}
 	ImageRepository := &mock.ImageRepositoryMock{}
 
 	u := &savedusecase.SavedUsecaseImpl{
+		DB:              gormDB,
 		SavedRepository: SavedRepository,
 		ImageRepository: ImageRepository,
 	}
@@ -229,9 +249,13 @@ func TestSavedUsecaseImpl_Save_Fail_Create(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.Save(ctx, dto.SaveImageRequest{ImageID: 100})
 
 	require.ErrorIs(t, err, assert.AnError)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestSavedUsecaseImpl_Unsave_Success(t *testing.T) {

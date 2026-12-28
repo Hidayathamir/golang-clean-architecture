@@ -33,7 +33,12 @@ func (r *ImageRepositoryImpl) Create(ctx context.Context, db *gorm.DB, image *en
 }
 
 func (r *ImageRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
-	err := db.WithContext(ctx).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where(column.ID.Eq(id)).Take(image).Error
+	query := db.WithContext(ctx)
+	// The reason only transactions lock the row is because a check must hold until the write commits, while a plain read must not wait for writers.
+	if _, inTransaction := db.Statement.ConnPool.(gorm.TxCommitter); inTransaction {
+		query = query.Clauses(clause.Locking{Strength: "NO KEY UPDATE"})
+	}
+	err := query.Where(column.ID.Eq(id)).Take(image).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			err = errkit.SetCode(err, http.StatusNotFound)

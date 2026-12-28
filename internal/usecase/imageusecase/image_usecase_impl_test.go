@@ -2781,7 +2781,7 @@ func TestImageUsecaseImpl_UpdateImage_Fail_ValidateStruct(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_UpdateImage_Fail_NotOwner(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
@@ -2796,14 +2796,18 @@ func TestImageUsecaseImpl_UpdateImage_Fail_NotOwner(t *testing.T) {
 		return nil
 	}
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.UpdateImage(ctx, dto.UpdateImageRequest{ID: 5, Caption: "x"})
 
 	require.NotNil(t, err)
 	require.Equal(t, 403, errkit.GetHTTPError(err).HTTPCode)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestImageUsecaseImpl_UpdateImage_Fail_FindByID(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
+	gormDB, mockDB := newFakeDB(t)
 	imageRepository := &mock.ImageRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
@@ -2817,9 +2821,13 @@ func TestImageUsecaseImpl_UpdateImage_Fail_FindByID(t *testing.T) {
 		return assert.AnError
 	}
 
+	mockDB.ExpectBegin()
+	mockDB.ExpectRollback()
+
 	err := u.UpdateImage(ctx, dto.UpdateImageRequest{ID: 5, Caption: "x"})
 
 	require.ErrorIs(t, err, assert.AnError)
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 func TestImageUsecaseImpl_PresignUpload_Success(t *testing.T) {

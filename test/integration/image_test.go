@@ -10,10 +10,13 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/repostusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/savedusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/topic"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -144,5 +147,58 @@ func TestDeletedImagePostgres(t *testing.T) {
 		var count int64
 		require.NoError(t, u.DB.Model(model).Count(&count).Error)
 		require.Equal(t, expected, count)
+	}
+}
+
+type deletingImages struct {
+	repository.ImageRepository
+	other   *gorm.DB
+	deleted *error
+}
+
+func (r deletingImages) FindByID(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	err := r.ImageRepository.FindByID(ctx, db, image, id)
+	*r.deleted = r.other.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SET LOCAL lock_timeout = '200ms'").Error; err != nil {
+			return err
+		}
+		return r.ImageRepository.DeleteByID(ctx, tx, &entity.Image{ID: id})
+	})
+	return err
+}
+
+func TestImageCheckHoldsUntilWritePostgres(t *testing.T) {
+	ctx, u := imageFixture(t)
+	for _, table := range []string{"reposts", "saved_posts"} {
+		require.NoError(t, u.DB.Exec("CREATE TABLE "+table+" (LIKE public."+table+" INCLUDING DEFAULTS)").Error)
+	}
+	var deleted error
+	images := deletingImages{u.ImageRepository, u.DB, &deleted}
+	u.HashtagUsecase = &mock.HashtagUsecaseMock{SyncImageHashtagsFunc: func(context.Context, *gorm.DB, dto.SyncImageHashtagsRequest) error {
+		return nil
+	}}
+	editing := *u
+	editing.ImageRepository = images
+	reposts := repostusecase.NewRepostUsecase(u.Cfg, u.DB, repository.NewRepostRepository(u.Cfg), images, nil, nil)
+	saves := savedusecase.NewSavedUsecase(u.Cfg, u.DB, repository.NewSavedRepository(u.Cfg), images, nil)
+
+	for name, write := range map[string]func() error{
+		"edit":   func() error { return editing.UpdateImage(ctx, dto.UpdateImageRequest{ID: 1, Caption: "changed"}) },
+		"repost": func() error { return reposts.Repost(ctx, dto.RepostImageRequest{ImageID: 1}) },
+		"save":   func() error { return saves.Save(ctx, dto.SaveImageRequest{ImageID: 1}) },
+	} {
+		deleted = nil
+		require.NoError(t, write(), name)
+		require.ErrorContains(t, deleted, "lock timeout", name)
+	}
+
+	require.NoError(t, u.ImageRepository.DeleteByID(ctx, u.DB, &entity.Image{ID: 1}))
+	for name, err := range map[string]error{
+		"edit":   u.UpdateImage(ctx, dto.UpdateImageRequest{ID: 1, Caption: "late"}),
+		"repost": reposts.Repost(ctx, dto.RepostImageRequest{ImageID: 1}),
+		"save":   saves.Save(ctx, dto.SaveImageRequest{ImageID: 1}),
+	} {
+		require.Error(t, err, name)
+		require.Equal(t, http.StatusNotFound, errkit.GetHTTPError(err).HTTPCode, name)
 	}
 }

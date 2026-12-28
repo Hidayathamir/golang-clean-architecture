@@ -13,6 +13,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
+	"gorm.io/gorm"
 )
 
 func (u *SavedUsecaseImpl) List(ctx context.Context, req dto.SavedPostsRequest) (dto.SavedPostsResponse, error) {
@@ -70,16 +71,22 @@ func (u *SavedUsecaseImpl) Save(ctx context.Context, req dto.SaveImageRequest) e
 		return errkit.AddFuncName(err, "savedusecase.(*SavedUsecaseImpl).Save")
 	}
 
-	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ImageID)
-	if err != nil {
-		return errkit.AddFuncName(err, "savedusecase.(*SavedUsecaseImpl).Save")
-	}
-
 	savedPost := entity.SavedPost{}
 	converter.DtoSaveImageRequestToEntitySavedPost(ctx, req, &savedPost)
 
-	err = u.SavedRepository.Create(ctx, u.DB, &savedPost)
+	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		err := u.ImageRepository.FindByID(ctx, tx, &entity.Image{}, req.ImageID)
+		if err != nil {
+			return errkit.AddFuncName(err, "savedusecase.(*SavedUsecaseImpl).Save")
+		}
+
+		err = u.SavedRepository.Create(ctx, tx, &savedPost)
+		if err != nil {
+			return errkit.AddFuncName(err, "savedusecase.(*SavedUsecaseImpl).Save")
+		}
+
+		return nil
+	})
 	if errors.Is(err, repository.ErrAlreadyExists) {
 		return nil
 	}
