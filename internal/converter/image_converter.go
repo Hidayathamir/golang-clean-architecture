@@ -180,6 +180,7 @@ func EntityImageToDtoImageDocument(image entity.Image, imageDocument *dto.ImageD
 func DtoImageCommentedEventToDtoNotifyUserImageCommentedRequest(event dto.ImageCommentedEvent, req *dto.NotifyUserImageCommentedRequest) {
 	req.ImageID = event.ImageID
 	req.CommenterUserID = event.UserID
+	req.Count = event.Count
 }
 
 func ValidateImageCommentedEventRecord(record *kgo.Record) error {
@@ -232,6 +233,7 @@ func KGoRecordListToDtoBatchUpdateImageCommentCountRequest(ctx context.Context, 
 func DtoImageLikedEventToDtoNotifyUserImageLikedRequest(event dto.ImageLikedEvent, req *dto.NotifyUserImageLikedRequest) {
 	req.ImageID = event.ImageID
 	req.LikerUserID = event.UserID
+	req.Count = event.Count
 }
 
 func KGoRecordListToDtoBatchUpdateImageLikeCountRequest(ctx context.Context, records []*kgo.Record, req *dto.BatchUpdateImageLikeCountRequest) {

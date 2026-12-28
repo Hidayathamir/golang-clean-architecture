@@ -1105,6 +1105,10 @@ func (u *ImageUsecaseImpl) NotifyUserImageCommented(ctx context.Context, req dto
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyUserImageCommented")
 	}
+	if req.Count < 0 {
+		// The reason a negative count is skipped is because it withdraws an earlier action, which only changes the counters.
+		return nil
+	}
 	image := entity.Image{}
 	err = u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &image, req.ImageID)
 	if err != nil {
@@ -1128,6 +1132,10 @@ func (u *ImageUsecaseImpl) NotifyUserImageLiked(ctx context.Context, req dto.Not
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyUserImageLiked")
+	}
+	if req.Count < 0 {
+		// The reason a negative count is skipped is because it withdraws an earlier action, which only changes the counters.
+		return nil
 	}
 	image := entity.Image{}
 	err = u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &image, req.ImageID)

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
@@ -2475,4 +2476,15 @@ func TestUserUsecaseImpl_Verify_RejectsSoftDeletedUser(t *testing.T) {
 	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedTokenWithVersion(t, u.Config, 1, 0)})
 	require.Error(t, err)
 	assert.Equal(t, http.StatusUnauthorized, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestWithdrawnFollowDoesNotNotify(t *testing.T) {
+	for count, want := range map[int]int{1: 1, 0: 1, -1: 0} {
+		notifUsecase := &mock.NotifUsecaseMock{NotifyFunc: func(context.Context, dto.NotifyRequest) error { return nil }}
+		u := &userusecase.UserUsecaseImpl{NotifUsecase: notifUsecase}
+		req := dto.NotifyUserBeingFollowedRequest{}
+		converter.DtoUserFollowedEventToDtoNotifyUserBeingFollowedRequest(dto.UserFollowedEvent{FollowerID: 4, FollowingID: 9, Count: count}, &req)
+		require.NoError(t, u.NotifyUserBeingFollowed(context.Background(), req))
+		require.Len(t, notifUsecase.NotifyCalls(), want, "count %d", count)
+	}
 }

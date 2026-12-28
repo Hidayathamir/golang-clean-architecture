@@ -291,6 +291,7 @@ type SyncImageToElasticsearchRequest struct {
 type NotifyUserImageCommentedRequest struct {
 	ImageID         int64
 	CommenterUserID int64
+	Count           int
 }
 
 type BatchUpdateImageCommentCountRequest struct {
@@ -307,6 +308,7 @@ type ImageIncreaseCommentCountList []ImageIncreaseCommentCount
 type NotifyUserImageLikedRequest struct {
 	ImageID     int64
 	LikerUserID int64
+	Count       int
 }
 
 type BatchUpdateImageLikeCountRequest struct {

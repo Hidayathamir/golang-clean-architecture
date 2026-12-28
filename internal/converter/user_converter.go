@@ -141,6 +141,7 @@ func EntityFollowToDtoUserFollowedEvent(follow entity.Follow, event *dto.UserFol
 func DtoUserFollowedEventToDtoNotifyUserBeingFollowedRequest(event dto.UserFollowedEvent, req *dto.NotifyUserBeingFollowedRequest) {
 	req.FollowerID = event.FollowerID
 	req.FollowingID = event.FollowingID
+	req.Count = event.Count
 }
 
 func ValidateUserFollowedEventRecord(record *kgo.Record) error {

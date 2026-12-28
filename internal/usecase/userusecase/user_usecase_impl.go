@@ -572,6 +572,10 @@ func (u *UserUsecaseImpl) NotifyUserBeingFollowed(ctx context.Context, req dto.N
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).NotifyUserBeingFollowed")
 	}
+	if req.Count < 0 {
+		// The reason a negative count is skipped is because it withdraws an earlier action, which only changes the counters.
+		return nil
+	}
 	notifReq := dto.NotifyRequest{
 		UserID:  req.FollowingID,
 		ActorID: req.FollowerID,

@@ -141,6 +141,7 @@ type UnfollowUserRequest struct {
 type NotifyUserBeingFollowedRequest struct {
 	FollowerID  int64
 	FollowingID int64
+	Count       int
 }
 
 type BatchUpdateUserFollowStatsRequest struct {

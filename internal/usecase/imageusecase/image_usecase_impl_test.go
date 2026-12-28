@@ -10,6 +10,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
@@ -3359,4 +3360,24 @@ func TestImageUsecaseImpl_Explore_ContinuesPastDeletedImages(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, int64(20), next.ID)
+}
+
+func TestWithdrawnImageActionsDoNotNotify(t *testing.T) {
+	for count, want := range map[int]int{1: 2, 0: 2, -1: 0, -3: 0} {
+		notifUsecase := &mock.NotifUsecaseMock{NotifyFunc: func(context.Context, dto.NotifyRequest) error { return nil }}
+		gormDB, _ := newFakeDB(t)
+		u := &imageusecase.ImageUsecaseImpl{DB: gormDB, NotifUsecase: notifUsecase, ImageRepository: &mock.ImageRepositoryMock{
+			FindByIDFunc: func(_ context.Context, _ *gorm.DB, image *entity.Image, id int64) error {
+				*image = entity.Image{ID: id, UserID: 9}
+				return nil
+			},
+		}}
+		like := dto.NotifyUserImageLikedRequest{}
+		converter.DtoImageLikedEventToDtoNotifyUserImageLikedRequest(dto.ImageLikedEvent{ImageID: 3, UserID: 4, Count: count}, &like)
+		require.NoError(t, u.NotifyUserImageLiked(context.Background(), like))
+		comment := dto.NotifyUserImageCommentedRequest{}
+		converter.DtoImageCommentedEventToDtoNotifyUserImageCommentedRequest(dto.ImageCommentedEvent{ImageID: 3, UserID: 4, Count: count}, &comment)
+		require.NoError(t, u.NotifyUserImageCommented(context.Background(), comment))
+		require.Len(t, notifUsecase.NotifyCalls(), want, "count %d", count)
+	}
 }
