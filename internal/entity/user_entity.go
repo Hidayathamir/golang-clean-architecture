@@ -28,6 +28,7 @@ type User struct {
 	DeletedAt                  gorm.DeletedAt `gorm:"column:deleted_at"`
 	UpdateFields               []string       `gorm:"-"`
 	ExpectedTokenVersion       *int64         `gorm:"-"`
+	ExpectedAvatarURL          *string        `gorm:"-"`
 	ExpectedVerificationToken  *string        `gorm:"-" json:"-"`
 }
 

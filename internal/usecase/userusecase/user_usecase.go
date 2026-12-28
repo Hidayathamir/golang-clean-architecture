@@ -46,6 +46,7 @@ type UserUsecaseImpl struct {
 
 	UserProducer  messaging.UserProducer
 	EmailProducer messaging.EmailProducer
+	ImageProducer messaging.ImageProducer
 
 	EmailSender email.UserEmailSender
 
@@ -65,6 +66,7 @@ func NewUserUsecase(
 
 	UserProducer messaging.UserProducer,
 	EmailProducer messaging.EmailProducer,
+	ImageProducer messaging.ImageProducer,
 
 	EmailSender email.UserEmailSender,
 
@@ -83,6 +85,7 @@ func NewUserUsecase(
 
 		UserProducer:  UserProducer,
 		EmailProducer: EmailProducer,
+		ImageProducer: ImageProducer,
 
 		EmailSender: EmailSender,
 

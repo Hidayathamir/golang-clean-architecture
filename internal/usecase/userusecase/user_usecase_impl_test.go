@@ -2055,7 +2055,7 @@ func TestNewUserUsecase(t *testing.T) {
 	var UserCache cache.UserCache = &mock.UserCacheMock{}
 	var NotifUsecase notifusecase.NotifUsecase = &mock.NotifUsecaseMock{}
 
-	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, EmailProducer, EmailSender, UserCache, NotifUsecase, testkit.MediaSigner())
+	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, EmailProducer, &mock.ImageProducerMock{}, EmailSender, UserCache, NotifUsecase, testkit.MediaSigner())
 
 	require.NotEmpty(t, u)
 }

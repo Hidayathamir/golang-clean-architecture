@@ -36,8 +36,12 @@ func (r *UserRepositoryImpl) Update(ctx context.Context, db *gorm.DB, user *enti
 	if user.ExpectedTokenVersion != nil {
 		query = query.Where(column.TokenVersion.Eq(*user.ExpectedTokenVersion))
 	}
+	if user.ExpectedAvatarURL != nil {
+		query = query.Where(column.AvatarURL.Eq(*user.ExpectedAvatarURL))
+	}
 	result := query.Select(user.UpdateFields).Updates(user)
 	if result.Error != nil {
+		result.Error = retiredUploadAsConflict(result.Error)
 		return errkit.AddFuncName(result.Error, "repository.(*UserRepositoryImpl).Update")
 	}
 	if result.RowsAffected == 0 {

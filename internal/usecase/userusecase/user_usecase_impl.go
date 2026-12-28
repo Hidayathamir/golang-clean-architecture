@@ -17,6 +17,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -681,6 +682,7 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 		req.AvatarURL = &stored
 	}
 
+	previousAvatar := user.AvatarURL
 	var password string
 	fields := make([]string, 0, 5)
 	if req.Name != "" {
@@ -718,7 +720,26 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 	converter.DtoUpdateUserRequestToEntityUser(req, &user, password)
 	user.UpdateFields = fields
 
-	err = u.UserRepository.Update(ctx, u.DB, &user)
+	replaced := req.AvatarURL != nil && user.AvatarURL != previousAvatar &&
+		s3key.OwnedBy(s3key.KeyFromImageURL(u.Config.GetAWSEndpoints(), previousAvatar), user.ID)
+	if replaced {
+		// The reason the old avatar is expected is because two edits at once would otherwise lose track of the file that the first one stored.
+		user.ExpectedAvatarURL = &previousAvatar
+		err = u.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			err := u.UserRepository.Update(ctx, tx, &user)
+			if err != nil {
+				return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+			}
+			// The reason the id is negative is because an avatar has no post in the search index; cleanup keeps the file while anything still uses it.
+			err = u.ImageProducer.SendImageDeleted(ctx, tx, &dto.ImageDeletedEvent{ID: -user.ID, URL: previousAvatar})
+			if err != nil {
+				return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+			}
+			return nil
+		})
+	} else {
+		err = u.UserRepository.Update(ctx, u.DB, &user)
+	}
 	if err != nil {
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 	}

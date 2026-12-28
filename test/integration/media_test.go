@@ -17,6 +17,8 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/storyusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/topic"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
@@ -77,14 +79,50 @@ func TestMediaCleanupPostgres(t *testing.T) {
 	cleanup()
 	require.Empty(t, storage.DeleteObjectCalls())
 	require.NoError(t, db.Delete(&replacement).Error)
-	owner := entity.User{ID: 7, Username: "owner", AvatarURL: "https://web/image/image/" + key}
-	require.NoError(t, db.Create(&owner).Error)
-	require.NoError(t, db.Create(&entity.User{ID: 8, Username: "other", AvatarURL: owner.AvatarURL}).Error)
+	users := &userusecase.UserUsecaseImpl{Config: cfg, DB: db, UserRepository: repository.NewUserRepository(cfg), ImageProducer: stories.ImageProducer,
+		MediaUsecase: testkit.MediaSigner(), UserCache: &mock.UserCacheMock{DeleteFunc: func(context.Context, int64) error { return nil }}}
+	setAvatar := func(url string) error {
+		_, err := users.Update(ctx, dto.UpdateUserRequest{ID: 7, AvatarURL: &url})
+		return err
+	}
+	refs := func(object string) (count int64) {
+		require.NoError(t, db.Raw("SELECT live_refs FROM media_objects WHERE object_key = ?", object).Scan(&count).Error)
+		return count
+	}
+	avatar := "https://web/image/image/" + key
+	require.NoError(t, db.Create(&entity.User{ID: 7, Username: "owner", AvatarURL: avatar}).Error)
+	require.NoError(t, db.Create(&entity.User{ID: 8, Username: "other", AvatarURL: avatar}).Error)
+	require.NoError(t, db.Create(&entity.User{ID: 9, Username: "plain", AvatarURL: ""}).Error)
+	avatars, err := os.ReadFile("../../db/migrations/20261228233000_track_avatar_references.sql")
+	require.NoError(t, err)
+	up, down, ok := strings.Cut(string(avatars), "-- +migrate Down")
+	require.True(t, ok)
+	apply := func(statements string) {
+		t.Helper()
+		require.NoError(t, db.Transaction(func(tx *gorm.DB) error { return tx.Exec(statements).Error }))
+	}
+	apply(up)
+	require.Equal(t, int64(1), refs(key), "only the owner counts")
+	apply(down)
+	require.Zero(t, refs(key))
+	apply(up)
 	cleanup()
 	require.Empty(t, storage.DeleteObjectCalls(), "the owner still uses the picture as avatar")
-	require.NoError(t, db.Model(&owner).Update("avatar_url", "").Error)
+	stale, current := entity.User{ID: 7, AvatarURL: "", UpdateFields: []string{"avatar_url"}}, "changed by another edit"
+	stale.ExpectedAvatarURL = &current
+	require.Equal(t, http.StatusConflict, errkit.GetHTTPError(users.UserRepository.Update(ctx, db, &stale)).HTTPCode)
+
+	require.NoError(t, setAvatar("https://web/image/image/users/7/next.png"))
+	require.Equal(t, []int64{0, 1}, []int64{refs(key), refs("users/7/next.png")})
+	event := entity.Outbox{}
+	require.NoError(t, db.Order("id desc").Take(&event).Error)
+	require.Equal(t, topic.ImageDeleted.Primary, event.Topic)
+	require.Contains(t, string(event.Payload), key)
 	cleanup()
 	require.Len(t, storage.DeleteObjectCalls(), 1)
+	require.Equal(t, http.StatusConflict, errkit.GetHTTPError(setAvatar(avatar)).HTTPCode, "a deleted file cannot become the avatar")
+	require.NoError(t, setAvatar(""))
+	require.Zero(t, refs("users/7/next.png"))
 	for _, err := range []error{
 		images.ImageRepository.Create(ctx, db, &entity.Image{ID: 5, UserID: 7, URL: image.URL}),
 		stories.StoryRepository.Create(ctx, db, &entity.Story{ID: 5, UserID: 7, ImageURL: image.URL, ExpiresAt: time.Now()}),
