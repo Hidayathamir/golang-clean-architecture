@@ -66,12 +66,22 @@ func (u *ChatUsecaseImpl) GetThread(ctx context.Context, req dto.GetThreadReques
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }
 
-func (u *ChatUsecaseImpl) ListConversations(ctx context.Context) (dto.ConversationsResponse, error) {
+func (u *ChatUsecaseImpl) ListConversations(ctx context.Context, req dto.ListConversationsRequest) (dto.ConversationsResponse, error) {
 	userAuth := ctxuserauth.Get(ctx)
+	cursor, _, err := req.Page.DecodeCursor()
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.ConversationsResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).ListConversations")
+	}
+	limit := req.Page.NormalizedLimit()
 	conversations := entity.ConversationList{}
-	err := u.ChatRepository.ListConversations(ctx, u.DB, &conversations, userAuth.ID)
+	err = u.ChatRepository.ListConversations(ctx, u.DB, &conversations, userAuth.ID, cursor.CreatedAt, cursor.ID, limit+1)
 	if err != nil {
 		return dto.ConversationsResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).ListConversations")
+	}
+	hasMore := len(conversations) > limit
+	if hasMore {
+		conversations = conversations[:limit]
 	}
 	seen := map[int64]struct{}{}
 	ids := make([]int64, 0, len(conversations))
@@ -109,7 +119,11 @@ func (u *ChatUsecaseImpl) ListConversations(ctx context.Context) (dto.Conversati
 			UnreadCount:  conversation.UnreadCount,
 		})
 	}
-	return dto.ConversationsResponse{Data: res}, nil
+	last := entity.Conversation{}
+	if len(conversations) > 0 {
+		last = conversations[len(conversations)-1]
+	}
+	return dto.PageFrom(res, hasMore, last.LastChatAt, last.LastChat.ID), nil
 }
 
 func (u *ChatUsecaseImpl) MarkRead(ctx context.Context, req dto.MarkChatReadRequest) error {

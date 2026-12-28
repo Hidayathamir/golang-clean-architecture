@@ -133,6 +133,8 @@ definitions:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ConversationResponse'
         type: array
+      next_cursor:
+        type: string
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.CreateStoryRequest:
     properties:
@@ -447,9 +449,13 @@ definitions:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup'
         type: array
+      next_cursor:
+        type: string
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup:
     properties:
+      next_cursor:
+        type: string
       stories:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryResponse'
@@ -624,6 +630,8 @@ definitions:
     type: object
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserStoriesResponse:
     properties:
+      next_cursor:
+        type: string
       stories:
         items:
           $ref: '#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryResponse'
@@ -1055,6 +1063,15 @@ paths:
       - chats
   /api/chats/conversations:
     get:
+      parameters:
+      - description: page size
+        in: query
+        name: limit
+        type: integer
+      - description: opaque cursor
+        in: query
+        name: cursor
+        type: string
       responses:
         "200":
           description: OK
@@ -1707,6 +1724,15 @@ paths:
     get:
       description: Active stories of the authenticated user and the users they follow,
         grouped by author. Expired and deleted stories are omitted.
+      parameters:
+      - description: page size
+        in: query
+        name: limit
+        type: integer
+      - description: opaque cursor
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
@@ -1828,6 +1854,14 @@ paths:
         name: userId
         required: true
         type: integer
+      - description: page size
+        in: query
+        name: limit
+        type: integer
+      - description: opaque cursor
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:

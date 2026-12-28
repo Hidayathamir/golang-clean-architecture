@@ -81,6 +81,20 @@
                     "chats"
                 ],
                 "summary": "List chat conversations",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1145,6 +1159,20 @@
                     "stories"
                 ],
                 "summary": "List stories",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1328,6 +1356,18 @@
                         "name": "userId",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -2036,6 +2076,9 @@
                     "items": {
                         "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ConversationResponse"
                     }
+                },
+                "next_cursor": {
+                    "type": "string"
                 }
             }
         },
@@ -2510,12 +2553,18 @@
                     "items": {
                         "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup"
                     }
+                },
+                "next_cursor": {
+                    "type": "string"
                 }
             }
         },
         "github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup": {
             "type": "object",
             "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
                 "stories": {
                     "type": "array",
                     "items": {
@@ -2779,6 +2828,9 @@
         "github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserStoriesResponse": {
             "type": "object",
             "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
                 "stories": {
                     "type": "array",
                     "items": {

@@ -36,11 +36,11 @@ func (u *StoryUsecaseMwLogger) Create(ctx context.Context, req dto.CreateStoryRe
 	return res, err
 }
 
-func (u *StoryUsecaseMwLogger) List(ctx context.Context) (dto.StoriesResponse, error) {
+func (u *StoryUsecaseMwLogger) List(ctx context.Context, req dto.ListStoriesRequest) (dto.StoriesResponse, error) {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
-	res, err := u.Next.List(ctx)
+	res, err := u.Next.List(ctx, req)
 	telemetry.RecordError(span, err)
 
 	logkit.LogMw(ctx, logrus.Fields{}, err)

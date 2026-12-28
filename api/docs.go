@@ -91,6 +91,20 @@ const docTemplate = `{
                     "chats"
                 ],
                 "summary": "List chat conversations",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1155,6 +1169,20 @@ const docTemplate = `{
                     "stories"
                 ],
                 "summary": "List stories",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1338,6 +1366,18 @@ const docTemplate = `{
                         "name": "userId",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "opaque cursor",
+                        "name": "cursor",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -2046,6 +2086,9 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.ConversationResponse"
                     }
+                },
+                "next_cursor": {
+                    "type": "string"
                 }
             }
         },
@@ -2520,12 +2563,18 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup"
                     }
+                },
+                "next_cursor": {
+                    "type": "string"
                 }
             }
         },
         "github_com_Hidayathamir_golang-clean-architecture_internal_dto.StoryGroup": {
             "type": "object",
             "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
                 "stories": {
                     "type": "array",
                     "items": {
@@ -2789,6 +2838,9 @@ const docTemplate = `{
         "github_com_Hidayathamir_golang-clean-architecture_internal_dto.UserStoriesResponse": {
             "type": "object",
             "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
                 "stories": {
                     "type": "array",
                     "items": {

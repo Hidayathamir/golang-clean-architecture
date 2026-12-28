@@ -96,7 +96,7 @@ func TestConversationUnreadPostgres(t *testing.T) {
 	check := func(want map[int64]int64) {
 		t.Helper()
 		list := entity.ConversationList{}
-		require.NoError(t, chats.ListConversations(ctx, db, &list, 7))
+		require.NoError(t, chats.ListConversations(ctx, db, &list, 7, time.Time{}, 0, 100))
 		got, sum := map[int64]int64{}, int64(0)
 		for _, conversation := range list {
 			got[conversation.PeerID] = conversation.UnreadCount

@@ -28,14 +28,17 @@ var _ repository.StoryRepository = &StoryRepositoryMock{}
 //			DeleteByIDFunc: func(ctx context.Context, db *gorm.DB, story *entity.Story) error {
 //				panic("mock out the DeleteByID method")
 //			},
-//			FindActiveByUserIDFunc: func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time) error {
+//			FindActiveByUserIDFunc: func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 //				panic("mock out the FindActiveByUserID method")
 //			},
-//			FindActiveFeedByFollowerIDFunc: func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error {
-//				panic("mock out the FindActiveFeedByFollowerID method")
+//			FindActivePreviewsFunc: func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userIDs []int64, now time.Time, perUser int) error {
+//				panic("mock out the FindActivePreviews method")
 //			},
 //			FindByIDFunc: func(ctx context.Context, db *gorm.DB, story *entity.Story, id int64) error {
 //				panic("mock out the FindByID method")
+//			},
+//			FindFeedAuthorsLatestFunc: func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+//				panic("mock out the FindFeedAuthorsLatest method")
 //			},
 //		}
 //
@@ -51,13 +54,16 @@ type StoryRepositoryMock struct {
 	DeleteByIDFunc func(ctx context.Context, db *gorm.DB, story *entity.Story) error
 
 	// FindActiveByUserIDFunc mocks the FindActiveByUserID method.
-	FindActiveByUserIDFunc func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time) error
+	FindActiveByUserIDFunc func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error
 
-	// FindActiveFeedByFollowerIDFunc mocks the FindActiveFeedByFollowerID method.
-	FindActiveFeedByFollowerIDFunc func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error
+	// FindActivePreviewsFunc mocks the FindActivePreviews method.
+	FindActivePreviewsFunc func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userIDs []int64, now time.Time, perUser int) error
 
 	// FindByIDFunc mocks the FindByID method.
 	FindByIDFunc func(ctx context.Context, db *gorm.DB, story *entity.Story, id int64) error
+
+	// FindFeedAuthorsLatestFunc mocks the FindFeedAuthorsLatest method.
+	FindFeedAuthorsLatestFunc func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -91,19 +97,27 @@ type StoryRepositoryMock struct {
 			UserID int64
 			// Now is the now argument value.
 			Now time.Time
+			// CursorCreatedAt is the cursorCreatedAt argument value.
+			CursorCreatedAt time.Time
+			// CursorID is the cursorID argument value.
+			CursorID int64
+			// Limit is the limit argument value.
+			Limit int
 		}
-		// FindActiveFeedByFollowerID holds details about calls to the FindActiveFeedByFollowerID method.
-		FindActiveFeedByFollowerID []struct {
+		// FindActivePreviews holds details about calls to the FindActivePreviews method.
+		FindActivePreviews []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// Db is the db argument value.
 			Db *gorm.DB
 			// StoryList is the storyList argument value.
 			StoryList *entity.StoryList
-			// FollowerID is the followerID argument value.
-			FollowerID int64
+			// UserIDs is the userIDs argument value.
+			UserIDs []int64
 			// Now is the now argument value.
 			Now time.Time
+			// PerUser is the perUser argument value.
+			PerUser int
 		}
 		// FindByID holds details about calls to the FindByID method.
 		FindByID []struct {
@@ -116,12 +130,32 @@ type StoryRepositoryMock struct {
 			// ID is the id argument value.
 			ID int64
 		}
+		// FindFeedAuthorsLatest holds details about calls to the FindFeedAuthorsLatest method.
+		FindFeedAuthorsLatest []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// StoryList is the storyList argument value.
+			StoryList *entity.StoryList
+			// FollowerID is the followerID argument value.
+			FollowerID int64
+			// Now is the now argument value.
+			Now time.Time
+			// CursorCreatedAt is the cursorCreatedAt argument value.
+			CursorCreatedAt time.Time
+			// CursorID is the cursorID argument value.
+			CursorID int64
+			// Limit is the limit argument value.
+			Limit int
+		}
 	}
-	lockCreate                     sync.RWMutex
-	lockDeleteByID                 sync.RWMutex
-	lockFindActiveByUserID         sync.RWMutex
-	lockFindActiveFeedByFollowerID sync.RWMutex
-	lockFindByID                   sync.RWMutex
+	lockCreate                sync.RWMutex
+	lockDeleteByID            sync.RWMutex
+	lockFindActiveByUserID    sync.RWMutex
+	lockFindActivePreviews    sync.RWMutex
+	lockFindByID              sync.RWMutex
+	lockFindFeedAuthorsLatest sync.RWMutex
 }
 
 // Create calls CreateFunc.
@@ -205,27 +239,33 @@ func (mock *StoryRepositoryMock) DeleteByIDCalls() []struct {
 }
 
 // FindActiveByUserID calls FindActiveByUserIDFunc.
-func (mock *StoryRepositoryMock) FindActiveByUserID(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time) error {
+func (mock *StoryRepositoryMock) FindActiveByUserID(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	if mock.FindActiveByUserIDFunc == nil {
 		panic("StoryRepositoryMock.FindActiveByUserIDFunc: method is nil but StoryRepository.FindActiveByUserID was just called")
 	}
 	callInfo := struct {
-		Ctx       context.Context
-		Db        *gorm.DB
-		StoryList *entity.StoryList
-		UserID    int64
-		Now       time.Time
+		Ctx             context.Context
+		Db              *gorm.DB
+		StoryList       *entity.StoryList
+		UserID          int64
+		Now             time.Time
+		CursorCreatedAt time.Time
+		CursorID        int64
+		Limit           int
 	}{
-		Ctx:       ctx,
-		Db:        db,
-		StoryList: storyList,
-		UserID:    userID,
-		Now:       now,
+		Ctx:             ctx,
+		Db:              db,
+		StoryList:       storyList,
+		UserID:          userID,
+		Now:             now,
+		CursorCreatedAt: cursorCreatedAt,
+		CursorID:        cursorID,
+		Limit:           limit,
 	}
 	mock.lockFindActiveByUserID.Lock()
 	mock.calls.FindActiveByUserID = append(mock.calls.FindActiveByUserID, callInfo)
 	mock.lockFindActiveByUserID.Unlock()
-	return mock.FindActiveByUserIDFunc(ctx, db, storyList, userID, now)
+	return mock.FindActiveByUserIDFunc(ctx, db, storyList, userID, now, cursorCreatedAt, cursorID, limit)
 }
 
 // FindActiveByUserIDCalls gets all the calls that were made to FindActiveByUserID.
@@ -233,18 +273,24 @@ func (mock *StoryRepositoryMock) FindActiveByUserID(ctx context.Context, db *gor
 //
 //	len(mockedStoryRepository.FindActiveByUserIDCalls())
 func (mock *StoryRepositoryMock) FindActiveByUserIDCalls() []struct {
-	Ctx       context.Context
-	Db        *gorm.DB
-	StoryList *entity.StoryList
-	UserID    int64
-	Now       time.Time
+	Ctx             context.Context
+	Db              *gorm.DB
+	StoryList       *entity.StoryList
+	UserID          int64
+	Now             time.Time
+	CursorCreatedAt time.Time
+	CursorID        int64
+	Limit           int
 } {
 	var calls []struct {
-		Ctx       context.Context
-		Db        *gorm.DB
-		StoryList *entity.StoryList
-		UserID    int64
-		Now       time.Time
+		Ctx             context.Context
+		Db              *gorm.DB
+		StoryList       *entity.StoryList
+		UserID          int64
+		Now             time.Time
+		CursorCreatedAt time.Time
+		CursorID        int64
+		Limit           int
 	}
 	mock.lockFindActiveByUserID.RLock()
 	calls = mock.calls.FindActiveByUserID
@@ -252,51 +298,55 @@ func (mock *StoryRepositoryMock) FindActiveByUserIDCalls() []struct {
 	return calls
 }
 
-// FindActiveFeedByFollowerID calls FindActiveFeedByFollowerIDFunc.
-func (mock *StoryRepositoryMock) FindActiveFeedByFollowerID(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error {
-	if mock.FindActiveFeedByFollowerIDFunc == nil {
-		panic("StoryRepositoryMock.FindActiveFeedByFollowerIDFunc: method is nil but StoryRepository.FindActiveFeedByFollowerID was just called")
+// FindActivePreviews calls FindActivePreviewsFunc.
+func (mock *StoryRepositoryMock) FindActivePreviews(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userIDs []int64, now time.Time, perUser int) error {
+	if mock.FindActivePreviewsFunc == nil {
+		panic("StoryRepositoryMock.FindActivePreviewsFunc: method is nil but StoryRepository.FindActivePreviews was just called")
 	}
 	callInfo := struct {
-		Ctx        context.Context
-		Db         *gorm.DB
-		StoryList  *entity.StoryList
-		FollowerID int64
-		Now        time.Time
+		Ctx       context.Context
+		Db        *gorm.DB
+		StoryList *entity.StoryList
+		UserIDs   []int64
+		Now       time.Time
+		PerUser   int
 	}{
-		Ctx:        ctx,
-		Db:         db,
-		StoryList:  storyList,
-		FollowerID: followerID,
-		Now:        now,
+		Ctx:       ctx,
+		Db:        db,
+		StoryList: storyList,
+		UserIDs:   userIDs,
+		Now:       now,
+		PerUser:   perUser,
 	}
-	mock.lockFindActiveFeedByFollowerID.Lock()
-	mock.calls.FindActiveFeedByFollowerID = append(mock.calls.FindActiveFeedByFollowerID, callInfo)
-	mock.lockFindActiveFeedByFollowerID.Unlock()
-	return mock.FindActiveFeedByFollowerIDFunc(ctx, db, storyList, followerID, now)
+	mock.lockFindActivePreviews.Lock()
+	mock.calls.FindActivePreviews = append(mock.calls.FindActivePreviews, callInfo)
+	mock.lockFindActivePreviews.Unlock()
+	return mock.FindActivePreviewsFunc(ctx, db, storyList, userIDs, now, perUser)
 }
 
-// FindActiveFeedByFollowerIDCalls gets all the calls that were made to FindActiveFeedByFollowerID.
+// FindActivePreviewsCalls gets all the calls that were made to FindActivePreviews.
 // Check the length with:
 //
-//	len(mockedStoryRepository.FindActiveFeedByFollowerIDCalls())
-func (mock *StoryRepositoryMock) FindActiveFeedByFollowerIDCalls() []struct {
-	Ctx        context.Context
-	Db         *gorm.DB
-	StoryList  *entity.StoryList
-	FollowerID int64
-	Now        time.Time
+//	len(mockedStoryRepository.FindActivePreviewsCalls())
+func (mock *StoryRepositoryMock) FindActivePreviewsCalls() []struct {
+	Ctx       context.Context
+	Db        *gorm.DB
+	StoryList *entity.StoryList
+	UserIDs   []int64
+	Now       time.Time
+	PerUser   int
 } {
 	var calls []struct {
-		Ctx        context.Context
-		Db         *gorm.DB
-		StoryList  *entity.StoryList
-		FollowerID int64
-		Now        time.Time
+		Ctx       context.Context
+		Db        *gorm.DB
+		StoryList *entity.StoryList
+		UserIDs   []int64
+		Now       time.Time
+		PerUser   int
 	}
-	mock.lockFindActiveFeedByFollowerID.RLock()
-	calls = mock.calls.FindActiveFeedByFollowerID
-	mock.lockFindActiveFeedByFollowerID.RUnlock()
+	mock.lockFindActivePreviews.RLock()
+	calls = mock.calls.FindActivePreviews
+	mock.lockFindActivePreviews.RUnlock()
 	return calls
 }
 
@@ -341,5 +391,65 @@ func (mock *StoryRepositoryMock) FindByIDCalls() []struct {
 	mock.lockFindByID.RLock()
 	calls = mock.calls.FindByID
 	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindFeedAuthorsLatest calls FindFeedAuthorsLatestFunc.
+func (mock *StoryRepositoryMock) FindFeedAuthorsLatest(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	if mock.FindFeedAuthorsLatestFunc == nil {
+		panic("StoryRepositoryMock.FindFeedAuthorsLatestFunc: method is nil but StoryRepository.FindFeedAuthorsLatest was just called")
+	}
+	callInfo := struct {
+		Ctx             context.Context
+		Db              *gorm.DB
+		StoryList       *entity.StoryList
+		FollowerID      int64
+		Now             time.Time
+		CursorCreatedAt time.Time
+		CursorID        int64
+		Limit           int
+	}{
+		Ctx:             ctx,
+		Db:              db,
+		StoryList:       storyList,
+		FollowerID:      followerID,
+		Now:             now,
+		CursorCreatedAt: cursorCreatedAt,
+		CursorID:        cursorID,
+		Limit:           limit,
+	}
+	mock.lockFindFeedAuthorsLatest.Lock()
+	mock.calls.FindFeedAuthorsLatest = append(mock.calls.FindFeedAuthorsLatest, callInfo)
+	mock.lockFindFeedAuthorsLatest.Unlock()
+	return mock.FindFeedAuthorsLatestFunc(ctx, db, storyList, followerID, now, cursorCreatedAt, cursorID, limit)
+}
+
+// FindFeedAuthorsLatestCalls gets all the calls that were made to FindFeedAuthorsLatest.
+// Check the length with:
+//
+//	len(mockedStoryRepository.FindFeedAuthorsLatestCalls())
+func (mock *StoryRepositoryMock) FindFeedAuthorsLatestCalls() []struct {
+	Ctx             context.Context
+	Db              *gorm.DB
+	StoryList       *entity.StoryList
+	FollowerID      int64
+	Now             time.Time
+	CursorCreatedAt time.Time
+	CursorID        int64
+	Limit           int
+} {
+	var calls []struct {
+		Ctx             context.Context
+		Db              *gorm.DB
+		StoryList       *entity.StoryList
+		FollowerID      int64
+		Now             time.Time
+		CursorCreatedAt time.Time
+		CursorID        int64
+		Limit           int
+	}
+	mock.lockFindFeedAuthorsLatest.RLock()
+	calls = mock.calls.FindFeedAuthorsLatest
+	mock.lockFindFeedAuthorsLatest.RUnlock()
 	return calls
 }

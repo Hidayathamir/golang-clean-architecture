@@ -13,7 +13,7 @@ import (
 //go:generate moq -out=../../mock/MockUsecaseChat.go -pkg=mock . ChatUsecase
 type ChatUsecase interface {
 	Send(ctx context.Context, req dto.SendChatRequest) (dto.ChatResponse, error)
-	ListConversations(ctx context.Context) (dto.ConversationsResponse, error)
+	ListConversations(ctx context.Context, req dto.ListConversationsRequest) (dto.ConversationsResponse, error)
 	GetThread(ctx context.Context, req dto.GetThreadRequest) (dto.ThreadResponse, error)
 	MarkRead(ctx context.Context, req dto.MarkChatReadRequest) error
 	CountUnread(ctx context.Context) (dto.UnreadChatCountResponse, error)

@@ -62,7 +62,7 @@ func TestChatUsecaseImpl_ListConversations_Success(t *testing.T) {
 		UserRepository: userRepository,
 	}
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	chatRepository.ListConversationsFunc = func(ctx context.Context, db *gorm.DB, list *entity.ConversationList, userID int64) error {
+	chatRepository.ListConversationsFunc = func(ctx context.Context, db *gorm.DB, list *entity.ConversationList, userID int64, _ time.Time, _ int64, _ int) error {
 		require.Equal(t, int64(7), userID)
 		*list = entity.ConversationList{
 			{PeerID: 9, LastChat: entity.Chat{ID: 1, SenderID: 9, RecipientID: 7, Content: "hi", CreatedAt: base}, LastChatAt: base},
@@ -75,7 +75,7 @@ func TestChatUsecaseImpl_ListConversations_Success(t *testing.T) {
 		return nil
 	}
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
-	res, err := u.ListConversations(ctx)
+	res, err := u.ListConversations(ctx, dto.ListConversationsRequest{})
 	require.Nil(t, err)
 	require.Len(t, res.Data, 1)
 	require.Equal(t, "Peer", res.Data[0].PeerName)

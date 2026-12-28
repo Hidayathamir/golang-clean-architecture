@@ -16,7 +16,7 @@ import (
 
 type StoryUsecase interface {
 	Create(ctx context.Context, req dto.CreateStoryRequest) (dto.StoryResponse, error)
-	List(ctx context.Context) (dto.StoriesResponse, error)
+	List(ctx context.Context, req dto.ListStoriesRequest) (dto.StoriesResponse, error)
 	GetByUserID(ctx context.Context, req dto.GetUserStoriesRequest) (dto.UserStoriesResponse, error)
 	MarkSeen(ctx context.Context, req dto.MarkStorySeenRequest) error
 	GetViewers(ctx context.Context, req dto.StoryViewersRequest) (dto.StoryViewersResponse, error)

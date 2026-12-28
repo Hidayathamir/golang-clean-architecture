@@ -54,12 +54,21 @@ func (c *ChatController) Send(ctx *fiber.Ctx) error {
 //
 //	@Summary	List chat conversations
 //	@Tags		chats
-//	@Success	200	{object}	response.WebResponse[dto.ConversationsResponse]
+//	@Param		limit	query		int		false	"page size"
+//	@Param		cursor	query		string	false	"opaque cursor"
+//	@Success	200		{object}	response.WebResponse[dto.ConversationsResponse]
 //	@Router		/api/chats/conversations [get]
 func (c *ChatController) ListConversations(ctx *fiber.Ctx) error {
 	span := telemetry.StartController(ctx)
 	defer span.End()
-	res, err := c.Usecase.ListConversations(ctx.UserContext())
+	req := dto.ListConversationsRequest{}
+	err := ctx.QueryParser(&req.Page)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return errkit.AddFuncName(err, "http.(*ChatController).ListConversations")
+	}
+
+	res, err := c.Usecase.ListConversations(ctx.UserContext(), req)
 	if err != nil {
 		logkit.Logger.WithContext(ctx.UserContext()).WithError(err).Error()
 		return errkit.AddFuncName(err, "http.(*ChatController).ListConversations")

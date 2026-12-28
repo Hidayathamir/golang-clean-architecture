@@ -59,12 +59,12 @@ func (r *StoryRepositoryMwLogger) FindByID(ctx context.Context, db *gorm.DB, sto
 	return err
 }
 
-func (r *StoryRepositoryMwLogger) FindActiveByUserID(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time) error {
+func (r *StoryRepositoryMwLogger) FindActiveByUserID(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.DBRetry(ctx, func() error {
-		return r.Next.FindActiveByUserID(ctx, db, storyList, userID, now)
+		return r.Next.FindActiveByUserID(ctx, db, storyList, userID, now, cursorCreatedAt, cursorID, limit)
 	})
 	telemetry.RecordError(span, err)
 
@@ -77,18 +77,36 @@ func (r *StoryRepositoryMwLogger) FindActiveByUserID(ctx context.Context, db *go
 	return err
 }
 
-func (r *StoryRepositoryMwLogger) FindActiveFeedByFollowerID(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error {
+func (r *StoryRepositoryMwLogger) FindFeedAuthorsLatest(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.DBRetry(ctx, func() error {
-		return r.Next.FindActiveFeedByFollowerID(ctx, db, storyList, followerID, now)
+		return r.Next.FindFeedAuthorsLatest(ctx, db, storyList, followerID, now, cursorCreatedAt, cursorID, limit)
 	})
 	telemetry.RecordError(span, err)
 
 	fields := logrus.Fields{
 		"story_list": storyList,
 		"follower":   followerID,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
+func (r *StoryRepositoryMwLogger) FindActivePreviews(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userIDs []int64, now time.Time, perUser int) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindActivePreviews(ctx, db, storyList, userIDs, now, perUser)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"story_list": storyList,
+		"users":      userIDs,
 	}
 	logkit.LogMw(ctx, fields, err)
 

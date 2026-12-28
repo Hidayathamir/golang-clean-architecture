@@ -38,9 +38,12 @@ type ConversationResponse struct {
 
 type ConversationResponseList []ConversationResponse
 
-type ConversationsResponse struct {
-	Data ConversationResponseList `json:"data"`
+// ListConversationsRequest is the input for GET /api/chats/conversations.
+type ListConversationsRequest struct {
+	Page PageRequest
 }
+
+type ConversationsResponse = CursorPage[ConversationResponseList]
 
 type MarkChatReadRequest struct {
 	PeerID int64 `json:"peer_id" validate:"required,gt=0"`

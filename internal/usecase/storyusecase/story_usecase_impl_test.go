@@ -252,7 +252,7 @@ func TestStoryUsecaseImpl_GetByUserID_Success(t *testing.T) {
 	}
 
 	now := time.Now()
-	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time) error {
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time, _ time.Time, _ int64, _ int) error {
 		require.Equal(t, int64(3), userID)
 		require.WithinDuration(t, now, nowArg, time.Minute)
 		*storyList = entity.StoryList{
@@ -280,7 +280,7 @@ func TestStoryUsecaseImpl_GetByUserID_Fail_ValidateStruct(t *testing.T) {
 
 func TestStoryUsecaseImpl_GetByUserID_Fail_Repository(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
-	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time) error {
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, now time.Time, _ time.Time, _ int64, _ int) error {
 		return errDB
 	}
 
@@ -303,7 +303,7 @@ func TestStoryUsecaseImpl_GetByUserID_Success_SeenFlag(t *testing.T) {
 	}
 
 	now := time.Now()
-	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time) error {
+	storyRepository.FindActiveByUserIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, userID int64, nowArg time.Time, _ time.Time, _ int64, _ int) error {
 		*storyList = entity.StoryList{
 			{ID: 2, UserID: 3, ImageURL: "url-2", ExpiresAt: now.Add(time.Hour)},
 			{ID: 1, UserID: 3, ImageURL: "url-1", ExpiresAt: now.Add(time.Hour)},
@@ -522,9 +522,18 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 	}
 
 	now := time.Now()
-	storyRepository.FindActiveFeedByFollowerIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, nowArg time.Time) error {
+	storyRepository.FindFeedAuthorsLatestFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, nowArg time.Time, _ time.Time, _ int64, _ int) error {
 		require.Equal(t, int64(7), followerID)
 		require.WithinDuration(t, now, nowArg, time.Minute)
+		*storyList = entity.StoryList{
+			{ID: 3, UserID: 2},
+			{ID: 1, UserID: 9},
+		}
+		return nil
+	}
+	storyRepository.FindActivePreviewsFunc = func(_ context.Context, _ *gorm.DB, storyList *entity.StoryList, userIDs []int64, _ time.Time, perUser int) error {
+		require.Equal(t, []int64{2, 9}, userIDs)
+		require.Equal(t, dto.StoryPreviewLimit+1, perUser)
 		*storyList = entity.StoryList{
 			{ID: 3, UserID: 2, ImageURL: "url-3", ExpiresAt: now.Add(time.Hour)},
 			{ID: 2, UserID: 2, ImageURL: "url-2", ExpiresAt: now.Add(time.Hour)},
@@ -550,7 +559,7 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	res, err := u.List(ctx)
+	res, err := u.List(ctx, dto.ListStoriesRequest{})
 
 	require.Nil(t, err)
 	require.Equal(t, []int64{2, 9}, requestedIDs)
@@ -573,7 +582,7 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 
 func TestStoryUsecaseImpl_List_Success_NoStories(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
-	storyRepository.FindActiveFeedByFollowerIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error {
+	storyRepository.FindFeedAuthorsLatestFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time, _ time.Time, _ int64, _ int) error {
 		return nil
 	}
 
@@ -583,7 +592,7 @@ func TestStoryUsecaseImpl_List_Success_NoStories(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	res, err := u.List(ctx)
+	res, err := u.List(ctx, dto.ListStoriesRequest{})
 
 	require.Nil(t, err)
 	require.NotNil(t, res.Groups)
@@ -592,7 +601,7 @@ func TestStoryUsecaseImpl_List_Success_NoStories(t *testing.T) {
 
 func TestStoryUsecaseImpl_List_Fail_Repository(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
-	storyRepository.FindActiveFeedByFollowerIDFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time) error {
+	storyRepository.FindFeedAuthorsLatestFunc = func(ctx context.Context, db *gorm.DB, storyList *entity.StoryList, followerID int64, now time.Time, _ time.Time, _ int64, _ int) error {
 		return errDB
 	}
 
@@ -602,7 +611,7 @@ func TestStoryUsecaseImpl_List_Fail_Repository(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "user7"})
 
-	_, err := u.List(ctx)
+	_, err := u.List(ctx, dto.ListStoriesRequest{})
 
 	require.NotNil(t, err)
 }

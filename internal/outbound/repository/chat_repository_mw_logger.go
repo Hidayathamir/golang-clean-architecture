@@ -76,12 +76,12 @@ func (r *ChatRepositoryMwLogger) FindThread(ctx context.Context, db *gorm.DB, ch
 	return err
 }
 
-func (r *ChatRepositoryMwLogger) ListConversations(ctx context.Context, db *gorm.DB, conversations *entity.ConversationList, userID int64) error {
+func (r *ChatRepositoryMwLogger) ListConversations(ctx context.Context, db *gorm.DB, conversations *entity.ConversationList, userID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.DBRetry(ctx, func() error {
-		return r.Next.ListConversations(ctx, db, conversations, userID)
+		return r.Next.ListConversations(ctx, db, conversations, userID, cursorCreatedAt, cursorID, limit)
 	})
 	telemetry.RecordError(span, err)
 
