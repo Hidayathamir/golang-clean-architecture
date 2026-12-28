@@ -23,4 +23,13 @@ func (i *Image) TableName() string {
 	return table.Image
 }
 
+// Version returns a number that grows with every edit and with deletion.
+func (i *Image) Version() int64 {
+	version := i.UpdatedAt.UnixMicro()
+	if i.DeletedAt.Valid {
+		version = max(version, i.DeletedAt.Time.UnixMicro()) + 1
+	}
+	return version
+}
+
 type ImageList []Image

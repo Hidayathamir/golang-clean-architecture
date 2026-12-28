@@ -15,6 +15,7 @@ type ImageRepository interface {
 	RetireUnusedObject(ctx context.Context, db *gorm.DB, key string) (bool, error)
 	Create(ctx context.Context, db *gorm.DB, image *entity.Image) error
 	FindByID(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error
+	FindByIDWithDeleted(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error
 	FindFeedByFollowerID(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
 	FindByUserID(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, userID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
 	DeleteByID(ctx context.Context, db *gorm.DB, image *entity.Image) error

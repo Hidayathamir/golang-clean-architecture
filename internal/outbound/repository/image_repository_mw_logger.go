@@ -70,6 +70,24 @@ func (r *ImageRepositoryMwLogger) FindByID(ctx context.Context, db *gorm.DB, ima
 	return err
 }
 
+func (r *ImageRepositoryMwLogger) FindByIDWithDeleted(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindByIDWithDeleted(ctx, db, image, id)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"image": image,
+		"id":    id,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
 func (r *ImageRepositoryMwLogger) FindFeedByFollowerID(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, followerID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

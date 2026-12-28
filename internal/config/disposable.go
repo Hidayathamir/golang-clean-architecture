@@ -32,3 +32,9 @@ func DisposableTestConfig(probe bool) *Config {
 func StorageProbeEnabled() bool {
 	return os.Getenv("PROBE_S3") == "1"
 }
+
+// SearchProbeEnabled reports whether tests may use the disposable
+// Elasticsearch on its fixed loopback port.
+func SearchProbeEnabled() bool {
+	return os.Getenv("PROBE_ES") == "1"
+}

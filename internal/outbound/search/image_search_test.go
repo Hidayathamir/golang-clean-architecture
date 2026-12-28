@@ -1,77 +1,126 @@
 package search_test
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/search"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/indexname"
 	"github.com/elastic/go-elasticsearch/v8"
 	"github.com/stretchr/testify/require"
 )
 
-// deleter is the de-index capability the usecase asserts for; it is not part of
-// search.ImageSearch so implementations and mocks are not forced to grow it.
-type deleter interface {
-	DeleteImage(ctx context.Context, id int64) error
-}
-
-func TestImageSearchImpl_DeleteImage_RequestShape(t *testing.T) {
-	var gotMethod, gotPath string
-	var gotBody map[string]any
-
+func fakeElasticsearch(t *testing.T, status int, requests *[]string) search.ImageSearch {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotMethod = r.Method
-		gotPath = r.URL.Path
-		body, err := io.ReadAll(r.Body)
-		require.NoError(t, err)
-		require.NoError(t, json.Unmarshal(body, &gotBody))
+		*requests = append(*requests, r.Method+" "+r.URL.RequestURI())
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Elastic-Product", "Elasticsearch")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"deleted":1}`))
+		if r.Method == http.MethodPost {
+			_, _ = w.Write([]byte(`{"deleted":0}`))
+			return
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{}`))
 	}))
-	defer srv.Close()
-
+	t.Cleanup(srv.Close)
 	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{srv.URL}})
 	require.NoError(t, err)
+	return search.NewImageSearch(client)
+}
 
-	imageSearch, ok := search.NewImageSearch(client).(deleter)
-	require.True(t, ok)
+func TestImageSearchImpl_WritesOneVersionedDocument(t *testing.T) {
+	var requests []string
+	images := fakeElasticsearch(t, http.StatusOK, &requests)
 
-	err = imageSearch.DeleteImage(context.Background(), 76)
+	require.NoError(t, images.IndexImage(context.Background(), &dto.ImageDocument{ID: 76}, 5))
+	require.NoError(t, images.DeleteImage(context.Background(), 76, 6))
 
-	require.NoError(t, err)
-	require.Equal(t, http.MethodPost, gotMethod)
-	require.Equal(t, "/images/_delete_by_query", gotPath)
+	legacy := "POST /images/_delete_by_query?conflicts=proceed&ignore_unavailable=true"
+	require.Equal(t, []string{
+		"PUT /images/_doc/76?version=5&version_type=external_gte", legacy,
+		"DELETE /images/_doc/76?version=6&version_type=external_gte", legacy,
+	}, requests)
+}
 
-	expected := map[string]any{
-		"query": map[string]any{
-			"term": map[string]any{"id": float64(76)},
-		},
+func TestImageSearchImpl_WriteStatus(t *testing.T) {
+	for status, ok := range map[int]bool{http.StatusConflict: true, http.StatusNotFound: true, http.StatusInternalServerError: false} {
+		var requests []string
+		err := fakeElasticsearch(t, status, &requests).DeleteImage(context.Background(), 76, 1)
+		require.Equal(t, ok, err == nil, "delete %d", status)
 	}
-	require.Equal(t, expected, gotBody)
+	for status, ok := range map[int]bool{http.StatusConflict: true, http.StatusNotFound: false, http.StatusInternalServerError: false} {
+		var requests []string
+		err := fakeElasticsearch(t, status, &requests).IndexImage(context.Background(), &dto.ImageDocument{ID: 76}, 1)
+		require.Equal(t, ok, err == nil, "index %d", status)
+	}
 }
 
-func TestImageSearchImpl_DeleteImage_Fail_ServerError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Elastic-Product", "Elasticsearch")
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write([]byte(`{"error":"boom","status":500}`))
-	}))
-	defer srv.Close()
-
-	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{srv.URL}})
+// TestImageSearchElasticsearch verifies replay, ordering and legacy cleanup
+// against the disposable Elasticsearch.
+func TestImageSearchElasticsearch(t *testing.T) {
+	if !config.SearchProbeEnabled() {
+		t.Skip("requires the disposable Elasticsearch probe")
+	}
+	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{"http://127.0.0.1:39200"}})
 	require.NoError(t, err)
+	ctx := context.Background()
+	images := search.NewImageSearch(client)
+	refresh := func() {
+		res, err := client.Indices.Refresh(client.Indices.Refresh.WithIndex(indexname.Images))
+		require.NoError(t, err)
+		require.False(t, res.IsError(), res.String())
+		require.NoError(t, res.Body.Close())
+	}
+	captions := func() []string {
+		refresh()
+		found := entity.ImageList{}
+		require.NoError(t, images.SearchImages(ctx, &found, time.Time{}, 0, 100))
+		got := []string{}
+		for _, image := range found {
+			if image.ID == 76 {
+				got = append(got, image.Caption)
+			}
+		}
+		return got
+	}
+	count := func() string {
+		res, err := client.Count(client.Count.WithIndex(indexname.Images), client.Count.WithQuery("id:76"), client.Count.WithFilterPath("count"))
+		require.NoError(t, err)
+		defer func() { require.NoError(t, res.Body.Close()) }()
+		var body bytes.Buffer
+		_, err = body.ReadFrom(res.Body)
+		require.NoError(t, err)
+		return body.String()
+	}
 
-	imageSearch, ok := search.NewImageSearch(client).(deleter)
-	require.True(t, ok)
+	for range 2 {
+		res, err := client.Index(indexname.Images, bytes.NewReader([]byte(`{"id":76,"caption":"legacy","created_at":"2026-01-01T00:00:00Z"}`)))
+		require.NoError(t, err)
+		require.False(t, res.IsError(), res.String())
+		require.NoError(t, res.Body.Close())
+	}
+	refresh()
+	require.Equal(t, `{"count":2}`, count())
+	require.Equal(t, []string{"legacy"}, captions(), "legacy duplicates are returned once")
 
-	err = imageSearch.DeleteImage(context.Background(), 76)
+	for range 3 {
+		require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "new", CreatedAt: time.Now()}, 5))
+	}
+	require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "stale"}, 4))
+	require.Equal(t, []string{"new"}, captions())
+	require.Equal(t, `{"count":1}`, count())
 
-	require.Error(t, err)
+	require.NoError(t, images.DeleteImage(ctx, 76, 6))
+	require.NoError(t, images.DeleteImage(ctx, 76, 6))
+	require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "late"}, 5))
+	require.Empty(t, captions())
+	require.Equal(t, `{"count":0}`, count())
 }

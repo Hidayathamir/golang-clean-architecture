@@ -163,26 +163,18 @@ func DtoImageUploadedEventToDtoNotifyFollowerOnUploadRequest(event dto.ImageUplo
 
 func DtoImageUploadedEventToDtoSyncImageToElasticsearchRequest(event dto.ImageUploadedEvent, req *dto.SyncImageToElasticsearchRequest) {
 	req.ID = event.ID
-	req.UserID = event.UserID
-	req.Caption = event.Caption
-	req.URL = event.URL
-	req.LikeCount = event.LikeCount
-	req.CommentCount = event.CommentCount
-	req.CreatedAt = event.CreatedAt
-	req.UpdatedAt = event.UpdatedAt
-	req.DeletedAt = event.DeletedAt
 }
 
-func DtoSyncImageToElasticsearchRequestToDtoImageDocument(req dto.SyncImageToElasticsearchRequest, imageDocument *dto.ImageDocument) {
-	imageDocument.ID = req.ID
-	imageDocument.UserID = req.UserID
-	imageDocument.Caption = req.Caption
-	imageDocument.URL = req.URL
-	imageDocument.LikeCount = req.LikeCount
-	imageDocument.CommentCount = req.CommentCount
-	imageDocument.CreatedAt = req.CreatedAt
-	imageDocument.UpdatedAt = req.UpdatedAt
-	imageDocument.DeletedAt = req.DeletedAt
+func EntityImageToDtoImageDocument(image entity.Image, imageDocument *dto.ImageDocument) {
+	imageDocument.ID = image.ID
+	imageDocument.UserID = image.UserID
+	imageDocument.Caption = image.Caption
+	imageDocument.URL = image.URL
+	imageDocument.LikeCount = image.LikeCount
+	imageDocument.CommentCount = image.CommentCount
+	imageDocument.CreatedAt = image.CreatedAt
+	imageDocument.UpdatedAt = image.UpdatedAt
+	imageDocument.DeletedAt = image.DeletedAt
 }
 
 func DtoImageCommentedEventToDtoNotifyUserImageCommentedRequest(event dto.ImageCommentedEvent, req *dto.NotifyUserImageCommentedRequest) {

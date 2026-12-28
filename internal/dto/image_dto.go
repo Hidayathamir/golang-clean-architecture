@@ -274,15 +274,7 @@ type NotifyFollowerOnUploadRequest struct {
 }
 
 type SyncImageToElasticsearchRequest struct {
-	ID           int64
-	UserID       int64
-	Caption      string
-	URL          string
-	LikeCount    int
-	CommentCount int
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DeletedAt    gorm.DeletedAt
+	ID int64
 }
 
 type NotifyUserImageCommentedRequest struct {

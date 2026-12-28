@@ -34,6 +34,9 @@ var _ repository.ImageRepository = &ImageRepositoryMock{}
 //			FindByIDFunc: func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 //				panic("mock out the FindByID method")
 //			},
+//			FindByIDWithDeletedFunc: func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+//				panic("mock out the FindByIDWithDeleted method")
+//			},
 //			FindByUserIDFunc: func(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, userID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 //				panic("mock out the FindByUserID method")
 //			},
@@ -73,6 +76,9 @@ type ImageRepositoryMock struct {
 
 	// FindByIDFunc mocks the FindByID method.
 	FindByIDFunc func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error
+
+	// FindByIDWithDeletedFunc mocks the FindByIDWithDeleted method.
+	FindByIDWithDeletedFunc func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error
 
 	// FindByUserIDFunc mocks the FindByUserID method.
 	FindByUserIDFunc func(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, userID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error
@@ -130,6 +136,17 @@ type ImageRepositoryMock struct {
 		}
 		// FindByID holds details about calls to the FindByID method.
 		FindByID []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Image is the image argument value.
+			Image *entity.Image
+			// ID is the id argument value.
+			ID int64
+		}
+		// FindByIDWithDeleted holds details about calls to the FindByIDWithDeleted method.
+		FindByIDWithDeleted []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// Db is the db argument value.
@@ -241,6 +258,7 @@ type ImageRepositoryMock struct {
 	lockCreate                               sync.RWMutex
 	lockDeleteByID                           sync.RWMutex
 	lockFindByID                             sync.RWMutex
+	lockFindByIDWithDeleted                  sync.RWMutex
 	lockFindByUserID                         sync.RWMutex
 	lockFindCelebrityPostsForFollower        sync.RWMutex
 	lockFindFeedByFollowerID                 sync.RWMutex
@@ -419,6 +437,50 @@ func (mock *ImageRepositoryMock) FindByIDCalls() []struct {
 	mock.lockFindByID.RLock()
 	calls = mock.calls.FindByID
 	mock.lockFindByID.RUnlock()
+	return calls
+}
+
+// FindByIDWithDeleted calls FindByIDWithDeletedFunc.
+func (mock *ImageRepositoryMock) FindByIDWithDeleted(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	if mock.FindByIDWithDeletedFunc == nil {
+		panic("ImageRepositoryMock.FindByIDWithDeletedFunc: method is nil but ImageRepository.FindByIDWithDeleted was just called")
+	}
+	callInfo := struct {
+		Ctx   context.Context
+		Db    *gorm.DB
+		Image *entity.Image
+		ID    int64
+	}{
+		Ctx:   ctx,
+		Db:    db,
+		Image: image,
+		ID:    id,
+	}
+	mock.lockFindByIDWithDeleted.Lock()
+	mock.calls.FindByIDWithDeleted = append(mock.calls.FindByIDWithDeleted, callInfo)
+	mock.lockFindByIDWithDeleted.Unlock()
+	return mock.FindByIDWithDeletedFunc(ctx, db, image, id)
+}
+
+// FindByIDWithDeletedCalls gets all the calls that were made to FindByIDWithDeleted.
+// Check the length with:
+//
+//	len(mockedImageRepository.FindByIDWithDeletedCalls())
+func (mock *ImageRepositoryMock) FindByIDWithDeletedCalls() []struct {
+	Ctx   context.Context
+	Db    *gorm.DB
+	Image *entity.Image
+	ID    int64
+} {
+	var calls []struct {
+		Ctx   context.Context
+		Db    *gorm.DB
+		Image *entity.Image
+		ID    int64
+	}
+	mock.lockFindByIDWithDeleted.RLock()
+	calls = mock.calls.FindByIDWithDeleted
+	mock.lockFindByIDWithDeleted.RUnlock()
 	return calls
 }
 

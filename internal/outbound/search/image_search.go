@@ -12,10 +12,10 @@ import (
 //go:generate moq -out=../../mock/MockSearchImage.go -pkg=mock . ImageSearch
 
 type ImageSearch interface {
-	IndexImage(ctx context.Context, document *dto.ImageDocument) error
+	IndexImage(ctx context.Context, document *dto.ImageDocument, version int64) error
 	SearchImages(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error
 	SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error
-	DeleteImage(ctx context.Context, id int64) error
+	DeleteImage(ctx context.Context, id int64, version int64) error
 }
 
 var _ ImageSearch = &ImageSearchImpl{}

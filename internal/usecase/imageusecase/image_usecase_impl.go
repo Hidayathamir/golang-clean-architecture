@@ -295,7 +295,7 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.ImageSearch.DeleteImage(ctx, image.ID)
+		err := u.ImageSearch.DeleteImage(ctx, image.ID, time.Now().UnixMicro())
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 		}
@@ -1217,7 +1217,7 @@ func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto
 	}
 
 	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ID)
+	err = u.ImageRepository.FindByIDWithDeleted(ctx, u.DB, &image, req.ID)
 	if err != nil {
 		if errkit.GetHTTPError(err).HTTPCode == http.StatusNotFound {
 			return nil
@@ -1225,15 +1225,34 @@ func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
 	}
 
-	imageDocument := dto.ImageDocument{}
-	converter.DtoSyncImageToElasticsearchRequestToDtoImageDocument(req, &imageDocument)
+	for {
+		version := image.Version()
+		if image.DeletedAt.Valid {
+			err = u.ImageSearch.DeleteImage(ctx, image.ID, version)
+			if err != nil {
+				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
+			}
+			return nil
+		}
 
-	err = u.ImageSearch.IndexImage(ctx, &imageDocument)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
+		imageDocument := dto.ImageDocument{}
+		converter.EntityImageToDtoImageDocument(image, &imageDocument)
+
+		err = u.ImageSearch.IndexImage(ctx, &imageDocument, version)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
+		}
+
+		// The reason the row is read again is because an edit or deletion during indexing would otherwise leave an outdated document.
+		image = entity.Image{}
+		err = u.ImageRepository.FindByIDWithDeleted(ctx, u.DB, &image, req.ID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncImageToElasticsearch")
+		}
+		if image.Version() == version {
+			return nil
+		}
 	}
-
-	return nil
 }
 
 // SyncMentions rebuilds the mention notifications for one image caption or

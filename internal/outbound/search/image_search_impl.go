@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
@@ -14,36 +16,84 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
 )
 
-func (i *ImageSearchImpl) IndexImage(ctx context.Context, document *dto.ImageDocument) error {
+// IndexImage writes the single search document of an image. An older version
+// than the stored one is ignored, so replays and late writes are harmless.
+func (i *ImageSearchImpl) IndexImage(ctx context.Context, document *dto.ImageDocument, version int64) error {
 	jsonByte, err := json.Marshal(document)
 	if err != nil {
 		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).IndexImage")
 	}
 
-	res, err := i.client.Index(indexname.Images, bytes.NewReader(jsonByte))
+	res, err := i.client.Index(
+		indexname.Images,
+		bytes.NewReader(jsonByte),
+		i.client.Index.WithContext(ctx),
+		i.client.Index.WithDocumentID(strconv.FormatInt(document.ID, 10)),
+		i.client.Index.WithVersion(int(version)),
+		i.client.Index.WithVersionType("external_gte"),
+	)
 	if err != nil {
 		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).IndexImage")
 	}
 	defer logkit.LogIfErrForDeferContext(ctx, res.Body.Close)
 
-	if res.IsError() {
+	if res.IsError() && res.StatusCode != http.StatusConflict {
 		err := errors.New(res.String())
 		err = errkit.Wrap(err, "indexing error")
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).IndexImage")
+	}
+
+	err = i.deleteLegacyDocuments(ctx, document.ID)
+	if err != nil {
 		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).IndexImage")
 	}
 
 	return nil
 }
 
-func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
+// DeleteImage removes the search document of an image unless a newer version
+// is stored. Deleting an absent document succeeds.
+func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64, version int64) error {
+	res, err := i.client.Delete(
+		indexname.Images,
+		strconv.FormatInt(id, 10),
+		i.client.Delete.WithContext(ctx),
+		i.client.Delete.WithVersion(int(version)),
+		i.client.Delete.WithVersionType("external_gte"),
+	)
+	if err != nil {
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
+	}
+	defer logkit.LogIfErrForDeferContext(ctx, res.Body.Close)
+
+	if res.IsError() && res.StatusCode != http.StatusNotFound && res.StatusCode != http.StatusConflict {
+		err := errors.New(res.String())
+		err = errkit.Wrap(err, "delete error")
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
+	}
+
+	err = i.deleteLegacyDocuments(ctx, id)
+	if err != nil {
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
+	}
+
+	return nil
+}
+
+// deleteLegacyDocuments removes documents of the image that were written
+// before the image id became the document id.
+func (i *ImageSearchImpl) deleteLegacyDocuments(ctx context.Context, id int64) error {
 	body := map[string]any{
 		"query": map[string]any{
-			"term": map[string]any{"id": id},
+			"bool": map[string]any{
+				"filter":   map[string]any{"term": map[string]any{"id": id}},
+				"must_not": map[string]any{"ids": map[string]any{"values": []string{strconv.FormatInt(id, 10)}}},
+			},
 		},
 	}
 	bodyByte, err := json.Marshal(body)
 	if err != nil {
-		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).deleteLegacyDocuments")
 	}
 
 	res, err := i.client.DeleteByQuery(
@@ -51,16 +101,17 @@ func (i *ImageSearchImpl) DeleteImage(ctx context.Context, id int64) error {
 		bytes.NewReader(bodyByte),
 		i.client.DeleteByQuery.WithContext(ctx),
 		i.client.DeleteByQuery.WithIgnoreUnavailable(true),
+		i.client.DeleteByQuery.WithConflicts("proceed"),
 	)
 	if err != nil {
-		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).deleteLegacyDocuments")
 	}
 	defer logkit.LogIfErrForDeferContext(ctx, res.Body.Close)
 
 	if res.IsError() {
 		err := errors.New(res.String())
 		err = errkit.Wrap(err, "delete by query error")
-		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).DeleteImage")
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).deleteLegacyDocuments")
 	}
 
 	return nil
@@ -175,7 +226,13 @@ func (i *ImageSearchImpl) search(ctx context.Context, body map[string]any, image
 		return errkit.AddFuncName(err, callSite)
 	}
 
+	seen := map[int64]bool{}
 	for _, hit := range parsed.Hits.Hits {
+		// The reason repeated ids are skipped is because legacy duplicates stay in the index until their image is next synced.
+		if seen[hit.Source.ID] {
+			continue
+		}
+		seen[hit.Source.ID] = true
 		image := entity.Image{
 			ID:           hit.Source.ID,
 			UserID:       hit.Source.UserID,

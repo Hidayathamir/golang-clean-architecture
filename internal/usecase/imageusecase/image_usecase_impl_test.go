@@ -1008,7 +1008,7 @@ type imageSearchFake struct {
 	deleteErr  error
 }
 
-func (f *imageSearchFake) IndexImage(ctx context.Context, document *dto.ImageDocument) error {
+func (f *imageSearchFake) IndexImage(ctx context.Context, document *dto.ImageDocument, version int64) error {
 	return nil
 }
 
@@ -1020,7 +1020,7 @@ func (f *imageSearchFake) SearchImagesByCaption(ctx context.Context, imageList *
 	return nil
 }
 
-func (f *imageSearchFake) DeleteImage(ctx context.Context, id int64) error {
+func (f *imageSearchFake) DeleteImage(ctx context.Context, id int64, version int64) error {
 	if f.deleteErr != nil {
 		return f.deleteErr
 	}
@@ -2284,19 +2284,19 @@ func TestImageUsecaseImpl_SyncImageToElasticsearch_Success(t *testing.T) {
 		ImageSearch:     imageSearch,
 	}
 
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	imageRepository.FindByIDWithDeletedFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		require.Equal(t, int64(9), id)
 		*image = entity.Image{ID: 9, UserID: 1}
 		return nil
 	}
 
 	var indexed dto.ImageDocument
-	imageSearch.IndexImageFunc = func(ctx context.Context, document *dto.ImageDocument) error {
+	imageSearch.IndexImageFunc = func(ctx context.Context, document *dto.ImageDocument, version int64) error {
 		indexed = *document
 		return nil
 	}
 
-	err := u.SyncImageToElasticsearch(context.Background(), dto.SyncImageToElasticsearchRequest{ID: 9, Caption: "cap"})
+	err := u.SyncImageToElasticsearch(context.Background(), dto.SyncImageToElasticsearchRequest{ID: 9})
 
 	require.Nil(t, err)
 	require.Equal(t, int64(9), indexed.ID)
@@ -2313,11 +2313,11 @@ func TestImageUsecaseImpl_SyncImageToElasticsearch_SkipsDeletedImage(t *testing.
 		ImageSearch:     imageSearch,
 	}
 
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	imageRepository.FindByIDWithDeletedFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		return errkit.SetCode(errors.New("record not found"), http.StatusNotFound)
 	}
 
-	imageSearch.IndexImageFunc = func(ctx context.Context, document *dto.ImageDocument) error {
+	imageSearch.IndexImageFunc = func(ctx context.Context, document *dto.ImageDocument, version int64) error {
 		t.Error("a deleted image must not be re-indexed")
 		return nil
 	}
@@ -2338,7 +2338,7 @@ func TestImageUsecaseImpl_SyncImageToElasticsearch_Fail_FindByID(t *testing.T) {
 		ImageSearch:     &mock.ImageSearchMock{},
 	}
 
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
+	imageRepository.FindByIDWithDeletedFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 		return assert.AnError
 	}
 
@@ -3354,4 +3354,42 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsInvalidImage(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+}
+
+func TestImageUsecaseImpl_SyncImageToElasticsearch_FollowsChangesDuringIndexing(t *testing.T) {
+	edited := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	rows := []entity.Image{
+		{ID: 9, Caption: "old", UpdatedAt: edited},
+		{ID: 9, Caption: "new", UpdatedAt: edited.Add(time.Second)},
+		{ID: 9, Caption: "new", UpdatedAt: edited.Add(time.Second), DeletedAt: gorm.DeletedAt{Time: edited, Valid: true}},
+	}
+	reads := 0
+	imageRepository := &mock.ImageRepositoryMock{FindByIDWithDeletedFunc: func(_ context.Context, _ *gorm.DB, image *entity.Image, _ int64) error {
+		*image = rows[reads]
+		reads++
+		return nil
+	}}
+	captions := []string{}
+	last := int64(0)
+	newer := func(version int64) {
+		require.Greater(t, version, last)
+		last = version
+	}
+	imageSearch := &mock.ImageSearchMock{
+		IndexImageFunc: func(_ context.Context, document *dto.ImageDocument, version int64) error {
+			newer(version)
+			captions = append(captions, document.Caption)
+			return nil
+		},
+		DeleteImageFunc: func(_ context.Context, id int64, version int64) error {
+			newer(version)
+			require.Equal(t, int64(9), id)
+			return nil
+		},
+	}
+	u := &imageusecase.ImageUsecaseImpl{ImageRepository: imageRepository, ImageSearch: imageSearch}
+
+	require.NoError(t, u.SyncImageToElasticsearch(context.Background(), dto.SyncImageToElasticsearchRequest{ID: 9}))
+	require.Equal(t, []string{"old", "new"}, captions)
+	require.Len(t, imageSearch.DeleteImageCalls(), 1)
 }

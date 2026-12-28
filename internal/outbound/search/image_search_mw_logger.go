@@ -24,12 +24,12 @@ func NewImageSearchMwLogger(next ImageSearch) *ImageSearchMwLogger {
 	}
 }
 
-func (i *ImageSearchMwLogger) IndexImage(ctx context.Context, document *dto.ImageDocument) error {
+func (i *ImageSearchMwLogger) IndexImage(ctx context.Context, document *dto.ImageDocument, version int64) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.SearchRetry(ctx, func() error {
-		return i.Next.IndexImage(ctx, document)
+		return i.Next.IndexImage(ctx, document, version)
 	})
 	telemetry.RecordError(span, err)
 
@@ -78,12 +78,12 @@ func (i *ImageSearchMwLogger) SearchImagesByCaption(ctx context.Context, imageLi
 	return err
 }
 
-func (i *ImageSearchMwLogger) DeleteImage(ctx context.Context, id int64) error {
+func (i *ImageSearchMwLogger) DeleteImage(ctx context.Context, id int64, version int64) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
 
 	err := retrykit.SearchRetry(ctx, func() error {
-		return i.Next.DeleteImage(ctx, id)
+		return i.Next.DeleteImage(ctx, id, version)
 	})
 	telemetry.RecordError(span, err)
 
