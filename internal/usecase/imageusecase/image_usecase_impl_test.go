@@ -895,13 +895,7 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 		ImageTagRepository: imageTagRepository,
 		ImageProducer:      imageProducer,
 		ImageSearch:        imageSearch,
-		NotifUsecase: &mock.NotifUsecaseMock{
-			SyncTagsFunc: func(ctx context.Context, req dto.SyncNotificationTagsRequest) error {
-				require.Equal(t, int64(5), req.ImageID)
-				require.Empty(t, req.UserIDs)
-				return nil
-			},
-		},
+		NotifUsecase:       &mock.NotifUsecaseMock{},
 		HashtagUsecase: &mock.HashtagUsecaseMock{
 			RemoveImageHashtagsFunc: func(ctx context.Context, db *gorm.DB, req dto.RemoveImageHashtagsRequest) error {
 				require.Equal(t, int64(5), req.ImageID)
@@ -1833,14 +1827,6 @@ func TestImageUsecaseImpl_UpdateImage_ResyncsTags(t *testing.T) {
 		return nil
 	}
 
-	var synced []int64
-	notifUsecase.SyncTagsFunc = func(ctx context.Context, req dto.SyncNotificationTagsRequest) error {
-		require.Equal(t, int64(5), req.ImageID)
-		require.Equal(t, int64(7), req.ActorID)
-		synced = req.UserIDs
-		return nil
-	}
-
 	mockDB.ExpectBegin()
 	mockDB.ExpectCommit()
 
@@ -1861,7 +1847,6 @@ func TestImageUsecaseImpl_UpdateImage_ResyncsTags(t *testing.T) {
 	require.Equal(t, int64(1), stored[0].TaggedUserID)
 	require.Equal(t, &x, stored[0].X)
 	require.Equal(t, int64(3), stored[2].TaggedUserID)
-	require.Equal(t, []int64{1, 2, 3}, synced)
 	require.Len(t, imageProducer.SendImageUpdatedCalls(), 1)
 }
 
@@ -1916,12 +1901,6 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
 	}
-	var synced []int64
-	notifUsecase.SyncTagsFunc = func(ctx context.Context, req dto.SyncNotificationTagsRequest) error {
-		require.Equal(t, int64(11), req.ImageID)
-		synced = req.UserIDs
-		return nil
-	}
 
 	mockDB.ExpectBegin()
 	mockDB.ExpectCommit()
@@ -1935,7 +1914,6 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 
 	require.Nil(t, err)
 	require.Len(t, stored, 2)
-	require.Equal(t, []int64{2, 3}, synced)
 }
 
 func TestImageUsecaseImpl_Like_Success(t *testing.T) {
@@ -2294,6 +2272,14 @@ func TestImageUsecaseImpl_SyncMentions_ImageCaption(t *testing.T) {
 		ImageRepository: imageRepository,
 		UserRepository:  userRepository,
 		NotifUsecase:    notifUsecase,
+		ImageTagRepository: &mock.ImageTagRepositoryMock{FindByImageIDFunc: func(_ context.Context, _ *gorm.DB, tagList *entity.ImageTagList, _ int64) error {
+			*tagList = entity.ImageTagList{{TaggedUserID: 4}, {TaggedUserID: 5}}
+			return nil
+		}},
+	}
+	notifUsecase.SyncTagsFunc = func(_ context.Context, req dto.SyncNotificationTagsRequest) error {
+		require.Equal(t, dto.SyncNotificationTagsRequest{ImageID: 10, ActorID: 7, UserIDs: []int64{4, 5}}, req)
+		return nil
 	}
 
 	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
@@ -2329,6 +2315,7 @@ func TestImageUsecaseImpl_SyncMentions_ImageCaption(t *testing.T) {
 		ImageID:    10,
 		UserIDs:    []int64{2, 3},
 	}, gotReq)
+	require.Len(t, notifUsecase.SyncTagsCalls(), 1)
 }
 
 func TestImageUsecaseImpl_SyncMentions_Comment(t *testing.T) {

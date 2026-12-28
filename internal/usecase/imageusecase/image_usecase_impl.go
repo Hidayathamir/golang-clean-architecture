@@ -332,11 +332,6 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 		return err
 	}
 
-	err = u.syncTagNotifications(ctx, image.ID, userAuth.ID, nil)
-	if err != nil {
-		return err
-	}
-
 	return nil
 }
 
@@ -822,13 +817,13 @@ func (u *ImageUsecaseImpl) GetUserImages(ctx context.Context, req dto.UserImages
 // replaceImageTags rewrites the image's tag rows, dropping ids that do not
 // belong to an existing user. It returns the user ids that were actually
 // stored so the caller can sync tag notifications to the same set.
-func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, imageID int64, tags dto.ImageTagInputList) ([]int64, error) {
+func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, imageID int64, tags dto.ImageTagInputList) error {
 	if len(tags) == 0 {
 		err := u.ImageTagRepository.ReplaceImageTags(ctx, db, imageID, nil)
 		if err != nil {
-			return nil, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
 		}
-		return nil, nil
+		return nil
 	}
 
 	userIDs := make([]int64, 0, len(tags))
@@ -839,7 +834,7 @@ func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, im
 	users := entity.UserList{}
 	err := u.UserRepository.FindByIDs(ctx, db, &users, userIDs)
 	if err != nil {
-		return nil, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
 	}
 	existing := make(map[int64]struct{}, len(users))
 	for i := range users {
@@ -847,7 +842,6 @@ func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, im
 	}
 
 	tagList := make(entity.ImageTagList, 0, len(tags))
-	storedUserIDs := make([]int64, 0, len(tags))
 	for _, tag := range tags {
 		if _, ok := existing[tag.UserID]; !ok {
 			continue
@@ -858,15 +852,14 @@ func (u *ImageUsecaseImpl) replaceImageTags(ctx context.Context, db *gorm.DB, im
 			X:            tag.X,
 			Y:            tag.Y,
 		})
-		storedUserIDs = append(storedUserIDs, tag.UserID)
 	}
 
 	err = u.ImageTagRepository.ReplaceImageTags(ctx, db, imageID, tagList)
 	if err != nil {
-		return nil, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).replaceImageTags")
 	}
 
-	return storedUserIDs, nil
+	return nil
 }
 
 // imageTagsFromRequest merges the two accepted input shapes. The richer "tags"
@@ -896,11 +889,20 @@ func imageTagsFromRequest(taggedUserIDs []int64, tags dto.ImageTagInputList) dto
 	return merged
 }
 
-func (u *ImageUsecaseImpl) syncTagNotifications(ctx context.Context, imageID int64, actorID int64, userIDs []int64) error {
-	req := dto.SyncNotificationTagsRequest{
-		ImageID: imageID,
-		ActorID: actorID,
-		UserIDs: userIDs,
+// syncTagNotifications rebuilds the tag notifications of an image from its
+// stored tags. It runs from the queued sync event, so a failure is retried and
+// every run converges to the current tags. A deleted image has none.
+func (u *ImageUsecaseImpl) syncTagNotifications(ctx context.Context, imageID int64, actorID int64) error {
+	tagList := entity.ImageTagList{}
+	if actorID > 0 {
+		err := u.ImageTagRepository.FindByImageID(ctx, u.DB, &tagList, imageID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).syncTagNotifications")
+		}
+	}
+	req := dto.SyncNotificationTagsRequest{ImageID: imageID, ActorID: actorID}
+	for _, tag := range tagList {
+		req.UserIDs = append(req.UserIDs, tag.TaggedUserID)
 	}
 	err := u.NotifUsecase.SyncTags(ctx, req)
 	if err != nil {
@@ -1300,11 +1302,18 @@ func (u *ImageUsecaseImpl) SyncMentions(ctx context.Context, req dto.SyncMention
 	case entity.NotificationSourceImage:
 		image := entity.Image{}
 		err := u.ImageRepository.FindByID(ctx, u.DB, &image, req.SourceID)
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return u.syncResolvedMentions(ctx, req, 0, 0, nil)
-			}
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncMentions")
+		}
+		if err != nil {
+			image = entity.Image{}
+		}
+		err = u.syncTagNotifications(ctx, req.SourceID, image.UserID)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SyncMentions")
+		}
+		if image.ID == 0 {
+			return u.syncResolvedMentions(ctx, req, 0, 0, nil)
 		}
 		text, imageID, actorID = image.Caption, image.ID, image.UserID
 	case entity.NotificationSourceComment:
@@ -1427,7 +1436,6 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 	userAuth := ctxuserauth.Get(ctx)
 
 	tagsProvided := req.TaggedUserIDs != nil || req.Tags != nil
-	taggedUserIDs := []int64{}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		image := entity.Image{}
@@ -1448,7 +1456,7 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 		}
 
 		if tagsProvided {
-			taggedUserIDs, err = u.replaceImageTags(ctx, tx, req.ID, imageTagsFromRequest(req.TaggedUserIDs, req.Tags))
+			err = u.replaceImageTags(ctx, tx, req.ID, imageTagsFromRequest(req.TaggedUserIDs, req.Tags))
 			if err != nil {
 				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).UpdateImage")
 			}
@@ -1474,13 +1482,6 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 	})
 	if err != nil {
 		return err
-	}
-
-	if tagsProvided {
-		err = u.syncTagNotifications(ctx, req.ID, userAuth.ID, taggedUserIDs)
-		if err != nil {
-			return err
-		}
 	}
 
 	return nil
@@ -1611,7 +1612,6 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	}
 
 	tags := imageTagsFromRequest(req.TaggedUserIDs, req.Tags)
-	taggedUserIDs := []int64{}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
 		err := u.ImageRepository.Create(ctx, tx, &image)
@@ -1620,7 +1620,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 		}
 
 		if len(tags) > 0 {
-			taggedUserIDs, err = u.replaceImageTags(ctx, tx, image.ID, tags)
+			err = u.replaceImageTags(ctx, tx, image.ID, tags)
 			if err != nil {
 				return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
 			}
@@ -1653,13 +1653,6 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 			return u.confirmedImageByURL(ctx, image.URL, dupErr)
 		}
 		return dto.ImageResponse{}, errkit.AddFuncName(dupErr, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
-	}
-
-	if len(taggedUserIDs) > 0 {
-		err = u.syncTagNotifications(ctx, image.ID, userAuth.ID, taggedUserIDs)
-		if err != nil {
-			return dto.ImageResponse{}, err
-		}
 	}
 
 	res := dto.ImageResponse{}

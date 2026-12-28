@@ -411,12 +411,12 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 
 	desired := mentionedUserIDs(req.UserIDs, req.ActorID)
 
-	existing, err := u.NotificationRepository.FindTaggedUserIDsByImageID(ctx, u.DB, req.ImageID)
+	existing, err := u.NotificationRepository.FindTaggedUserIDsByImageID(ctx, ctxtx.DB(ctx, u.DB), req.ImageID)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 	}
 
-	err = u.NotificationRepository.DeleteTagsExceptUsers(ctx, u.DB, req.ImageID, desired)
+	err = u.NotificationRepository.DeleteTagsExceptUsers(ctx, ctxtx.DB(ctx, u.DB), req.ImageID, desired)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 	}
@@ -427,7 +427,7 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 	}
 
 	actor := entity.User{}
-	err = u.UserRepository.FindByID(ctx, u.DB, &actor, req.ActorID)
+	err = u.UserRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &actor, req.ActorID)
 	if err != nil {
 		return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 	}
@@ -439,7 +439,7 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 			Type:    entity.NotificationTypeTag,
 			ImageID: req.ImageID,
 		}
-		inserted, err := u.NotificationRepository.CreateTagIfAbsent(ctx, u.DB, &notification)
+		inserted, err := u.NotificationRepository.CreateTagIfAbsent(ctx, ctxtx.DB(ctx, u.DB), &notification)
 		if err != nil {
 			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
 		}
@@ -456,11 +456,15 @@ func (u *NotifUsecaseImpl) SyncTags(ctx context.Context, req dto.SyncNotificatio
 			IsRead:    notification.IsRead,
 			CreatedAt: notification.CreatedAt,
 		}
-		err = u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res)
-		if err != nil {
-			return errkit.AddFuncName(err, "notifusecase.(*NotifUsecaseImpl).SyncTags")
-		}
-		logkit.Logger.WithContext(ctx).Debug("tag notification published")
+		ctxtx.AfterCommit(ctx, func() {
+			if err := u.NotifNotificationPublisher.Publish(ctx, notification.UserID, res); err != nil {
+				// The reason this publish failure is log-only is because it follows
+				// the same post-commit rule as createAndPush.
+				logkit.Logger.WithContext(ctx).WithError(err).WithField("notification_id", notification.ID).WithField("user_id", notification.UserID).Error("tag notification publish failed after commit")
+				return
+			}
+			logkit.Logger.WithContext(ctx).Debug("tag notification published")
+		})
 	}
 
 	return nil

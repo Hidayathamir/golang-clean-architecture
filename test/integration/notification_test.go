@@ -2,14 +2,17 @@ package integration_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/stretchr/testify/require"
@@ -64,4 +67,49 @@ func TestPulledNotificationPagesPostgres(t *testing.T) {
 		}
 		require.Equal(t, want, got, "page size %d", limit)
 	}
+}
+
+func TestTagNotificationsConvergePostgres(t *testing.T) {
+	cfg, db := testkit.DisposableSchema(t)
+	for _, table := range []string{"images", "image_tags", "notifications", "users"} {
+		require.NoError(t, db.Exec("CREATE TABLE "+table+" (LIKE public."+table+" INCLUDING ALL)").Error)
+	}
+	for _, id := range []int64{7, 8, 9} {
+		require.NoError(t, db.Create(&entity.User{ID: id, Username: "u" + string(rune('a'+id)), Email: string(rune('a'+id)) + "@example.com"}).Error)
+	}
+	image := entity.Image{ID: 1, UserID: 7, URL: "fixture"}
+	require.NoError(t, db.Create(&image).Error)
+	tags := repository.NewImageTagRepository(cfg)
+	ctx := context.Background()
+	require.NoError(t, tags.ReplaceImageTags(ctx, db, 1, entity.ImageTagList{{ImageID: 1, TaggedUserID: 8}, {ImageID: 1, TaggedUserID: 9}}))
+	pushed := []int64{}
+	u := &imageusecase.ImageUsecaseImpl{
+		Cfg: cfg, DB: db, ImageRepository: repository.NewImageRepository(cfg), ImageTagRepository: tags,
+		UserRepository: repository.NewUserRepository(cfg),
+		NotifUsecase: &notifusecase.NotifUsecaseImpl{
+			Config: cfg, DB: db, NotificationRepository: repository.NewNotificationRepository(cfg), UserRepository: repository.NewUserRepository(cfg),
+			NotifNotificationPublisher: &mock.NotifNotificationPublisherMock{PublishFunc: func(_ context.Context, userID int64, _ dto.NotificationResponse) error {
+				pushed = append(pushed, userID)
+				return errors.New("redis is down")
+			}},
+		},
+	}
+	sync := func(want ...int64) {
+		t.Helper()
+		require.NoError(t, u.SyncMentions(ctx, dto.SyncMentionsRequest{SourceType: entity.NotificationSourceImage, SourceID: 1}))
+		got := []int64{}
+		require.NoError(t, db.Model(&entity.Notification{}).Order("user_id").Pluck("user_id", &got).Error)
+		require.ElementsMatch(t, want, got)
+	}
+	sync(8, 9)
+	sync(8, 9)
+	require.ElementsMatch(t, []int64{8, 9}, pushed, "a replay must not push again")
+	require.NoError(t, tags.ReplaceImageTags(ctx, db, 1, entity.ImageTagList{{ImageID: 1, TaggedUserID: 9}}))
+	sync(9)
+	require.NoError(t, tags.ReplaceImageTags(ctx, db, 1, nil))
+	sync()
+	require.NoError(t, tags.ReplaceImageTags(ctx, db, 1, entity.ImageTagList{{ImageID: 1, TaggedUserID: 8}}))
+	sync(8)
+	require.NoError(t, db.Delete(&image).Error)
+	sync()
 }
