@@ -99,7 +99,7 @@ log "running e2e suite"
 mkdir -p logs
 if [[ ${PROBE_PG:-} == 1 ]]; then
 	go test -count=1 -run '^TestRunDedupeTx_RealPostgresRollbackInvisibility$' ./internal/usecase/idempotencyusecase
-	go test -count=1 -run 'Postgres$' ./internal/outbound/repository ./internal/usecase/userusecase
+	go test -count=1 -run 'Postgres$' ./internal/outbound/repository ./internal/usecase/userusecase ./test/integration
 	go test -count=1 -run '^TestLoginBackendRedis$' ./internal/inbound/http/middleware
 	go test -count=1 -run '^TestDisposableKafkaReset$' ./internal/provider
 fi

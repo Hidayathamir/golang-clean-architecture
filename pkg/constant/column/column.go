@@ -118,4 +118,6 @@ const (
 	NextAttemptAt          Column = "next_attempt_at"
 	LastError              Column = "last_error"
 	NotificationPullSeenAt Column = "notification_pull_seen_at"
+
+	VerificationTokenExpiresAt Column = "verification_token_expires_at"
 )
