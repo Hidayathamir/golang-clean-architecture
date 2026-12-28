@@ -60,6 +60,14 @@ func (r *ImageRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, image *
 	return nil
 }
 
+func (r *ImageRepositoryImpl) FindByIDs(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, ids []int64) error {
+	err := db.WithContext(ctx).Where(column.ID.In(ids)).Find(imageList).Error
+	if err != nil {
+		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).FindByIDs")
+	}
+	return nil
+}
+
 func (r *ImageRepositoryImpl) FindByIDWithDeleted(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 	err := db.WithContext(ctx).Unscoped().Where(column.ID.Eq(id)).Take(image).Error
 	if err != nil {

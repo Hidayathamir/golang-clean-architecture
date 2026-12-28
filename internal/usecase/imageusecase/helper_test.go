@@ -2,12 +2,16 @@ package imageusecase_test
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"errors"
 	"mime/multipart"
+	"slices"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -50,4 +54,17 @@ func newFileHeader(t *testing.T, filename string, content []byte) *multipart.Fil
 	})
 
 	return form.File["file"][0]
+}
+
+// searchableImages returns a repository where every image is live except the
+// given deleted ones. Rows come back in reverse order.
+func searchableImages(deleted ...int64) *mock.ImageRepositoryMock {
+	return &mock.ImageRepositoryMock{FindByIDsFunc: func(_ context.Context, _ *gorm.DB, imageList *entity.ImageList, ids []int64) error {
+		for _, id := range slices.Backward(ids) {
+			if !slices.Contains(deleted, id) {
+				*imageList = append(*imageList, entity.Image{ID: id, Caption: "current"})
+			}
+		}
+		return nil
+	}}
 }

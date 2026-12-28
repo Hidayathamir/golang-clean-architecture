@@ -70,6 +70,23 @@ func (r *ImageRepositoryMwLogger) FindByID(ctx context.Context, db *gorm.DB, ima
 	return err
 }
 
+func (r *ImageRepositoryMwLogger) FindByIDs(ctx context.Context, db *gorm.DB, imageList *entity.ImageList, ids []int64) error {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+
+	err := retrykit.DBRetry(ctx, func() error {
+		return r.Next.FindByIDs(ctx, db, imageList, ids)
+	})
+	telemetry.RecordError(span, err)
+
+	fields := logrus.Fields{
+		"ids": ids,
+	}
+	logkit.LogMw(ctx, fields, err)
+
+	return err
+}
+
 func (r *ImageRepositoryMwLogger) FindByIDWithDeleted(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()

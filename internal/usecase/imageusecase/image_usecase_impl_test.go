@@ -885,7 +885,8 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 	imageRepository := &mock.ImageRepositoryMock{}
 	imageTagRepository := &mock.ImageTagRepositoryMock{}
 	imageProducer := &mock.ImageProducerMock{}
-	imageSearch := &imageSearchFake{}
+	// The reason the search mock has no functions is because any search call inside the delete must fail this test.
+	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                 gormDB,
@@ -942,7 +943,6 @@ func TestImageUsecaseImpl_DeleteImage_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, int64(5), deletedID)
 	require.Equal(t, "http://localhost:9100/image/user/123_file.jpg", producedURL)
-	require.Equal(t, []int64{5}, imageSearch.deletedIDs)
 	require.Len(t, imageProducer.SendImageDeletedCalls(), 1)
 }
 
@@ -1000,92 +1000,15 @@ func TestImageUsecaseImpl_DeleteImage_Fail_FindByID(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 }
 
-// imageSearchFake stands in for the search backend. The mock has no de-index
-// method, and the delete path needs one, so the capability is provided here
-// instead of in the generated mock.
-type imageSearchFake struct {
-	deletedIDs []int64
-	deleteErr  error
-}
-
-func (f *imageSearchFake) IndexImage(ctx context.Context, document *dto.ImageDocument, version int64) error {
-	return nil
-}
-
-func (f *imageSearchFake) SearchImages(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-	return nil
-}
-
-func (f *imageSearchFake) SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-	return nil
-}
-
-func (f *imageSearchFake) DeleteImage(ctx context.Context, id int64, version int64) error {
-	if f.deleteErr != nil {
-		return f.deleteErr
-	}
-	f.deletedIDs = append(f.deletedIDs, id)
-	return nil
-}
-
-func TestImageUsecaseImpl_DeleteImage_Fail_SearchUnsupported(t *testing.T) {
-	gormDB, _ := newFakeDB(t)
-	imageRepository := &mock.ImageRepositoryMock{}
-
-	u := &imageusecase.ImageUsecaseImpl{
-		DB:              gormDB,
-		ImageRepository: imageRepository,
-		ImageSearch:     &mock.ImageSearchMock{},
-	}
-
-	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
-		*image = entity.Image{ID: 5, UserID: 7}
-		return nil
-	}
-
-	err := u.DeleteImage(ctx, dto.DeleteImageRequest{ID: 5})
-
-	require.Error(t, err)
-}
-
-func TestImageUsecaseImpl_DeleteImage_Fail_DeIndexKeepsRow(t *testing.T) {
-	gormDB, mockDB := newFakeDB(t)
-	imageRepository := &mock.ImageRepositoryMock{}
-	imageSearch := &imageSearchFake{deleteErr: assert.AnError}
-
-	u := &imageusecase.ImageUsecaseImpl{
-		DB:              gormDB,
-		ImageRepository: imageRepository,
-		ImageSearch:     imageSearch,
-	}
-
-	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
-	imageRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
-		*image = entity.Image{ID: 5, UserID: 7}
-		return nil
-	}
-	imageRepository.DeleteByIDFunc = func(ctx context.Context, db *gorm.DB, image *entity.Image) error {
-		t.Error("the row must not be deleted when de-indexing fails")
-		return nil
-	}
-
-	mockDB.ExpectBegin()
-	mockDB.ExpectRollback()
-
-	err := u.DeleteImage(ctx, dto.DeleteImageRequest{ID: 5})
-
-	require.ErrorIs(t, err, assert.AnError)
-}
-
 func TestImageUsecaseImpl_Explore_Success_FirstPage(t *testing.T) {
 	gormDB, _ := newFakeDB(t)
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		MediaUsecase: testkit.MediaSigner(),
-		DB:           gormDB,
-		ImageSearch:  imageSearch,
+		ImageRepository: searchableImages(),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1112,9 +1035,10 @@ func TestImageUsecaseImpl_Explore_Success_NextPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		MediaUsecase: testkit.MediaSigner(),
-		DB:           gormDB,
-		ImageSearch:  imageSearch,
+		ImageRepository: searchableImages(),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1179,16 +1103,17 @@ func TestImageUsecaseImpl_Explore_SkipsSoftDeletedDocuments(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		MediaUsecase: testkit.MediaSigner(),
-		DB:           gormDB,
-		ImageSearch:  imageSearch,
+		ImageRepository: searchableImages(20),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	imageSearch.SearchImagesFunc = func(ctx context.Context, imageList *entity.ImageList, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 		*imageList = entity.ImageList{
 			{ID: 30, UserID: 1, CreatedAt: base.Add(2 * time.Hour)},
-			{ID: 20, UserID: 2, CreatedAt: base.Add(time.Hour), DeletedAt: gorm.DeletedAt{Time: base, Valid: true}},
+			{ID: 20, UserID: 2, CreatedAt: base.Add(time.Hour)},
 		}
 		return nil
 	}
@@ -2155,9 +2080,10 @@ func TestImageUsecaseImpl_SearchImages_Success_FirstPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		MediaUsecase: testkit.MediaSigner(),
-		DB:           gormDB,
-		ImageSearch:  imageSearch,
+		ImageRepository: searchableImages(),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -2185,9 +2111,10 @@ func TestImageUsecaseImpl_SearchImages_Success_NextPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		MediaUsecase: testkit.MediaSigner(),
-		DB:           gormDB,
-		ImageSearch:  imageSearch,
+		ImageRepository: searchableImages(),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -2252,15 +2179,16 @@ func TestImageUsecaseImpl_SearchImages_SkipsSoftDeletedDocuments(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		MediaUsecase: testkit.MediaSigner(),
-		DB:           gormDB,
-		ImageSearch:  imageSearch,
+		ImageRepository: searchableImages(20),
+		MediaUsecase:    testkit.MediaSigner(),
+		DB:              gormDB,
+		ImageSearch:     imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 		*imageList = entity.ImageList{
-			{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(time.Hour), DeletedAt: gorm.DeletedAt{Time: base, Valid: true}},
+			{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(time.Hour)},
 			{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)},
 		}
 		return nil
@@ -3392,4 +3320,31 @@ func TestImageUsecaseImpl_SyncImageToElasticsearch_FollowsChangesDuringIndexing(
 	require.NoError(t, u.SyncImageToElasticsearch(context.Background(), dto.SyncImageToElasticsearchRequest{ID: 9}))
 	require.Equal(t, []string{"old", "new"}, captions)
 	require.Len(t, imageSearch.DeleteImageCalls(), 1)
+}
+
+func TestImageUsecaseImpl_Explore_ContinuesPastDeletedImages(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
+		ImageRepository: searchableImages(20),
+		ImageSearch: &mock.ImageSearchMock{SearchImagesFunc: func(_ context.Context, imageList *entity.ImageList, _ time.Time, _ int64, _ int) error {
+			*imageList = entity.ImageList{
+				{ID: 30, Caption: "outdated", CreatedAt: base.Add(3 * time.Hour)},
+				{ID: 30, Caption: "outdated", CreatedAt: base.Add(3 * time.Hour)},
+				{ID: 20, CreatedAt: base.Add(2 * time.Hour)},
+				{ID: 10, CreatedAt: base.Add(time.Hour)},
+			}
+			return nil
+		}},
+	}
+
+	res, err := u.Explore(context.Background(), dto.ExploreRequest{Page: dto.PageRequest{Limit: 3}})
+
+	require.NoError(t, err)
+	require.Len(t, res.Data, 1)
+	require.Equal(t, "current", res.Data[0].Caption)
+	next, ok, err := pagination.Decode(res.NextCursor)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, int64(20), next.ID)
 }

@@ -226,13 +226,7 @@ func (i *ImageSearchImpl) search(ctx context.Context, body map[string]any, image
 		return errkit.AddFuncName(err, callSite)
 	}
 
-	seen := map[int64]bool{}
 	for _, hit := range parsed.Hits.Hits {
-		// The reason repeated ids are skipped is because legacy duplicates stay in the index until their image is next synced.
-		if seen[hit.Source.ID] {
-			continue
-		}
-		seen[hit.Source.ID] = true
 		image := entity.Image{
 			ID:           hit.Source.ID,
 			UserID:       hit.Source.UserID,

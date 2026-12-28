@@ -111,7 +111,7 @@ func TestImageSearchElasticsearch(t *testing.T) {
 	}
 	refresh()
 	require.Equal(t, `{"count":2}`, count())
-	require.Equal(t, []string{"legacy"}, captions(), "legacy duplicates are returned once")
+	require.Equal(t, []string{"legacy", "legacy"}, captions())
 
 	for range 3 {
 		require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "new", CreatedAt: time.Now()}, version))

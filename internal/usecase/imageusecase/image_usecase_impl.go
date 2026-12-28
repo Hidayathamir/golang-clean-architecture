@@ -295,12 +295,7 @@ func (u *ImageUsecaseImpl) DeleteImage(ctx context.Context, req dto.DeleteImageR
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
-		err := u.ImageSearch.DeleteImage(ctx, image.ID, time.Now().UnixMicro())
-		if err != nil {
-			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
-		}
-
-		err = u.ImageRepository.DeleteByID(ctx, tx, &image)
+		err := u.ImageRepository.DeleteByID(ctx, tx, &image)
 		if err != nil {
 			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImage")
 		}
@@ -441,17 +436,20 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 
 	limit := req.Page.NormalizedLimit()
 
-	imageList := entity.ImageList{}
-	err = u.ImageSearch.SearchImages(ctx, &imageList, cursorCreatedAt, cursorID, limit+1)
+	hits := entity.ImageList{}
+	err = u.ImageSearch.SearchImages(ctx, &hits, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
 		return dto.ExploreResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Explore")
 	}
 
-	imageList = liveImages(imageList)
-
-	hasMore := len(imageList) > limit
+	hasMore := len(hits) > limit
 	if hasMore {
-		imageList = imageList[:limit]
+		hits = hits[:limit]
+	}
+
+	imageList, err := u.liveImages(ctx, hits)
+	if err != nil {
+		return dto.ExploreResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Explore")
 	}
 
 	res := dto.ImageResponseList{}
@@ -464,8 +462,9 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 
 	var lastCreatedAt time.Time
 	var lastID int64
-	if len(imageList) > 0 {
-		last := imageList[len(imageList)-1]
+	// The reason the cursor follows the hits is because a page whose last image was deleted must still continue after it.
+	if len(hits) > 0 {
+		last := hits[len(hits)-1]
 		lastCreatedAt = last.CreatedAt
 		lastID = last.ID
 	}
@@ -473,19 +472,38 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
 }
 
-// liveImages drops documents whose image row is already soft-deleted. The index is
-// the read model for Explore and SearchImages, so a document can outlive its row
-// when a de-index failed or a re-index raced the delete; the flag carried in the
-// document is therefore checked on the way out too.
-func liveImages(imageList entity.ImageList) entity.ImageList {
-	live := imageList[:0]
-	for _, image := range imageList {
-		if image.DeletedAt.Valid {
+// liveImages loads the current live row of each search hit, in hit order. The
+// index lags behind the database, so it only selects and orders the images.
+func (u *ImageUsecaseImpl) liveImages(ctx context.Context, hits entity.ImageList) (entity.ImageList, error) {
+	if len(hits) == 0 {
+		return hits, nil
+	}
+
+	ids := make([]int64, 0, len(hits))
+	for _, hit := range hits {
+		ids = append(ids, hit.ID)
+	}
+	rows := entity.ImageList{}
+	err := u.ImageRepository.FindByIDs(ctx, u.DB, &rows, ids)
+	if err != nil {
+		return nil, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).liveImages")
+	}
+	rowByID := make(map[int64]entity.Image, len(rows))
+	for _, row := range rows {
+		rowByID[row.ID] = row
+	}
+
+	live := entity.ImageList{}
+	for _, id := range ids {
+		row, ok := rowByID[id]
+		if !ok {
 			continue
 		}
-		live = append(live, image)
+		live = append(live, row)
+		// The reason the row is removed once used is because the index can hold legacy duplicates of one image.
+		delete(rowByID, id)
 	}
-	return live
+	return live, nil
 }
 
 // enrichCommentLikes fills like_count + liked for every top-level comment and
@@ -1177,17 +1195,20 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 
 	limit := req.Page.NormalizedLimit()
 
-	imageList := entity.ImageList{}
-	err = u.ImageSearch.SearchImagesByCaption(ctx, &imageList, req.Query, cursorCreatedAt, cursorID, limit+1)
+	hits := entity.ImageList{}
+	err = u.ImageSearch.SearchImagesByCaption(ctx, &hits, req.Query, cursorCreatedAt, cursorID, limit+1)
 	if err != nil {
 		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
-	imageList = liveImages(imageList)
-
-	hasMore := len(imageList) > limit
+	hasMore := len(hits) > limit
 	if hasMore {
-		imageList = imageList[:limit]
+		hits = hits[:limit]
+	}
+
+	imageList, err := u.liveImages(ctx, hits)
+	if err != nil {
+		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
 	res := dto.ImageResponseList{}
@@ -1200,8 +1221,9 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 
 	var lastCreatedAt time.Time
 	var lastID int64
-	if len(imageList) > 0 {
-		last := imageList[len(imageList)-1]
+	// The reason the cursor follows the hits is because a page whose last image was deleted must still continue after it.
+	if len(hits) > 0 {
+		last := hits[len(hits)-1]
 		lastCreatedAt = last.CreatedAt
 		lastID = last.ID
 	}
