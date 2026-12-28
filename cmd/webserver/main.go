@@ -1,11 +1,8 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dependency_injection"
@@ -14,6 +11,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/otelkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/shutdown"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/telemetry"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 )
@@ -78,19 +76,25 @@ func runHTTPServer(cfg *config.Config, controllers *dependency_injection.Control
 	app := provider.NewFiber(cfg)
 	route.Setup(app, controllers, middlewares, cfg.GetAWSProxyEndpoint(), cfg.GetEffectiveImageMaxUploadBytes())
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, cancel := shutdown.Signal()
 	defer cancel()
 
 	go controllers.NotificationSubscriber.Run(ctx)
 
+	drained := make(chan struct{})
 	go func() {
+		defer close(drained)
 		<-ctx.Done()
-		err := app.Shutdown()
-		errkit.PanicIfErr(err)
+		err := app.ShutdownWithTimeout(shutdown.Drain)
+		if err != nil {
+			logkit.Logger.WithError(err).Warn("open requests did not finish in time")
+		}
 	}()
 
 	webPort := cfg.GetWebPort()
 	fmt.Printf("Go to swagger http://localhost:%s/swagger\n", webPort)
 	err := app.Listen(":" + webPort)
 	errkit.PanicIfErr(err)
+	// The reason the drain is awaited is because Listen returns as soon as the port closes, while requests are still running.
+	<-drained
 }

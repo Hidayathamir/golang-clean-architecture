@@ -6,6 +6,7 @@ import (
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/shutdown"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
 	"go.opentelemetry.io/otel/log"
@@ -34,11 +35,13 @@ func InitLogProvider(cfg *config.Config) Stop {
 	logger = lp.Logger(telemetryServiceName(cfg))
 
 	stop := func() {
-		err := lp.ForceFlush(context.Background())
+		ctx, cancel := context.WithTimeout(context.Background(), shutdown.Telemetry)
+		defer cancel()
+		err := lp.ForceFlush(ctx)
 		if err != nil {
 			fmt.Println(errkit.AddFuncName(err, "telemetry.InitLogProvider"))
 		}
-		err = lp.Shutdown(context.Background())
+		err = lp.Shutdown(ctx)
 		if err != nil {
 			fmt.Println(errkit.AddFuncName(err, "telemetry.InitLogProvider"))
 		}
