@@ -120,4 +120,5 @@ const (
 	NotificationPullSeenAt Column = "notification_pull_seen_at"
 
 	VerificationTokenExpiresAt Column = "verification_token_expires_at"
+	VerificationSentAt         Column = "verification_sent_at"
 )
