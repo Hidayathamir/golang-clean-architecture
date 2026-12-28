@@ -680,7 +680,7 @@ func newDeleteImageCommentUsecase(t *testing.T) (*imageusecase.ImageUsecaseImpl,
 	t.Helper()
 	gormDB, sqlMockDB := newFakeDB(t)
 	commentRepository := &mock.CommentRepositoryMock{}
-	imageRepository := &mock.ImageRepositoryMock{}
+	imageRepository := liveImageRepository()
 	imageProducer := &mock.ImageProducerMock{}
 	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
@@ -820,7 +820,9 @@ func TestImageUsecaseImpl_DeleteImageComment_Fail_ValidateStruct(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_DeleteImageComment_Fail_CommentNotOnImage(t *testing.T) {
-	u, commentRepository, _, _, _ := newDeleteImageCommentUsecase(t)
+	u, commentRepository, _, _, sqlMockDB := newDeleteImageCommentUsecase(t)
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectRollback()
 
 	commentRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 		*comment = entity.Comment{ID: 50, UserID: 1, ImageID: 999}
@@ -836,7 +838,9 @@ func TestImageUsecaseImpl_DeleteImageComment_Fail_CommentNotOnImage(t *testing.T
 }
 
 func TestImageUsecaseImpl_DeleteImageComment_Fail_Forbidden(t *testing.T) {
-	u, commentRepository, imageRepository, _, _ := newDeleteImageCommentUsecase(t)
+	u, commentRepository, imageRepository, _, sqlMockDB := newDeleteImageCommentUsecase(t)
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectRollback()
 
 	commentRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 		*comment = entity.Comment{ID: 50, UserID: 1, ImageID: 100}
@@ -856,7 +860,9 @@ func TestImageUsecaseImpl_DeleteImageComment_Fail_Forbidden(t *testing.T) {
 }
 
 func TestImageUsecaseImpl_DeleteImageComment_Fail_FindComment(t *testing.T) {
-	u, commentRepository, _, _, _ := newDeleteImageCommentUsecase(t)
+	u, commentRepository, _, _, sqlMockDB := newDeleteImageCommentUsecase(t)
+	sqlMockDB.ExpectBegin()
+	sqlMockDB.ExpectRollback()
 
 	commentRepository.FindByIDFunc = func(ctx context.Context, db *gorm.DB, comment *entity.Comment, id int64) error {
 		return assert.AnError

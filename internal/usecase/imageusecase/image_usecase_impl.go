@@ -341,30 +341,6 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 
 	userAuth := ctxuserauth.Get(ctx)
 
-	comment := entity.Comment{}
-	err = u.CommentRepository.FindByID(ctx, u.DB, &comment, req.CommentID)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
-	}
-
-	if comment.ImageID != req.ImageID {
-		err := errors.New("comment does not belong to this image")
-		err = errkit.SetCode(err, http.StatusNotFound)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
-	}
-
-	image := entity.Image{}
-	err = u.ImageRepository.FindByID(ctx, u.DB, &image, req.ImageID)
-	if err != nil {
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
-	}
-
-	if comment.UserID != userAuth.ID && image.UserID != userAuth.ID {
-		err := errors.New("only the comment owner or image owner may delete this comment")
-		err = errkit.SetCode(err, http.StatusForbidden)
-		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
-	}
-
 	event := dto.ImageCommentedEvent{
 		UserID:  userAuth.ID,
 		ImageID: req.ImageID,
@@ -372,6 +348,22 @@ func (u *ImageUsecaseImpl) DeleteImageComment(ctx context.Context, req dto.Delet
 	}
 
 	err = u.DB.Transaction(func(tx *gorm.DB) error {
+		image := entity.Image{}
+		if err := u.ImageRepository.FindByID(ctx, tx, &image, req.ImageID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
+		comment := entity.Comment{}
+		if err := u.CommentRepository.FindByID(ctx, tx, &comment, req.CommentID); err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
+		if comment.ImageID != req.ImageID {
+			err := errkit.SetCode(errors.New("comment does not belong to this image"), http.StatusNotFound)
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
+		if comment.UserID != userAuth.ID && image.UserID != userAuth.ID {
+			err := errkit.SetCode(errors.New("only the comment owner or image owner may delete this comment"), http.StatusForbidden)
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).DeleteImageComment")
+		}
 		var replyIDs []int64
 		if comment.ParentCommentID == nil {
 			replies := entity.CommentList{}
