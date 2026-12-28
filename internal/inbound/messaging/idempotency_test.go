@@ -195,9 +195,18 @@ func TestIdempotencyHandlerBatch_MissingKeyAlwaysIncluded(t *testing.T) {
 	assert.Equal(t, []int64{9}, gotOffsets, "keyless record passes, committed keyed duplicate filters")
 }
 
+type deliveryFake struct {
+	*mock.IdempotencyUsecaseMock
+	committed map[string]bool
+}
+
+func (f deliveryFake) IsMarked(_ context.Context, key, _ string) (bool, error) {
+	return f.committed[key], nil
+}
+
 func TestIdempotencyHandlerSinglePostInsert_HandlerErrorWritesNoRow_RedeliveryRuns(t *testing.T) {
 	committed := map[string]bool{}
-	usecase := transactionalFake(t, committed)
+	usecase := idempotencyusecase.NewIdempotencyUsecaseMwLogger(deliveryFake{transactionalFake(t, committed), committed})
 
 	failNext := true
 	runs := 0
@@ -219,9 +228,9 @@ func TestIdempotencyHandlerSinglePostInsert_HandlerErrorWritesNoRow_RedeliveryRu
 	assert.True(t, committed["mail-1"], "successful handler must write the de-dup row")
 }
 
-func TestIdempotencyHandlerSinglePostInsert_SuccessThenDuplicateStillRunsHandler(t *testing.T) {
+func TestIdempotencyHandlerSinglePostInsert_SuccessThenDuplicateSkipped(t *testing.T) {
 	committed := map[string]bool{}
-	usecase := transactionalFake(t, committed)
+	usecase := idempotencyusecase.NewIdempotencyUsecaseMwLogger(deliveryFake{transactionalFake(t, committed), committed})
 
 	runs := 0
 	handler := messaging.IdempotencyHandlerSinglePostInsert(usecase, "group-email", func(_ context.Context, _ *kgo.Record) error {
@@ -232,6 +241,6 @@ func TestIdempotencyHandlerSinglePostInsert_SuccessThenDuplicateStillRunsHandler
 	record := recordWithKey("mail-2")
 	require.NoError(t, handler(context.Background(), record))
 	require.NoError(t, handler(context.Background(), record))
-	assert.Equal(t, 2, runs, "post-insert wrapper does not skip on an existing row; handler runs and the insert no-ops")
+	assert.Equal(t, 1, runs)
 	assert.True(t, committed["mail-2"])
 }

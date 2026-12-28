@@ -2,20 +2,23 @@ package idempotencyusecase
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxtx"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
 	"github.com/sirupsen/logrus"
+	"gorm.io/gorm"
 )
 
+// IsMarked reports whether a delivery completed for this group.
 func (u *IdempotencyUsecaseImpl) IsMarked(ctx context.Context, key, consumerGroup string) (bool, error) {
 	reader, ok := u.IdempotencyRepository.(interface {
 		Exists(context.Context, *gorm.DB, string, string) (bool, error)
 	})
 	if !ok {
-		return false, nil
+		return false, errkit.AddFuncName(errors.New("missing delivery marker reader"), "idempotencyusecase.(*IdempotencyUsecaseImpl).IsMarked")
 	}
 	marked, err := reader.Exists(ctx, u.DB, key, consumerGroup)
 	if err != nil {
