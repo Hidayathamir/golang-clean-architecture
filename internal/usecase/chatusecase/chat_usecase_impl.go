@@ -159,7 +159,7 @@ func (u *ChatUsecaseImpl) Send(ctx context.Context, req dto.SendChatRequest) (dt
 	notification := dto.NotificationResponse{
 		ID:        chat.ID,
 		ActorID:   chat.SenderID,
-		ActorName: recipient.Name,
+		ActorName: userAuth.Name,
 		Type:      "chat",
 		CreatedAt: chat.CreatedAt,
 	}

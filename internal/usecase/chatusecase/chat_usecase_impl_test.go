@@ -122,13 +122,15 @@ func TestChatUsecaseImpl_Send_Success(t *testing.T) {
 		published = notification
 		return nil
 	}
-	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Name: "Sender"})
 	res, err := u.Send(ctx, dto.SendChatRequest{RecipientID: 9, Content: "hello"})
 	require.Nil(t, err)
 	require.Equal(t, int64(7), created.SenderID)
 	require.Equal(t, int64(9), created.RecipientID)
 	require.Equal(t, "hello", res.Content)
 	require.Equal(t, int64(1), published.ID)
+	require.Equal(t, int64(7), published.ActorID)
+	require.Equal(t, "Sender", published.ActorName)
 }
 
 func TestChatUsecaseImpl_Send_SelfFails(t *testing.T) {
