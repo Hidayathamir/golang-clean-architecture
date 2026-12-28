@@ -12,17 +12,33 @@ import (
 )
 
 // DetectType returns the media type of a JPEG, PNG, GIF or WebP file, or ""
-// when the bytes do not carry a valid header with nonzero dimensions. It does
-// not decode the pixels.
+// when the header is invalid, a dimension is zero, or the image data is missing
+// or cut short. It does not decode the pixels, so damaged pixel data passes.
 func DetectType(data []byte) string {
 	if isWebP(data) {
 		return "image/webp"
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || !isComplete(data, format) {
 		return ""
 	}
 	return "image/" + format
+}
+
+func isComplete(data []byte, format string) bool {
+	switch format {
+	case "jpeg":
+		// The reason the last scan marker is compared is because an embedded thumbnail carries its own end marker before the main image data.
+		scan := bytes.LastIndex(data, []byte{0xff, 0xda})
+		return scan >= 0 && bytes.LastIndex(data, []byte{0xff, 0xd9}) > scan
+	case "png":
+		pixels := bytes.Index(data, []byte("IDAT"))
+		return pixels >= 0 && bytes.LastIndex(data, []byte("IEND\xae\x42\x60\x82")) > pixels
+	case "gif":
+		return bytes.HasSuffix(bytes.TrimRight(data, "\x00"), []byte{0x3b})
+	default:
+		return false
+	}
 }
 
 func isWebP(data []byte) bool {
