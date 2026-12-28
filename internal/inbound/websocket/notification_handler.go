@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
@@ -34,7 +35,7 @@ func NewNotificationHandler(hub *Hub, tokenVerifier TokenVerifier, origins []str
 }
 
 func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
-	token := ctx.Query("token")
+	token := strings.Clone(ctx.Query("token"))
 	userAuth, err := h.TokenVerifier.Verify(ctx.UserContext(), dto.VerifyUserRequest{Token: token})
 	if err != nil {
 		return fiber.NewError(fiber.StatusUnauthorized, "unauthorized")
@@ -53,17 +54,23 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 	// The reason the upgrader shares the HTTP CORS allow-list is because tightening that list must also stop cross-site websocket hijacking from unlisted origins.
 	return websocket.New(func(conn *websocket.Conn) {
 		client := NewClient(userID)
+		writerCtx, stopWriter := context.WithCancel(context.Background())
+		writerDone := make(chan struct{})
 		h.Hub.Register(userID, client)
 		defer func() {
 			h.Hub.Unregister(userID, client)
+			stopWriter()
 			client.Close()
 			_ = conn.Close()
+			// The reason we wait is because the connection wrapper can be reused as soon as the handler returns.
+			<-writerDone
 		}()
 
 		go func() {
+			defer close(writerDone)
 			defer conn.Close()
 			authorized := func() bool {
-				checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				checkCtx, cancel := context.WithTimeout(writerCtx, 5*time.Second)
 				defer cancel()
 				current, err := h.TokenVerifier.Verify(checkCtx, dto.VerifyUserRequest{Token: token})
 				now := time.Now()
@@ -78,15 +85,13 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			defer expiry.Stop()
 			for {
 				select {
+				case <-writerCtx.Done():
+					return
 				case payload, ok := <-client.Send:
-					if ok && !authorized() {
+					if !ok || writerCtx.Err() != nil || !authorized() {
 						return
 					}
 					_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
-					if !ok {
-						_ = conn.WriteMessage(websocket.CloseMessage, []byte{})
-						return
-					}
 					if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {
 						return
 					}
