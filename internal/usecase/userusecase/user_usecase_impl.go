@@ -664,18 +664,21 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 			err = errkit.SetMessage(errkit.SetCode(err, http.StatusBadRequest), "avatar_url must be an absolute http(s) URL")
 			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 		}
-
-		stored, err := u.MediaUsecase.StoredAvatarURL(ctx, req.ID, *req.AvatarURL)
-		if err != nil {
-			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
-		}
-		req.AvatarURL = &stored
 	}
 
 	user := entity.User{}
 	err = u.UserRepository.FindByID(ctx, u.DB, &user, req.ID)
 	if err != nil {
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+	}
+
+	// The reason an unchanged avatar is accepted is because clients that edit a name or bio send the stored profile back.
+	if req.AvatarURL != nil && *req.AvatarURL != "" && *req.AvatarURL != user.AvatarURL {
+		stored, err := u.MediaUsecase.StoredAvatarURL(ctx, req.ID, *req.AvatarURL)
+		if err != nil {
+			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
+		}
+		req.AvatarURL = &stored
 	}
 
 	var password string

@@ -2488,3 +2488,23 @@ func TestWithdrawnFollowDoesNotNotify(t *testing.T) {
 		require.Len(t, notifUsecase.NotifyCalls(), want, "count %d", count)
 	}
 }
+
+func TestUpdateKeepsUnchangedAvatar(t *testing.T) {
+	const old = "https://app.example/image/image/users/8/old.png"
+	u, repo := newUpdateUsecase(t)
+	u.MediaUsecase = &mock.MediaUsecaseMock{
+		StoredAvatarURLFunc: func(context.Context, int64, string) (string, error) { return "", assert.AnError },
+		SignAvatarURLsFunc:  func(context.Context, dto.AvatarURLList) error { return nil },
+	}
+	repo.FindByIDFunc = func(_ context.Context, _ *gorm.DB, user *entity.User, id int64) error {
+		*user = entity.User{ID: id, AvatarURL: old}
+		return nil
+	}
+	repo.UpdateFunc = func(context.Context, *gorm.DB, *entity.User) error { return nil }
+	same, other := old, old+"x"
+	res, err := u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Name: "New", AvatarURL: &same})
+	require.NoError(t, err)
+	require.Equal(t, old, res.AvatarURL)
+	_, err = u.Update(context.Background(), dto.UpdateUserRequest{ID: 1, Name: "New", AvatarURL: &other})
+	require.ErrorIs(t, err, assert.AnError)
+}
