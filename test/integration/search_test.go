@@ -212,40 +212,59 @@ func TestSearchResyncMigrationPostgres(t *testing.T) {
 func TestCaptionPagesElasticsearch(t *testing.T) {
 	f := newSearchFixture(t)
 	base := time.Now().Truncate(time.Microsecond)
-	// The reason older images repeat the word is because their higher score must reverse the time order.
-	for i, repeat := range []int{4, 4, 3, 3, 2, 1, 1} {
-		image := entity.Image{
-			ID: f.id + int64(i) + 1, UserID: 7, URL: fmt.Sprint("page-", i), CreatedAt: base.Add(time.Duration(i/2) * time.Second),
-			Caption: strings.Repeat("quokka ", repeat) + strings.Repeat("filler ", 6-repeat),
-		}
+	next := f.id
+	add := func(caption string, at time.Time) int64 {
+		t.Helper()
+		next++
+		image := entity.Image{ID: next, UserID: 7, URL: fmt.Sprint("page-", next), CreatedAt: at, Caption: caption}
 		require.NoError(t, f.images.DB.Create(&image).Error)
 		require.NoError(t, f.images.SyncImageToElasticsearch(f.ctx, dto.SyncImageToElasticsearchRequest{ID: image.ID}))
 		t.Cleanup(func() {
 			require.NoError(t, f.search.DeleteImage(context.Background(), image.ID, time.Now().UnixMicro()+1))
 		})
+		return image.ID
 	}
+	// The reason older images match more words is because their higher score must reverse the time order.
+	captions := []string{"quokka island sunset", "quokka island", "quokka island beach day", "quokka", "quokka alone", "quokka on a long and quiet road", "quoka"}
+	for i, caption := range captions {
+		add(caption, base.Add(time.Duration(i/2)*time.Second))
+	}
+	first := next - int64(len(captions)) + 1
 	f.refresh()
-	read := func(limit int) (ids []int64) {
+	read := func(limit int, between func()) (ids []int64) {
 		t.Helper()
 		page := dto.PageRequest{Limit: limit}
-		for range 20 {
-			res, err := f.images.SearchImages(f.ctx, dto.SearchImagesRequest{Query: "quokka", Page: page})
+		for range 30 {
+			res, err := f.images.SearchImages(f.ctx, dto.SearchImagesRequest{Query: "Quokka island", Page: page})
 			require.NoError(t, err)
 			for _, image := range res.Data {
-				ids = append(ids, image.ID)
+				if image.ID < first+int64(len(captions)) {
+					ids = append(ids, image.ID)
+				}
 			}
 			if res.NextCursor == "" {
 				return ids
 			}
 			page.Cursor = res.NextCursor
+			between()
 		}
 		t.Fatal("pagination did not end")
 		return nil
 	}
-	full := read(100)
-	require.Len(t, full, 7)
-	require.Less(t, full[0], full[6], "the score order must reverse the time order")
+	full := read(100, func() {})
+	want := []int64{first + 1, first + 2, first, first + 5, first + 4, first + 3, first + 6}
+	require.Equal(t, want, full)
 	for _, limit := range []int{1, 2, 3} {
-		require.Equal(t, full, read(limit), "page size %d", limit)
+		require.Equal(t, full, read(limit, func() {}), "page size %d", limit)
 	}
+	// The reason uploads happen between pages is because relevance scores that depend on other documents would move the remaining matches.
+	uploads := 0
+	require.Equal(t, full, read(1, func() {
+		uploads++
+		if uploads <= 4 {
+			add(strings.Repeat("quokka ", uploads)+"island", base.Add(time.Minute))
+			f.refresh()
+		}
+	}))
+	require.Greater(t, uploads, 4)
 }

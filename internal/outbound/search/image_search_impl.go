@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"strconv"
 	"time"
 
@@ -150,22 +151,43 @@ func (i *ImageSearchImpl) SearchImages(ctx context.Context, imageList *entity.Im
 	return nil
 }
 
-func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
-	filter := []any{
-		map[string]any{
-			"multi_match": map[string]any{
-				"query":     query,
-				"fields":    []any{"caption", "caption.keyword"},
-				"type":      "best_fields",
-				"fuzziness": "AUTO",
-			},
-		},
+// maxCaptionWords bounds the clauses of one caption search.
+const maxCaptionWords = 32
+
+// captionClauses returns one point per matched word, one more when the word
+// matches exactly, and one when the whole caption is close to the query.
+func captionClauses(query string) []any {
+	point := func(field string, match map[string]any) any {
+		// The reason every clause has a fixed score is because relevance scores shift with each new upload, which would skip or repeat matches between pages.
+		return map[string]any{"constant_score": map[string]any{
+			"filter": map[string]any{"match": map[string]any{field: match}},
+		}}
 	}
+	clauses := []any{point("caption.keyword", map[string]any{"query": query, "fuzziness": "AUTO"})}
+	seen := map[string]bool{}
+	for word := range strings.FieldsSeq(strings.ToLower(query)) {
+		if seen[word] {
+			continue
+		}
+		if len(seen) == maxCaptionWords {
+			break
+		}
+		seen[word] = true
+		clauses = append(clauses,
+			point("caption", map[string]any{"query": word, "fuzziness": "AUTO"}),
+			point("caption", map[string]any{"query": word}),
+		)
+	}
+	return clauses
+}
+
+func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 	body := map[string]any{
 		"size": limit,
 		"query": map[string]any{
 			"bool": map[string]any{
-				"must": filter,
+				"should":               captionClauses(query),
+				"minimum_should_match": 1,
 			},
 		},
 		"sort": []any{
