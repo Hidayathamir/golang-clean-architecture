@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -201,4 +202,28 @@ func TestImageCheckHoldsUntilWritePostgres(t *testing.T) {
 		require.Error(t, err, name)
 		require.Equal(t, http.StatusNotFound, errkit.GetHTTPError(err).HTTPCode, name)
 	}
+}
+
+func TestCommentLimitsPostgres(t *testing.T) {
+	ctx, u := imageFixture(t)
+	count := func(model any) (total int64) {
+		require.NoError(t, u.DB.Model(model).Count(&total).Error)
+		return total
+	}
+	for _, text := range []string{strings.Repeat("é", 2201), " \n "} {
+		for _, err := range []error{
+			u.Comment(ctx, dto.CommentImageRequest{ImageID: 1, Comment: text}),
+			u.UpdateImageComment(ctx, dto.UpdateImageCommentRequest{ImageID: 1, CommentID: 2, Comment: text}),
+		} {
+			require.Error(t, err)
+			require.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+		}
+	}
+	require.Equal(t, int64(2), count(&entity.Comment{}))
+	require.Zero(t, count(&entity.Outbox{}))
+
+	longest := strings.Repeat("é", 2200)
+	require.NoError(t, u.Comment(ctx, dto.CommentImageRequest{ImageID: 1, Comment: longest}))
+	require.NoError(t, u.UpdateImageComment(ctx, dto.UpdateImageCommentRequest{ImageID: 1, CommentID: 2, Comment: longest}))
+	require.Equal(t, int64(3), count(&entity.Comment{}))
 }

@@ -122,8 +122,8 @@ type DeleteImageCommentRequest struct {
 }
 
 type CommentImageRequest struct {
-	ImageID         int64  `json:"image_id"          validate:"required"`
-	Comment         string `json:"comment"           validate:"required"`
+	ImageID         int64  `json:"image_id"          validate:"required,gt=0"`
+	Comment         string `json:"comment"           validate:"required,max=2200"`
 	ParentCommentID *int64 `json:"parent_comment_id" validate:"omitempty,gt=0"`
 }
 

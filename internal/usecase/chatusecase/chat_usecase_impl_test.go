@@ -2,6 +2,8 @@ package chatusecase_test
 
 import (
 	"context"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/chatusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -144,4 +147,41 @@ func TestChatUsecaseImpl_Send_SelfFails(t *testing.T) {
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
 	_, err := u.Send(ctx, dto.SendChatRequest{RecipientID: 7, Content: "hi"})
 	require.NotNil(t, err)
+}
+
+func TestChatInputLimits(t *testing.T) {
+	gormDB, _ := newFakeDB(t)
+	chats := &mock.ChatRepositoryMock{CreateFunc: func(context.Context, *gorm.DB, *entity.Chat) error { return nil }}
+	u := &chatusecase.ChatUsecaseImpl{
+		DB: gormDB, ChatRepository: chats,
+		UserRepository:            &mock.UserRepositoryMock{FindByIDFunc: func(context.Context, *gorm.DB, *entity.User, int64) error { return nil }},
+		ChatNotificationPublisher: &mock.ChatNotificationPublisherMock{PublishFunc: func(context.Context, int64, dto.NotificationResponse) error { return nil }},
+	}
+	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7})
+	rejected := func(err error) {
+		t.Helper()
+		require.Error(t, err)
+		require.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
+	}
+	for _, req := range []dto.SendChatRequest{
+		{RecipientID: 9, Content: strings.Repeat("é", 2001)},
+		{RecipientID: 9, Content: " \n\t "},
+		{RecipientID: 0, Content: "hi"},
+		{RecipientID: -9, Content: "hi"},
+		{RecipientID: 9, Content: "hi", ClientMessageID: strings.Repeat("x", 65)},
+	} {
+		_, err := u.Send(ctx, req)
+		rejected(err)
+	}
+	for _, peer := range []int64{0, -9} {
+		rejected(u.MarkRead(ctx, dto.MarkChatReadRequest{PeerID: peer}))
+		_, err := u.GetThread(ctx, dto.GetThreadRequest{PeerID: peer})
+		rejected(err)
+	}
+	require.Empty(t, chats.CreateCalls())
+
+	_, err := u.Send(ctx, dto.SendChatRequest{RecipientID: 9, Content: "  " + strings.Repeat("é", 2000) + "  "})
+	require.NoError(t, err)
+	require.Len(t, chats.CreateCalls(), 1)
+	require.Equal(t, strings.Repeat("é", 2000), chats.CreateCalls()[0].Chat.Content)
 }

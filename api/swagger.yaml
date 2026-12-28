@@ -17,6 +17,7 @@ definitions:
   github_com_Hidayathamir_golang-clean-architecture_internal_dto.CommentImageRequest:
     properties:
       comment:
+        maxLength: 2200
         type: string
       image_id:
         type: integer

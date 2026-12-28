@@ -1876,7 +1876,8 @@ const docTemplate = `{
             ],
             "properties": {
                 "comment": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 2200
                 },
                 "image_id": {
                     "type": "integer"

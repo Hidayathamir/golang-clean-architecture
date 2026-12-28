@@ -102,6 +102,7 @@ func (u *ImageUsecaseImpl) CleanupDeletedImageStorage(ctx context.Context, req d
 }
 
 func (u *ImageUsecaseImpl) Comment(ctx context.Context, req dto.CommentImageRequest) error {
+	req.Comment = strings.TrimSpace(req.Comment)
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)
@@ -1486,6 +1487,7 @@ func (u *ImageUsecaseImpl) UpdateImage(ctx context.Context, req dto.UpdateImageR
 }
 
 func (u *ImageUsecaseImpl) UpdateImageComment(ctx context.Context, req dto.UpdateImageCommentRequest) error {
+	req.Comment = strings.TrimSpace(req.Comment)
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
 		err = errkit.SetCode(err, http.StatusBadRequest)

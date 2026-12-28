@@ -14,6 +14,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 )
 
 func (u *ChatUsecaseImpl) CountUnread(ctx context.Context) (dto.UnreadChatCountResponse, error) {
@@ -26,6 +27,11 @@ func (u *ChatUsecaseImpl) CountUnread(ctx context.Context) (dto.UnreadChatCountR
 }
 
 func (u *ChatUsecaseImpl) GetThread(ctx context.Context, req dto.GetThreadRequest) (dto.ThreadResponse, error) {
+	err := validatorkit.Validate.Struct(&req)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return dto.ThreadResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).GetThread")
+	}
 	userAuth := ctxuserauth.Get(ctx)
 	cursor, hasCursor, err := req.Page.DecodeCursor()
 	if err != nil {
@@ -107,8 +113,13 @@ func (u *ChatUsecaseImpl) ListConversations(ctx context.Context) (dto.Conversati
 }
 
 func (u *ChatUsecaseImpl) MarkRead(ctx context.Context, req dto.MarkChatReadRequest) error {
+	err := validatorkit.Validate.Struct(&req)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
+		return errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).MarkRead")
+	}
 	userAuth := ctxuserauth.Get(ctx)
-	_, err := u.ChatRepository.MarkThreadRead(ctx, u.DB, userAuth.ID, req.PeerID, time.Now())
+	_, err = u.ChatRepository.MarkThreadRead(ctx, u.DB, userAuth.ID, req.PeerID, time.Now())
 	if err != nil {
 		return errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).MarkRead")
 	}
@@ -117,28 +128,25 @@ func (u *ChatUsecaseImpl) MarkRead(ctx context.Context, req dto.MarkChatReadRequ
 
 func (u *ChatUsecaseImpl) Send(ctx context.Context, req dto.SendChatRequest) (dto.ChatResponse, error) {
 	userAuth := ctxuserauth.Get(ctx)
-	content := strings.TrimSpace(req.Content)
-	if content == "" {
-		err := errkit.SetCode(errors.New("content is required"), http.StatusBadRequest)
+	req.Content = strings.TrimSpace(req.Content)
+	err := validatorkit.Validate.Struct(&req)
+	if err != nil {
+		err = errkit.SetCode(err, http.StatusBadRequest)
 		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
 	}
 	if req.RecipientID == userAuth.ID {
 		err := errkit.SetCode(errors.New("cannot chat yourself"), http.StatusBadRequest)
 		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
 	}
-	if len(req.ClientMessageID) > 64 {
-		err := errkit.SetCode(errors.New("client message id is too long"), http.StatusBadRequest)
-		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
-	}
 	recipient := entity.User{}
-	err := u.UserRepository.FindByID(ctx, u.DB, &recipient, req.RecipientID)
+	err = u.UserRepository.FindByID(ctx, u.DB, &recipient, req.RecipientID)
 	if err != nil {
 		return dto.ChatResponse{}, errkit.AddFuncName(err, "chatusecase.(*ChatUsecaseImpl).Send")
 	}
 	chat := entity.Chat{
 		SenderID:    userAuth.ID,
 		RecipientID: req.RecipientID,
-		Content:     content,
+		Content:     req.Content,
 	}
 	if req.ClientMessageID != "" {
 		chat.ClientMessageID = &req.ClientMessageID
@@ -147,7 +155,7 @@ func (u *ChatUsecaseImpl) Send(ctx context.Context, req dto.SendChatRequest) (dt
 	if chat.ClientMessageID != nil && errors.Is(err, repository.ErrAlreadyExists) {
 		chat = entity.Chat{}
 		err = u.ChatRepository.FindByClientMessageID(ctx, u.DB, &chat, userAuth.ID, req.ClientMessageID)
-		if err == nil && (chat.RecipientID != req.RecipientID || chat.Content != content) {
+		if err == nil && (chat.RecipientID != req.RecipientID || chat.Content != req.Content) {
 			err = errkit.SetCode(errors.New("client message id was already used for another message"), http.StatusConflict)
 		}
 	}
