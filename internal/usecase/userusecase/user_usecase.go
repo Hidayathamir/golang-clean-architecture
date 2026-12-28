@@ -45,7 +45,6 @@ type UserUsecaseImpl struct {
 	FollowRepository   repository.FollowRepository
 
 	UserProducer  messaging.UserProducer
-	NotifProducer messaging.NotifProducer
 	EmailProducer messaging.EmailProducer
 
 	EmailSender email.UserEmailSender
@@ -65,7 +64,6 @@ func NewUserUsecase(
 	FollowRepository repository.FollowRepository,
 
 	UserProducer messaging.UserProducer,
-	NotifProducer messaging.NotifProducer,
 	EmailProducer messaging.EmailProducer,
 
 	EmailSender email.UserEmailSender,
@@ -84,7 +82,6 @@ func NewUserUsecase(
 		FollowRepository:   FollowRepository,
 
 		UserProducer:  UserProducer,
-		NotifProducer: NotifProducer,
 		EmailProducer: EmailProducer,
 
 		EmailSender: EmailSender,

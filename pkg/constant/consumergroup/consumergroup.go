@@ -15,8 +15,6 @@ const (
 	UserFollowedNotifyUser = "user.followed.notify-user"
 	UserFollowedBatchStats = "user.followed.batch-stats"
 
-	NotifLog = "notif.log"
-
 	EmailVerificationSend = "email.verification.send"
 
 	ImageUploadedNotifyFollowersRetry = "image.uploaded.notify-followers.retry"
@@ -32,8 +30,6 @@ const (
 
 	UserFollowedNotifyUserRetry = "user.followed.notify-user.retry"
 	UserFollowedBatchStatsRetry = "user.followed.batch-stats.retry"
-
-	NotifLogRetry = "notif.log.retry"
 
 	EmailVerificationSendRetry = "email.verification.send.retry"
 )

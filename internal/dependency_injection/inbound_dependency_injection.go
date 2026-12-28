@@ -60,20 +60,17 @@ func SetupControllers(cfg *config.Config, redisClient *redis.Client, hubs *Hubs,
 
 type Consumers struct {
 	ImageConsumer *messaging.ImageConsumer
-	NotifConsumer *messaging.NotifConsumer
 	UserConsumer  *messaging.UserConsumer
 	EmailConsumer *messaging.EmailConsumer
 }
 
 func SetupConsumers(cfg *config.Config, usecases *Usecases) *Consumers {
 	imageConsumer := messaging.NewImageConsumer(usecases.ImageUsecase)
-	notifConsumer := messaging.NewNotifConsumer(usecases.NotifUsecase)
 	userConsumer := messaging.NewUserConsumer(usecases.UserUsecase)
 	emailConsumer := messaging.NewEmailConsumer(usecases.UserUsecase)
 
 	return &Consumers{
 		ImageConsumer: imageConsumer,
-		NotifConsumer: notifConsumer,
 		UserConsumer:  userConsumer,
 		EmailConsumer: emailConsumer,
 	}

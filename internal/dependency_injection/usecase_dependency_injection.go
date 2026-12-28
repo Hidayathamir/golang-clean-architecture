@@ -51,7 +51,7 @@ func SetupUsecases(
 	notifUsecase = notifusecase.NewNotifUsecaseMwLogger(notifUsecase)
 
 	var userUsecase userusecase.UserUsecase
-	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, repositories.UserStatRepository, repositories.FollowRepository, messagings.UserProducer, messagings.NotifProducer, messagings.EmailProducer, emails.UserEmailSender, caches.UserCache, notifUsecase, mediaUsecase)
+	userUsecase = userusecase.NewUserUsecase(cfg, db, repositories.UserRepository, repositories.UserStatRepository, repositories.FollowRepository, messagings.UserProducer, messagings.EmailProducer, emails.UserEmailSender, caches.UserCache, notifUsecase, mediaUsecase)
 	userUsecase = userusecase.NewUserUsecaseMwLogger(userUsecase)
 
 	var hashtagUsecase hashtagusecase.HashtagUsecase
@@ -59,7 +59,7 @@ func SetupUsecases(
 	hashtagUsecase = hashtagusecase.NewHashtagUsecaseMwLogger(hashtagUsecase)
 
 	var imageUsecase imageusecase.ImageUsecase
-	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.ImageTagRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.CommentLikeRepository, repositories.FollowRepository, repositories.UserRepository, repositories.UserStatRepository, repositories.RepostRepository, messagings.ImageProducer, messagings.NotifProducer, storages.ImageStorage, searches.ImageSearch, notifUsecase, hashtagUsecase, mediaUsecase)
+	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.ImageTagRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.CommentLikeRepository, repositories.FollowRepository, repositories.UserRepository, repositories.UserStatRepository, repositories.RepostRepository, messagings.ImageProducer, storages.ImageStorage, searches.ImageSearch, notifUsecase, hashtagUsecase, mediaUsecase)
 	imageUsecase = imageusecase.NewImageUsecaseMwLogger(imageUsecase)
 
 	var chatUsecase chatusecase.ChatUsecase

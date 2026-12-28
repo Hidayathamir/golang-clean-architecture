@@ -42,7 +42,6 @@ func SetupCaches(redisClient *redis.Client) *Caches {
 type Messagings struct {
 	UserProducer  messaging.UserProducer
 	ImageProducer messaging.ImageProducer
-	NotifProducer messaging.NotifProducer
 	EmailProducer messaging.EmailProducer
 }
 
@@ -55,10 +54,6 @@ func SetupMessagings(cfg *config.Config, repositories *Repositories) *Messagings
 	imageProducer = messaging.NewImageProducer(cfg, repositories.OutboxRepository)
 	imageProducer = messaging.NewImageProducerMwLogger(imageProducer)
 
-	var notifProducer messaging.NotifProducer
-	notifProducer = messaging.NewNotifProducer(cfg, repositories.OutboxRepository)
-	notifProducer = messaging.NewNotifProducerMwLogger(notifProducer)
-
 	var emailProducer messaging.EmailProducer
 	emailProducer = messaging.NewEmailProducer(cfg, repositories.OutboxRepository)
 	emailProducer = messaging.NewEmailProducerMwLogger(emailProducer)
@@ -66,7 +61,6 @@ func SetupMessagings(cfg *config.Config, repositories *Repositories) *Messagings
 	return &Messagings{
 		UserProducer:  userProducer,
 		ImageProducer: imageProducer,
-		NotifProducer: notifProducer,
 		EmailProducer: emailProducer,
 	}
 }

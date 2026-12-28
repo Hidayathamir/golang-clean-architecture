@@ -2049,14 +2049,13 @@ func TestNewUserUsecase(t *testing.T) {
 	var FollowRepository repository.FollowRepository = &mock.FollowRepositoryMock{}
 
 	var UserProducer messaging.UserProducer = &mock.UserProducerMock{}
-	var NotifProducer messaging.NotifProducer = &mock.NotifProducerMock{}
 	var EmailProducer messaging.EmailProducer = &mock.EmailProducerMock{}
 
 	var EmailSender email.UserEmailSender = &mock.UserEmailSenderMock{}
 	var UserCache cache.UserCache = &mock.UserCacheMock{}
 	var NotifUsecase notifusecase.NotifUsecase = &mock.NotifUsecaseMock{}
 
-	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, NotifProducer, EmailProducer, EmailSender, UserCache, NotifUsecase, testkit.MediaSigner())
+	u := userusecase.NewUserUsecase(Config, DB, UserRepository, UserStatRepository, FollowRepository, UserProducer, EmailProducer, EmailSender, UserCache, NotifUsecase, testkit.MediaSigner())
 
 	require.NotEmpty(t, u)
 }

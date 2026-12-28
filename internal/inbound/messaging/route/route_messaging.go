@@ -78,13 +78,6 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	})
 
 	wg.Go(func() {
-		consumerGroup := consumergroup.NotifLog
-		_topic := topic.Notif
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.NotifConsumer.Notify)
-		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
-	})
-
-	wg.Go(func() {
 		consumerGroup := consumergroup.EmailVerificationSend
 		_topic := topic.EmailVerification
 		handler := messaging.IdempotencyHandlerSinglePostInsert(usecases.IdempotencyUsecase, consumerGroup, consumers.EmailConsumer.SendVerificationEmail)
@@ -175,13 +168,6 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.MentionSyncNotifyRetry
 		_topic := topic.Mention
 		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.ImageConsumer.SyncMentions)
-		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
-	})
-
-	wg.Go(func() {
-		consumerGroup := consumergroup.NotifLogRetry
-		_topic := topic.Notif
-		handler := messaging.IdempotencyHandlerSingle(usecases.IdempotencyUsecase, consumerGroup, consumers.NotifConsumer.Notify)
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 

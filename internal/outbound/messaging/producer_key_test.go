@@ -154,15 +154,3 @@ func TestUserProducer_SendUserFollowed_SetsOutboxKey(t *testing.T) {
 		})
 	}
 }
-
-func TestNotifProducer_SendNotif_SetsOutboxKey(t *testing.T) {
-	var captured *entity.Outbox
-	producer := messaging.NewNotifProducer(newProducerConfig(t), captureInsert(&captured))
-
-	err := producer.SendNotif(context.Background(), nil, &dto.NotifEvent{UserID: 31, Message: "hello"})
-	require.NoError(t, err)
-	require.NotNil(t, captured, "outbox row must be inserted")
-	// The reason the recipient key is asserted is because a user's
-	// notifications then stay on one partition, in order.
-	assert.Equal(t, "31", captured.Key)
-}

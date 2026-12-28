@@ -39,7 +39,6 @@ func stalledGroup(report string) string {
 		consumergroup.ImageUpdatedSyncSearch:       topic.ImageUpdated.Primary,
 		consumergroup.ImageDeletedSyncSearch:       topic.ImageDeleted.Primary,
 		consumergroup.MentionSyncNotify:            topic.Mention.Primary,
-		consumergroup.NotifLog:                     topic.Notif.Primary,
 		consumergroup.EmailVerificationSend:        topic.EmailVerification.Primary,
 	}
 	seen := map[string]bool{}

@@ -64,7 +64,6 @@ type ImageUsecaseImpl struct {
 	RepostRepository      repository.RepostRepository
 
 	ImageProducer messaging.ImageProducer
-	NotifProducer messaging.NotifProducer
 
 	ImageStorage storage.ImageStorage
 
@@ -91,7 +90,6 @@ func NewImageUsecase(
 	RepostRepository repository.RepostRepository,
 
 	ImageProducer messaging.ImageProducer,
-	NotifProducer messaging.NotifProducer,
 
 	ImageStorage storage.ImageStorage,
 
@@ -116,7 +114,6 @@ func NewImageUsecase(
 		RepostRepository:      RepostRepository,
 
 		ImageProducer: ImageProducer,
-		NotifProducer: NotifProducer,
 
 		ImageStorage: ImageStorage,
 
