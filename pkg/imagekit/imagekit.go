@@ -48,7 +48,9 @@ func isJPEGComplete(data []byte) bool {
 	)
 	for pos := 2; pos+4 <= len(data); {
 		if data[pos] != 0xff {
-			return false
+			// The reason stray bytes are skipped is because some cameras pad between segments and decoders accept that.
+			pos++
+			continue
 		}
 		marker := data[pos+1]
 		switch {
@@ -58,7 +60,7 @@ func isJPEGComplete(data []byte) bool {
 			return bytes.Contains(data[pos+2:], []byte{0xff, endOfImage})
 		case marker == endOfImage:
 			return false
-		case marker == 0x01 || marker >= 0xd0 && marker <= 0xd7:
+		case marker == 0x00 || marker == 0x01 || marker >= 0xd0 && marker <= 0xd7:
 			pos += 2
 		default:
 			pos += 2 + int(binary.BigEndian.Uint16(data[pos+2:]))

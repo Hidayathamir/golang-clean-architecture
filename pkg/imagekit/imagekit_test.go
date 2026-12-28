@@ -9,6 +9,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/imagekit"
@@ -80,5 +81,18 @@ func TestDetectTypeAcceptsAppendedData(t *testing.T) {
 	}
 	for size := range file.Len() - 1 {
 		require.Empty(t, imagekit.DetectType(file.Bytes()[:size]), "cut at %d", size)
+	}
+}
+
+func TestDetectTypeAcceptsPaddedSegments(t *testing.T) {
+	var file bytes.Buffer
+	require.NoError(t, jpeg.Encode(&file, image.NewGray(image.Rect(0, 0, 8, 8)), nil))
+	data := file.Bytes()
+	second := 2 + 2 + int(data[4])<<8 + int(data[5])
+	for _, padding := range [][]byte{{0}, {0, 0}, {0xff, 0}, {0xff, 0xff}} {
+		padded := slices.Concat(data[:second], padding, data[second:])
+		_, err := jpeg.Decode(bytes.NewReader(padded))
+		require.NoError(t, err)
+		require.Equal(t, "image/jpeg", imagekit.DetectType(padded), "padding %x", padding)
 	}
 }
