@@ -24,11 +24,28 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/userusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/mention"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 )
+
+func TestHandleIdentityPostgres(t *testing.T) {
+	cfg, db := testkit.DisposableSchema(t)
+	require.NoError(t, db.Exec("CREATE TABLE users (LIKE public.users INCLUDING DEFAULTS INCLUDING INDEXES)").Error)
+	repo := repository.NewUserRepository(cfg)
+	ctx := context.Background()
+	require.NoError(t, repo.Create(ctx, db, &entity.User{ID: 1, Username: "Mira"}))
+	require.Error(t, repo.Create(ctx, db, &entity.User{ID: 2, Username: "mira"}))
+	var user entity.User
+	require.NoError(t, repo.FindByUsername(ctx, db, &user, "MIRA"))
+	require.Equal(t, int64(1), user.ID)
+	var recipients entity.UserList
+	require.NoError(t, repo.FindByUsernames(ctx, db, &recipients, mention.Extract("@mira @MIRA")))
+	require.Len(t, recipients, 1)
+	require.Equal(t, user.ID, recipients[0].ID)
+}
 
 func TestVerificationRecoveryPostgres(t *testing.T) {
 	cfg, db := testkit.DisposableSchema(t)

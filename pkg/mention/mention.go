@@ -57,6 +57,17 @@ func isHandleRune(r rune) bool {
 	return r == '_' || r == '.' || unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
+// ValidHandle reports whether a registration name can be mentioned in full.
+func ValidHandle(name string) bool {
+	for _, r := range name {
+		if !isHandleRune(r) {
+			return false
+		}
+	}
+	handle, ok := Normalize(name)
+	return ok && handle == strings.ToLower(name)
+}
+
 func Normalize(candidate string) (string, bool) {
 	candidate = strings.TrimPrefix(candidate, "@")
 	if candidate == "" {

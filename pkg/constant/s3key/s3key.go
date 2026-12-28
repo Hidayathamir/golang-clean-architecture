@@ -14,8 +14,8 @@ import (
 
 const maxFilenameLength = 128
 
-func Image(username string, filename string) string {
-	return fmt.Sprintf("%s/%d-%s_%s", username, time.Now().Unix(), randomSuffix(), safeFilename(filename))
+func Image(userID int64, filename string) string {
+	return fmt.Sprintf("users/%d/%d-%s_%s", userID, time.Now().Unix(), randomSuffix(), safeFilename(filename))
 }
 
 func randomSuffix() string {
@@ -110,16 +110,17 @@ func stripBucketAfterAuthority(raw string) string {
 	return ""
 }
 
-func OwnedBy(key string, username string) bool {
+func OwnedBy(key string, userID int64) bool {
 	segments := strings.Split(key, "/")
-	if len(segments) < 2 {
+	if userID <= 0 || len(segments) != 3 || segments[0] != "users" || segments[1] != strconv.FormatInt(userID, 10) {
 		return false
 	}
-	if segments[0] != username {
+	name := segments[2]
+	if name == "" || name == "." || name == ".." {
 		return false
 	}
-	for _, segment := range segments {
-		if segment == "" || segment == "." || segment == ".." {
+	for _, r := range name {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-') {
 			return false
 		}
 	}

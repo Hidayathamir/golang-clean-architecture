@@ -8,6 +8,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestRegistrationHandle(t *testing.T) {
+	for _, name := range []string{"Mira", "A.b_2", "박지민", "Åsa", "山田太郎", "सुमन"} {
+		require.True(t, mention.ValidHandle(name), name)
+		require.Equal(t, []string{strings.ToLower(name)}, mention.Extract("@"+name+"."), name)
+	}
+	for _, name := range []string{"", "a/b", "a b", "a-b", "name!", ".start", "end.", "@name", strings.Repeat("a", 101)} {
+		require.False(t, mention.ValidHandle(name), name)
+	}
+}
+
 func TestExtract(t *testing.T) {
 	tests := []struct {
 		name string

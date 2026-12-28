@@ -15,7 +15,7 @@ import (
 
 func DtoPresignUploadImageRequestToDtoS3PresignUploadRequest(ctx context.Context, req dto.PresignUploadImageRequest, s3PresignReq *dto.S3PresignUploadRequest) {
 	userAuth := ctxuserauth.Get(ctx)
-	s3PresignReq.Key = s3key.Image(userAuth.Username, req.Filename)
+	s3PresignReq.Key = s3key.Image(userAuth.ID, req.Filename)
 	s3PresignReq.ContentType = req.ContentType
 	s3PresignReq.ContentLength = req.Size
 }

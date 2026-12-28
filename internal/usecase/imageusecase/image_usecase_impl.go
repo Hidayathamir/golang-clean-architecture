@@ -1481,7 +1481,7 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	}
 
 	userAuth := ctxuserauth.Get(ctx)
-	if userAuth == nil || userAuth.Username == "" || !s3key.OwnedBy(req.Key, userAuth.Username) {
+	if userAuth == nil || !s3key.OwnedBy(req.Key, userAuth.ID) {
 		err := errors.New("upload key does not belong to the authenticated user")
 		err = errkit.SetCode(err, http.StatusForbidden)
 		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")

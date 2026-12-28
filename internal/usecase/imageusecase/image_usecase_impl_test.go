@@ -1980,7 +1980,7 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 	mockDB.ExpectCommit()
 
 	_, err := u.ConfirmUpload(ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 7, Username: "owner"}), dto.ConfirmUploadImageRequest{
-		Key:           "owner/file.png",
+		Key:           "users/7/file.png",
 		Caption:       "caption",
 		Tags:          dto.ImageTagInputList{{UserID: 2}},
 		TaggedUserIDs: []int64{3, 2},
@@ -2901,7 +2901,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 	}
 
 	req := &dto.ConfirmUploadImageRequest{
-		Key:     "user1/123_image.png",
+		Key:     "users/1/123_image.png",
 		Caption: "my caption",
 	}
 
@@ -2971,7 +2971,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectMissing(t *testing.T) {
 		ImageStorage: ImageStorage,
 	}
 
-	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
+	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: false}, nil
@@ -2996,7 +2996,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_ObjectExists(t *testing.T) {
 		ImageStorage: ImageStorage,
 	}
 
-	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
+	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{}, assert.AnError
@@ -3024,7 +3024,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Create(t *testing.T) {
 		ImageStorage:    ImageStorage,
 	}
 
-	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
+	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
@@ -3067,7 +3067,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Fail_Send(t *testing.T) {
 		},
 	}
 
-	req := &dto.ConfirmUploadImageRequest{Key: "user1/123_image.png"}
+	req := &dto.ConfirmUploadImageRequest{Key: "users/1/123_image.png"}
 
 	ImageStorage.ObjectExistsFunc = func(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 		return dto.S3ObjectExistsResponse{Exists: true}, nil
@@ -3136,7 +3136,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsOversizedObject(t *testing.T) {
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
-	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "user1/1700000000_photo.png"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "users/1/1700000000_photo.png"})
 
 	require.Error(t, err)
 	assert.Equal(t, http.StatusBadRequest, errkit.GetHTTPError(err).HTTPCode)
@@ -3170,7 +3170,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsDotSegmentKey(t *testing.T) {
 	}
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
-	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "user1/../user2/1700000000_photo.png"})
+	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{Key: "users/1/../2/1700000000_photo.png"})
 
 	require.Error(t, err)
 	assert.Equal(t, http.StatusForbidden, errkit.GetHTTPError(err).HTTPCode)
@@ -3197,7 +3197,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 	}
 
 	req := &dto.ConfirmUploadImageRequest{
-		Key:     "user1/123_image.png",
+		Key:     "users/1/123_image.png",
 		Caption: "my caption",
 	}
 	url := cfg.GetAWSBaseEndpoint() + "/image/" + req.Key
@@ -3236,7 +3236,7 @@ func TestImageUsecaseImpl_ConfirmUpload_RejectsOverlongCaption(t *testing.T) {
 
 	ctx := ctxuserauth.Set(context.Background(), &dto.UserAuth{ID: 1, Username: "user1"})
 	_, err := u.ConfirmUpload(ctx, dto.ConfirmUploadImageRequest{
-		Key:     "user1/123_image.png",
+		Key:     "users/1/123_image.png",
 		Caption: strings.Repeat("a", 2201),
 	})
 
@@ -3309,7 +3309,7 @@ func TestImageUsecaseImpl_PresignUpload_SanitisesFilename(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	require.Equal(t, "user1", strings.Split(got.Key, "/")[0])
-	require.Equal(t, 2, len(strings.Split(got.Key, "/")))
+	require.True(t, strings.HasPrefix(got.Key, "users/1/"))
+	require.Equal(t, 3, len(strings.Split(got.Key, "/")))
 	require.NotContains(t, got.Key, "..")
 }

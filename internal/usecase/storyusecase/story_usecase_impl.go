@@ -29,13 +29,13 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 	}
 
 	userAuth := ctxuserauth.Get(ctx)
-	if userAuth == nil || userAuth.Username == "" {
+	if userAuth == nil || userAuth.ID <= 0 {
 		err := errors.New("unauthenticated")
 		err = errkit.SetCode(err, http.StatusUnauthorized)
 		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
 	}
 
-	if !s3key.OwnedBy(req.Key, userAuth.Username) {
+	if !s3key.OwnedBy(req.Key, userAuth.ID) {
 		err := errors.New("upload key does not belong to the authenticated user")
 		err = errkit.SetCode(err, http.StatusForbidden)
 		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
