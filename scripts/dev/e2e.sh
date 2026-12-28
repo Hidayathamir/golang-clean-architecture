@@ -117,6 +117,10 @@ log "running e2e suite"
 mkdir -p logs
 if [[ ${PROBE_PG:-} == 1 ]]; then
 	go test -count=1 -run '^TestRunDedupeTx_RealPostgresRollbackInvisibility$' ./internal/usecase/idempotencyusecase
+	go test -count=1 -run 'Postgres$' ./internal/outbound/repository
+fi
+if [[ ${PROBE_S3:-} == 1 ]]; then
+	go test -count=1 -run '^TestS3DeleteAbsentKey$' ./internal/outbound/storage
 fi
 set +e
 go test -count=1 -v ./test/e2etest/... > logs/go_e2e_test.jsonl 2>&1
