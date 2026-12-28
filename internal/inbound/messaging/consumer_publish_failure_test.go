@@ -205,6 +205,40 @@ func TestConsumeEventSingle_DLQPublishFailure_DoesNotCommitAndRewinds(t *testing
 	assert.Equal(t, kgo.EpochOffset{Epoch: 3, Offset: 7}, calls[0][topic.UserFollowed.Primary][2])
 }
 
+func TestMixedPollProcessesHealthyPartitionBeforeNextOffset(t *testing.T) {
+	for _, mode := range []string{"single", "batch"} {
+		t.Run(mode, func(t *testing.T) {
+			first := fetchesFor(makeRecord(topic.ImageLiked.Primary, 0, 41))
+			first[0].Topics[0].Partitions = append(first[0].Topics[0].Partitions, kgo.FetchPartition{Partition: 1, Err: errHandler})
+			second := fetchesFor(makeRecord(topic.ImageLiked.Primary, 0, 42))
+			client := &fakeConsumerClient{script: []kgo.Fetches{first, second}}
+			producer := &fakeProducer{}
+			var handled []int64
+			var priorCommits []int
+			process := func(_ context.Context, record *kgo.Record) error {
+				handled = append(handled, record.Offset)
+				priorCommits = append(priorCommits, client.commitCount())
+				return nil
+			}
+			runConsumer(t, func(ctx context.Context) {
+				if mode == "single" {
+					messaging.ConsumeEventSingleWithClient(ctx, producer, client, "likes", topic.ImageLiked, process)
+					return
+				}
+				messaging.ConsumeEventBatchWithClient(ctx, producer, client, "likes", topic.ImageLiked, func(ctx context.Context, records []*kgo.Record) error {
+					for _, record := range records {
+						_ = process(ctx, record)
+					}
+					return nil
+				})
+			}, func() bool { return client.commitCount() == 2 })
+			require.Equal(t, []int64{41, 42}, handled)
+			require.Equal(t, []int{0, 1}, priorCommits)
+			require.Zero(t, producer.count())
+		})
+	}
+}
+
 func TestMixedBatchQuarantineControlsCommit(t *testing.T) {
 	for _, tc := range []struct {
 		name string
