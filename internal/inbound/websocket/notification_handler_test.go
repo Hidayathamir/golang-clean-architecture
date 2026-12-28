@@ -2,6 +2,7 @@ package websocket_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -24,14 +25,18 @@ type stubVerifier struct{}
 type sessionVerifier struct {
 	expiry  time.Time
 	version atomic.Int64
+	outage  atomic.Bool
 }
 
 func (v *sessionVerifier) Verify(_ context.Context, _ dto.VerifyUserRequest) (dto.UserAuth, error) {
+	if v.outage.Load() {
+		return dto.UserAuth{}, errors.New("backend unavailable")
+	}
 	return dto.UserAuth{ID: 7, TokenVersion: v.version.Load(), ExpiresAt: v.expiry}, nil
 }
 
 func TestNotificationSessionEnds(t *testing.T) {
-	for _, scenario := range []string{"expiry", "password change"} {
+	for _, scenario := range []string{"expiry", "password change", "outage"} {
 		t.Run(scenario, func(t *testing.T) {
 			hub := ws.NewHub()
 			verifier := &sessionVerifier{expiry: time.Now().Add(time.Minute)}
@@ -61,13 +66,19 @@ func TestNotificationSessionEnds(t *testing.T) {
 			_, body, err := conn.ReadMessage()
 			require.NoError(t, err)
 			require.Equal(t, "before", string(body))
-			if scenario == "password change" {
+			code := client.ClosePolicyViolation
+			switch scenario {
+			case "outage":
+				code = client.CloseInternalServerErr
+				verifier.outage.Store(true)
+				hub.Send(7, []byte("after"))
+			case "password change":
 				verifier.version.Add(1)
 				hub.Send(7, []byte("after"))
 			}
 			_, _, err = conn.ReadMessage()
 			require.Error(t, err)
-			require.True(t, client.IsCloseError(err, client.ClosePolicyViolation), err)
+			require.True(t, client.IsCloseError(err, code), err)
 			if scenario == "expiry" {
 				require.False(t, time.Now().Before(verifier.expiry))
 			}

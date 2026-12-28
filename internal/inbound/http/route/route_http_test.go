@@ -25,8 +25,11 @@ import (
 
 type rejectedSession struct{}
 
-func (rejectedSession) Verify(context.Context, dto.VerifyUserRequest) (dto.UserAuth, error) {
-	return dto.UserAuth{}, errors.New("private session detail")
+func (rejectedSession) Verify(_ context.Context, req dto.VerifyUserRequest) (dto.UserAuth, error) {
+	if req.Token == "unavailable" {
+		return dto.UserAuth{}, errkit.SetCode(errors.New("private backend detail"), http.StatusServiceUnavailable)
+	}
+	return dto.UserAuth{}, errkit.SetCode(errors.New("private session detail"), http.StatusUnauthorized)
 }
 
 func TestRouteErrorStatus(t *testing.T) {
@@ -47,6 +50,7 @@ func TestRouteErrorStatus(t *testing.T) {
 	}{
 		{"/api/ws/notifications", false, http.StatusUpgradeRequired},
 		{"/api/ws/notifications?token=private", true, http.StatusUnauthorized},
+		{"/api/ws/notifications?token=unavailable", true, http.StatusServiceUnavailable},
 		{"/unknown", false, http.StatusNotFound},
 		{"/failure", false, http.StatusInternalServerError},
 	} {

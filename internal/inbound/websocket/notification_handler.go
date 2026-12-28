@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
 )
@@ -39,6 +40,9 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 	token := strings.Clone(ctx.Query("token"))
 	userAuth, err := h.TokenVerifier.Verify(ctx.UserContext(), dto.VerifyUserRequest{Token: token})
 	if err != nil {
+		if errkit.GetHTTPError(err).HTTPCode >= fiber.StatusInternalServerError {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "authorization unavailable")
+		}
 		return fiber.NewError(fiber.StatusUnauthorized, "unauthorized")
 	}
 	if userAuth.ExpiresAt.IsZero() || !userAuth.ExpiresAt.After(time.Now()) {
@@ -87,17 +91,25 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 				defer deadlineMu.Unlock()
 				_ = conn.UnderlyingConn().SetReadDeadline(time.Now())
 			}()
-			closeSession := func() {
+			closeSession := func(code int) {
 				_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
-				_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "authorization ended"))
+				_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(code, "authorization ended"))
 			}
 			authorized := func() bool {
 				checkCtx, cancel := context.WithTimeout(writerCtx, 5*time.Second)
 				defer cancel()
 				current, err := h.TokenVerifier.Verify(checkCtx, dto.VerifyUserRequest{Token: token})
 				now := time.Now()
-				return err == nil && current.ID == userID && current.TokenVersion == userAuth.TokenVersion &&
-					userAuth.ExpiresAt.After(now) && current.ExpiresAt.After(now)
+				if err != nil && errkit.GetHTTPError(err).HTTPCode >= fiber.StatusInternalServerError {
+					closeSession(websocket.CloseInternalServerErr)
+					return false
+				}
+				if err != nil || current.ID != userID || current.TokenVersion != userAuth.TokenVersion ||
+					!userAuth.ExpiresAt.After(now) || !current.ExpiresAt.After(now) {
+					closeSession(websocket.ClosePolicyViolation)
+					return false
+				}
+				return true
 			}
 			ticker := time.NewTicker(pingPeriod)
 			defer ticker.Stop()
@@ -114,7 +126,6 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 						return
 					}
 					if !authorized() {
-						closeSession()
 						return
 					}
 					_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
@@ -128,11 +139,10 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 					}
 				case <-recheck.C:
 					if !authorized() {
-						closeSession()
 						return
 					}
 				case <-expiry.C:
-					closeSession()
+					closeSession(websocket.ClosePolicyViolation)
 					return
 				}
 			}
