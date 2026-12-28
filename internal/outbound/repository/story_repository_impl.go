@@ -15,6 +15,7 @@ import (
 func (r *StoryRepositoryImpl) Create(ctx context.Context, db *gorm.DB, story *entity.Story) error {
 	err := db.WithContext(ctx).Create(story).Error
 	if err != nil {
+		err = retiredUploadAsConflict(err)
 		return errkit.AddFuncName(err, "repository.(*StoryRepositoryImpl).Create")
 	}
 	return nil

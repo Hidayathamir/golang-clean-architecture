@@ -24,9 +24,21 @@ func (r *ImageRepositoryImpl) RetireUnusedObject(ctx context.Context, db *gorm.D
 	return result.RowsAffected == 1, nil
 }
 
+// retiredUploadAsConflict maps the media reference trigger's rejection of a
+// deleted upload to 409, and returns every other error unchanged.
+func retiredUploadAsConflict(err error) error {
+	var stateErr interface{ SQLState() string }
+	if errors.As(err, &stateErr) && stateErr.SQLState() == "P0001" {
+		err = errkit.SetMessage(err, "upload was already deleted, request a new upload")
+		return errkit.SetCode(err, http.StatusConflict)
+	}
+	return err
+}
+
 func (r *ImageRepositoryImpl) Create(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 	err := db.WithContext(ctx).Create(image).Error
 	if err != nil {
+		err = retiredUploadAsConflict(err)
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).Create")
 	}
 	return nil

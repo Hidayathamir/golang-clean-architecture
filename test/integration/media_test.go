@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/storyusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -77,5 +79,11 @@ func TestMediaCleanupPostgres(t *testing.T) {
 	require.NoError(t, db.Delete(&replacement).Error)
 	cleanup()
 	require.Len(t, storage.DeleteObjectCalls(), 1)
-	require.Error(t, db.Create(&entity.Image{ID: 5, UserID: 7, URL: image.URL}).Error)
+	for _, err := range []error{
+		images.ImageRepository.Create(ctx, db, &entity.Image{ID: 5, UserID: 7, URL: image.URL}),
+		stories.StoryRepository.Create(ctx, db, &entity.Story{ID: 5, UserID: 7, ImageURL: image.URL, ExpiresAt: time.Now()}),
+	} {
+		require.Error(t, err)
+		require.Equal(t, http.StatusConflict, errkit.GetHTTPError(err).HTTPCode)
+	}
 }
