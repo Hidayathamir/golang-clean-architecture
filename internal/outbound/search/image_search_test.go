@@ -72,6 +72,8 @@ func TestImageSearchElasticsearch(t *testing.T) {
 	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{"http://127.0.0.1:39200"}})
 	require.NoError(t, err)
 	ctx := context.Background()
+	// The reason versions start at the current time is because Elasticsearch remembers the deletion version of an earlier run.
+	version := time.Now().UnixMicro()
 	images := search.NewImageSearch(client)
 	refresh := func() {
 		res, err := client.Indices.Refresh(client.Indices.Refresh.WithIndex(indexname.Images))
@@ -112,15 +114,15 @@ func TestImageSearchElasticsearch(t *testing.T) {
 	require.Equal(t, []string{"legacy"}, captions(), "legacy duplicates are returned once")
 
 	for range 3 {
-		require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "new", CreatedAt: time.Now()}, 5))
+		require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "new", CreatedAt: time.Now()}, version))
 	}
-	require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "stale"}, 4))
+	require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "stale"}, version-1))
 	require.Equal(t, []string{"new"}, captions())
 	require.Equal(t, `{"count":1}`, count())
 
-	require.NoError(t, images.DeleteImage(ctx, 76, 6))
-	require.NoError(t, images.DeleteImage(ctx, 76, 6))
-	require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "late"}, 5))
+	require.NoError(t, images.DeleteImage(ctx, 76, version+1))
+	require.NoError(t, images.DeleteImage(ctx, 76, version+1))
+	require.NoError(t, images.IndexImage(ctx, &dto.ImageDocument{ID: 76, Caption: "late"}, version))
 	require.Empty(t, captions())
 	require.Equal(t, `{"count":0}`, count())
 }
