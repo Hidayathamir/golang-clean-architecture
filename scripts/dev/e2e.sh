@@ -75,7 +75,7 @@ wait_http "${BASE}/swagger/index.html" "webserver" 300
 
 # The reason we check running workers here is because telemetry is optional and the suite checks consumer progress separately.
 running=$(compose ps --status running --services)
-for service in webserver workerconsumer workerproducer; do
+for service in webserver workerconsumer workerproducer workeridempotencycleaner; do
 	if ! grep -Fxq "$service" <<< "$running"; then
 		echo "BLOCKED: $service is not running" >&2
 		exit 1
@@ -101,7 +101,7 @@ mkdir -p logs
 if [[ ${PROBE_PG:-} == 1 ]]; then
 	go test -count=1 -run '^TestRunDedupeTx_RealPostgresRollbackInvisibility$' ./internal/usecase/idempotencyusecase
 	go test -count=1 -run 'Postgres$' ./internal/outbound/repository ./internal/usecase/userusecase ./test/integration
-	go test -count=1 -run '^TestLoginBackendRedis$' ./internal/inbound/http/middleware
+	go test -count=1 -run '^TestLoginBackend.*Redis$' ./internal/inbound/http/middleware
 	go test -count=1 -run '^TestDisposableKafkaReset$' ./internal/provider
 fi
 if [[ ${PROBE_S3:-} == 1 ]]; then

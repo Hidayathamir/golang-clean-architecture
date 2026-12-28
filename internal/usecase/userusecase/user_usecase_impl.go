@@ -87,7 +87,7 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Create")
 	}
 
-	password, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	password, err := hashPassword(req.Password)
 	if err != nil {
 		return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Create")
 	}
@@ -134,6 +134,19 @@ func (u *UserUsecaseImpl) Create(ctx context.Context, req dto.RegisterUserReques
 	converter.EntityUserToDtoUserResponse(user, &res)
 
 	return res, nil
+}
+
+// hashPassword rejects a password over the 72 bytes that bcrypt can use. The
+// length check on the request counts characters, not bytes.
+func hashPassword(password string) ([]byte, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if errors.Is(err, bcrypt.ErrPasswordTooLong) {
+		err = errkit.SetMessage(errkit.SetCode(err, http.StatusBadRequest), "password must be at most 72 bytes")
+	}
+	if err != nil {
+		return nil, errkit.AddFuncName(err, "userusecase.hashPassword")
+	}
+	return hash, nil
 }
 
 // generateVerificationToken returns a 32-byte random token, hex encoded. The
@@ -595,7 +608,8 @@ func (u *UserUsecaseImpl) NotifyUserBeingFollowed(ctx context.Context, req dto.N
 func (u *UserUsecaseImpl) SendEmailVerification(ctx context.Context, req dto.EmailVerificationEvent) error {
 	err := validatorkit.Validate.Struct(&req)
 	if err != nil {
-		err = errkit.SetCode(err, http.StatusBadRequest)
+		// The reason this is permanent is because the same invalid event fails again on every retry.
+		err = errkit.WrapNonRetryable(errkit.SetCode(err, http.StatusBadRequest))
 		return errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).SendEmailVerification")
 	}
 
@@ -712,7 +726,7 @@ func (u *UserUsecaseImpl) Update(ctx context.Context, req dto.UpdateUserRequest)
 			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 		}
 
-		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+		hashedPassword, err := hashPassword(req.Password)
 		if err != nil {
 			return dto.UserResponse{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Update")
 		}
@@ -784,6 +798,9 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 	user := entity.User{}
 	err = u.UserRepository.FindByID(ctx, u.DB, &user, userID)
 	if err != nil {
+		if errkit.GetHTTPError(err).HTTPCode == http.StatusNotFound {
+			err = errkit.SetCode(errors.New("user no longer exists"), http.StatusUnauthorized)
+		}
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 	converter.EntityUserToDtoUserAuth(user, &userAuth)
