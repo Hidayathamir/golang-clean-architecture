@@ -2227,7 +2227,8 @@ func TestUserUsecaseImpl_Verify_Success(t *testing.T) {
 	res, err := u.Verify(context.Background(), *req)
 
 	require.NoError(t, err)
-	require.Equal(t, dto.UserAuth{ID: 1}, res)
+	require.True(t, res.ExpiresAt.After(time.Now()))
+	require.Equal(t, dto.UserAuth{ID: 1, ExpiresAt: res.ExpiresAt}, res)
 }
 
 func TestUserUsecaseImpl_Verify_CachesAuthViewWithoutPassword(t *testing.T) {

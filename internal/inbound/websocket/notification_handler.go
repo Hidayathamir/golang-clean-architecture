@@ -61,6 +61,15 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 		}()
 
 		go func() {
+			defer conn.Close()
+			authorized := func() bool {
+				checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				current, err := h.TokenVerifier.Verify(checkCtx, dto.VerifyUserRequest{Token: token})
+				now := time.Now()
+				return err == nil && current.ID == userID && current.TokenVersion == userAuth.TokenVersion &&
+					userAuth.ExpiresAt.After(now) && current.ExpiresAt.After(now)
+			}
 			ticker := time.NewTicker(pingPeriod)
 			defer ticker.Stop()
 			recheck := time.NewTicker(15 * time.Second)
@@ -70,6 +79,9 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			for {
 				select {
 				case payload, ok := <-client.Send:
+					if ok && !authorized() {
+						return
+					}
 					_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
 					if !ok {
 						_ = conn.WriteMessage(websocket.CloseMessage, []byte{})
@@ -84,13 +96,7 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 						return
 					}
 				case <-recheck.C:
-					checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-					current, err := h.TokenVerifier.Verify(checkCtx, dto.VerifyUserRequest{Token: token})
-					cancel()
-					if err != nil || current.ID != userID || current.TokenVersion != userAuth.TokenVersion || !current.ExpiresAt.After(time.Now()) {
-						_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
-						_ = conn.WriteMessage(websocket.CloseMessage, []byte("authorization expired"))
-						_ = conn.Close()
+					if !authorized() {
 						return
 					}
 				case <-expiry.C:
