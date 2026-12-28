@@ -13,6 +13,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/search"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/indexname"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
 	"github.com/elastic/go-elasticsearch/v8"
 	"github.com/stretchr/testify/require"
 )
@@ -111,7 +112,10 @@ func TestImageSearchElasticsearch(t *testing.T) {
 	require.NoError(t, images.SearchImages(ctx, &empty, time.Time{}, 0, 10), "missing index")
 	require.NoError(t, images.DeleteImage(ctx, 75, version))
 	require.NoError(t, images.SearchImages(ctx, &empty, time.Now(), 9, 10), "index without mappings")
-	require.NoError(t, images.SearchImagesByCaption(ctx, &empty, "zebra", time.Time{}, 0, 10))
+	none := entity.ImageHitList{}
+	require.NoError(t, images.SearchImagesByCaption(ctx, &none, "zebra", pagination.Cursor{}, 10))
+	require.NoError(t, images.SearchImagesByCaption(ctx, &none, "zebra", pagination.Cursor{CreatedAt: time.Now(), ID: 9, Score: 1}, 10))
+	require.Empty(t, none)
 	require.Empty(t, empty)
 
 	for range 2 {

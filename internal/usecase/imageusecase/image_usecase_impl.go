@@ -19,6 +19,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/mention"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/validatorkit"
 	"gorm.io/gorm"
 )
@@ -1191,17 +1192,15 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
-	var cursorCreatedAt time.Time
-	var cursorID int64
-	if hasCursor {
-		cursorCreatedAt = cursor.CreatedAt
-		cursorID = cursor.ID
+	if hasCursor && cursor.Score <= 0 {
+		err := errkit.SetCode(pagination.ErrInvalidCursor, http.StatusBadRequest)
+		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
 	limit := req.Page.NormalizedLimit()
 
-	hits := entity.ImageList{}
-	err = u.ImageSearch.SearchImagesByCaption(ctx, &hits, req.Query, cursorCreatedAt, cursorID, limit+1)
+	hits := entity.ImageHitList{}
+	err = u.ImageSearch.SearchImagesByCaption(ctx, &hits, req.Query, cursor, limit+1)
 	if err != nil {
 		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
@@ -1211,7 +1210,7 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 		hits = hits[:limit]
 	}
 
-	imageList, err := u.liveImages(ctx, hits)
+	imageList, err := u.liveImages(ctx, hits.Images())
 	if err != nil {
 		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
@@ -1224,16 +1223,14 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
 	}
 
-	var lastCreatedAt time.Time
-	var lastID int64
-	// The reason the cursor follows the hits is because a page whose last image was deleted must still continue after it.
-	if len(hits) > 0 {
+	page := dto.SearchImagesResponse{Data: res}
+	if hasMore {
+		// The reason the cursor follows the hits is because a page whose last image was deleted must still continue after it.
 		last := hits[len(hits)-1]
-		lastCreatedAt = last.CreatedAt
-		lastID = last.ID
+		page.NextCursor = pagination.Encode(pagination.Cursor{CreatedAt: last.CreatedAt, ID: last.ID, Score: last.Score})
 	}
 
-	return dto.PageFrom(res, hasMore, lastCreatedAt, lastID), nil
+	return page, nil
 }
 
 func (u *ImageUsecaseImpl) SyncImageToElasticsearch(ctx context.Context, req dto.SyncImageToElasticsearchRequest) error {

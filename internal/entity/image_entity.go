@@ -33,3 +33,21 @@ func (i *Image) Version() int64 {
 }
 
 type ImageList []Image
+
+// ImageHit is one relevance search result with its score.
+type ImageHit struct {
+	Image
+
+	Score float64
+}
+
+type ImageHitList []ImageHit
+
+// Images returns the hits without their scores.
+func (l ImageHitList) Images() ImageList {
+	images := make(ImageList, len(l))
+	for i, hit := range l {
+		images[i] = hit.Image
+	}
+	return images
+}

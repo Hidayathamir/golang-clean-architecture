@@ -9,10 +9,12 @@ import (
 
 var ErrInvalidCursor = errors.New("invalid cursor")
 
-// Cursor is the decoded sort position of the last row of a page.
+// Cursor is the decoded sort position of the last row of a page. Score is set
+// only by lists that sort by relevance first.
 type Cursor struct {
 	CreatedAt time.Time `json:"created_at"`
 	ID        int64     `json:"id"`
+	Score     float64   `json:"score,omitempty"`
 }
 
 // Encode serializes a cursor into an opaque, URL-safe string.

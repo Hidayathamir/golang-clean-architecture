@@ -2092,13 +2092,13 @@ func TestImageUsecaseImpl_SearchImages_Success_FirstPage(t *testing.T) {
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 		require.Equal(t, "coffee", query)
-		require.Equal(t, int64(0), cursorID)
+		require.Equal(t, int64(0), after.ID)
 		require.Equal(t, dto.DefaultPageLimit+1, limit)
-		*imageList = entity.ImageList{
-			{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)},
-			{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(1 * time.Hour)},
+		*hitList = entity.ImageHitList{
+			{Image: entity.Image{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)}, Score: 1.5},
+			{Image: entity.Image{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(1 * time.Hour)}, Score: 1.5},
 		}
 		return nil
 	}
@@ -2123,16 +2123,17 @@ func TestImageUsecaseImpl_SearchImages_Success_NextPage(t *testing.T) {
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	cursor := pagination.Encode(pagination.Cursor{CreatedAt: base, ID: 100})
+	cursor := pagination.Encode(pagination.Cursor{CreatedAt: base, ID: 100, Score: 2.5})
 
-	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-		require.Equal(t, int64(100), cursorID)
-		require.True(t, base.Equal(cursorCreatedAt))
+	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
+		require.Equal(t, int64(100), after.ID)
+		require.InDelta(t, 2.5, after.Score, 0)
+		require.True(t, base.Equal(after.CreatedAt))
 		require.Equal(t, 3, limit)
-		*imageList = entity.ImageList{
-			{ID: 3, UserID: 1, CreatedAt: base.Add(-time.Hour)},
-			{ID: 2, UserID: 1, CreatedAt: base.Add(-2 * time.Hour)},
-			{ID: 1, UserID: 1, CreatedAt: base.Add(-3 * time.Hour)},
+		*hitList = entity.ImageHitList{
+			{Image: entity.Image{ID: 3, UserID: 1, CreatedAt: base.Add(-time.Hour)}, Score: 1.5},
+			{Image: entity.Image{ID: 2, UserID: 1, CreatedAt: base.Add(-2 * time.Hour)}, Score: 1.5},
+			{Image: entity.Image{ID: 1, UserID: 1, CreatedAt: base.Add(-3 * time.Hour)}, Score: 1.5},
 		}
 		return nil
 	}
@@ -2147,6 +2148,7 @@ func TestImageUsecaseImpl_SearchImages_Success_NextPage(t *testing.T) {
 	require.Nil(t, err)
 	require.True(t, ok)
 	require.Equal(t, int64(2), next.ID)
+	require.InDelta(t, 1.5, next.Score, 0)
 }
 
 func TestImageUsecaseImpl_SearchImages_Fail_InvalidCursor(t *testing.T) {
@@ -2169,7 +2171,7 @@ func TestImageUsecaseImpl_SearchImages_Fail_Search(t *testing.T) {
 		ImageSearch: imageSearch,
 	}
 
-	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 		return assert.AnError
 	}
 
@@ -2191,10 +2193,10 @@ func TestImageUsecaseImpl_SearchImages_SkipsSoftDeletedDocuments(t *testing.T) {
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
-		*imageList = entity.ImageList{
-			{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(time.Hour)},
-			{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)},
+	imageSearch.SearchImagesByCaptionFunc = func(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
+		*hitList = entity.ImageHitList{
+			{Image: entity.Image{ID: 20, UserID: 2, Caption: "coffee cup", CreatedAt: base.Add(time.Hour)}, Score: 1.5},
+			{Image: entity.Image{ID: 30, UserID: 1, Caption: "coffee beans", CreatedAt: base.Add(2 * time.Hour)}, Score: 1.5},
 		}
 		return nil
 	}

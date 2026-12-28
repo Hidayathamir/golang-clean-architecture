@@ -14,6 +14,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/indexname"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/logkit"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
 )
 
 // IndexImage writes the single search document of an image. An older version
@@ -117,8 +118,9 @@ func (i *ImageSearchImpl) deleteLegacyDocuments(ctx context.Context, id int64) e
 	return nil
 }
 
-// searchHit is one Elasticsearch hit wrapper; only _source is needed.
+// searchHit is one Elasticsearch hit. Score is 0 when the sort ignores it.
 type searchHit struct {
+	Score  float64           `json:"_score"`
 	Source dto.ImageDocument `json:"_source"`
 }
 
@@ -137,10 +139,18 @@ func (i *ImageSearchImpl) SearchImages(ctx context.Context, imageList *entity.Im
 		body["query"] = keysetCursorQuery(cursorCreatedAt, cursorID)
 	}
 
-	return i.search(ctx, body, imageList, "search.(*ImageSearchImpl).SearchImages")
+	hits, err := i.search(ctx, body)
+	if err != nil {
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).SearchImages")
+	}
+	for _, hit := range hits {
+		*imageList = append(*imageList, hit.image())
+	}
+
+	return nil
 }
 
-func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, imageList *entity.ImageList, query string, cursorCreatedAt time.Time, cursorID int64, limit int) error {
+func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, hitList *entity.ImageHitList, query string, after pagination.Cursor, limit int) error {
 	filter := []any{
 		map[string]any{
 			"multi_match": map[string]any{
@@ -151,10 +161,6 @@ func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, imageList *
 			},
 		},
 	}
-	if cursorID > 0 {
-		filter = append(filter, keysetCursorQuery(cursorCreatedAt, cursorID))
-	}
-
 	body := map[string]any{
 		"size": limit,
 		"query": map[string]any{
@@ -169,7 +175,20 @@ func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, imageList *
 		},
 	}
 
-	return i.search(ctx, body, imageList, "search.(*ImageSearchImpl).SearchImagesByCaption")
+	if after.ID > 0 {
+		// The reason the full sort position is sent is because results are ordered by score first, so time and id alone would skip or repeat matches.
+		body["search_after"] = []any{after.Score, after.CreatedAt.UnixMilli(), after.ID}
+	}
+
+	hits, err := i.search(ctx, body)
+	if err != nil {
+		return errkit.AddFuncName(err, "search.(*ImageSearchImpl).SearchImagesByCaption")
+	}
+	for _, hit := range hits {
+		*hitList = append(*hitList, entity.ImageHit{Image: hit.image(), Score: hit.Score})
+	}
+
+	return nil
 }
 
 func newestFirstSortClause() []any {
@@ -198,10 +217,10 @@ func keysetCursorQuery(cursorCreatedAt time.Time, cursorID int64) map[string]any
 	}
 }
 
-func (i *ImageSearchImpl) search(ctx context.Context, body map[string]any, imageList *entity.ImageList, callSite string) error {
+func (i *ImageSearchImpl) search(ctx context.Context, body map[string]any) ([]searchHit, error) {
 	bodyByte, err := json.Marshal(body)
 	if err != nil {
-		return errkit.AddFuncName(err, callSite)
+		return nil, errkit.AddFuncName(err, "search.(*ImageSearchImpl).search")
 	}
 
 	res, err := i.client.Search(
@@ -212,36 +231,35 @@ func (i *ImageSearchImpl) search(ctx context.Context, body map[string]any, image
 		i.client.Search.WithBody(bytes.NewReader(bodyByte)),
 	)
 	if err != nil {
-		return errkit.AddFuncName(err, callSite)
+		return nil, errkit.AddFuncName(err, "search.(*ImageSearchImpl).search")
 	}
 	defer logkit.LogIfErrForDeferContext(ctx, res.Body.Close)
 
 	if res.IsError() {
 		err := errors.New(res.String())
 		err = errkit.Wrap(err, "search error")
-		return errkit.AddFuncName(err, callSite)
+		return nil, errkit.AddFuncName(err, "search.(*ImageSearchImpl).search")
 	}
 
 	var parsed searchResponse
 	err = json.NewDecoder(res.Body).Decode(&parsed)
 	if err != nil {
-		return errkit.AddFuncName(err, callSite)
+		return nil, errkit.AddFuncName(err, "search.(*ImageSearchImpl).search")
 	}
 
-	for _, hit := range parsed.Hits.Hits {
-		image := entity.Image{
-			ID:           hit.Source.ID,
-			UserID:       hit.Source.UserID,
-			Caption:      hit.Source.Caption,
-			URL:          hit.Source.URL,
-			LikeCount:    hit.Source.LikeCount,
-			CommentCount: hit.Source.CommentCount,
-			CreatedAt:    hit.Source.CreatedAt,
-			UpdatedAt:    hit.Source.UpdatedAt,
-			DeletedAt:    hit.Source.DeletedAt,
-		}
-		*imageList = append(*imageList, image)
-	}
+	return parsed.Hits.Hits, nil
+}
 
-	return nil
+func (h searchHit) image() entity.Image {
+	return entity.Image{
+		ID:           h.Source.ID,
+		UserID:       h.Source.UserID,
+		Caption:      h.Source.Caption,
+		URL:          h.Source.URL,
+		LikeCount:    h.Source.LikeCount,
+		CommentCount: h.Source.CommentCount,
+		CreatedAt:    h.Source.CreatedAt,
+		UpdatedAt:    h.Source.UpdatedAt,
+		DeletedAt:    h.Source.DeletedAt,
+	}
 }

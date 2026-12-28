@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -205,5 +206,46 @@ func TestSearchResyncMigrationPostgres(t *testing.T) {
 		require.Equal(t, id, event.ID)
 		require.Equal(t, topic.ImageUpdated.Primary, rows[i].Topic)
 		require.Equal(t, entity.OutboxStatusPending, rows[i].Status)
+	}
+}
+
+func TestCaptionPagesElasticsearch(t *testing.T) {
+	f := newSearchFixture(t)
+	base := time.Now().Truncate(time.Microsecond)
+	// The reason older images repeat the word is because their higher score must reverse the time order.
+	for i, repeat := range []int{4, 4, 3, 3, 2, 1, 1} {
+		image := entity.Image{
+			ID: f.id + int64(i) + 1, UserID: 7, URL: fmt.Sprint("page-", i), CreatedAt: base.Add(time.Duration(i/2) * time.Second),
+			Caption: strings.Repeat("quokka ", repeat) + strings.Repeat("filler ", 6-repeat),
+		}
+		require.NoError(t, f.images.DB.Create(&image).Error)
+		require.NoError(t, f.images.SyncImageToElasticsearch(f.ctx, dto.SyncImageToElasticsearchRequest{ID: image.ID}))
+		t.Cleanup(func() {
+			require.NoError(t, f.search.DeleteImage(context.Background(), image.ID, time.Now().UnixMicro()+1))
+		})
+	}
+	f.refresh()
+	read := func(limit int) (ids []int64) {
+		t.Helper()
+		page := dto.PageRequest{Limit: limit}
+		for range 20 {
+			res, err := f.images.SearchImages(f.ctx, dto.SearchImagesRequest{Query: "quokka", Page: page})
+			require.NoError(t, err)
+			for _, image := range res.Data {
+				ids = append(ids, image.ID)
+			}
+			if res.NextCursor == "" {
+				return ids
+			}
+			page.Cursor = res.NextCursor
+		}
+		t.Fatal("pagination did not end")
+		return nil
+	}
+	full := read(100)
+	require.Len(t, full, 7)
+	require.Less(t, full[0], full[6], "the score order must reverse the time order")
+	for _, limit := range []int{1, 2, 3} {
+		require.Equal(t, full, read(limit), "page size %d", limit)
 	}
 }
