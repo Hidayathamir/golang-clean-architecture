@@ -354,6 +354,10 @@ type ImageCommentedEvent struct {
 	DeletedAt gorm.DeletedAt `json:"deleted_at"`
 }
 
+type ImageUpdatedEvent struct {
+	ID int64 `json:"id"`
+}
+
 type ImageDeletedEvent struct {
 	ID  int64  `json:"id"`
 	URL string `json:"url"`

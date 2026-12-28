@@ -57,6 +57,13 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 	})
 
 	wg.Go(func() {
+		consumerGroup := consumergroup.ImageUpdatedSyncSearch
+		_topic := topic.ImageUpdated
+		handler := consumers.ImageConsumer.SyncImageToElasticsearch
+		messaging.ConsumeEventSingle(ctx, cfg, producer, consumerGroup, _topic, handler)
+	})
+
+	wg.Go(func() {
 		consumerGroup := consumergroup.ImageDeletedSyncSearch
 		_topic := topic.ImageDeleted
 		handler := consumers.ImageConsumer.SyncImageToElasticsearch
@@ -147,6 +154,13 @@ func Setup(ctx context.Context, cfg *config.Config, producer *kgo.Client, consum
 		consumerGroup := consumergroup.ImageDeletedCleanupStorageRetry
 		_topic := topic.ImageDeleted
 		handler := consumers.ImageConsumer.CleanupDeletedImageStorage
+		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
+	})
+
+	wg.Go(func() {
+		consumerGroup := consumergroup.ImageUpdatedSyncSearchRetry
+		_topic := topic.ImageUpdated
+		handler := consumers.ImageConsumer.SyncImageToElasticsearch
 		messaging.ConsumeEventRetry(ctx, cfg, producer, consumerGroup, _topic, handler)
 	})
 

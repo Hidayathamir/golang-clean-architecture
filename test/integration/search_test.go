@@ -14,6 +14,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/indexname"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/topic"
 	"github.com/elastic/go-elasticsearch/v8"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -64,7 +65,7 @@ func newSearchFixture(t *testing.T) *searchFixture {
 	require.NoError(t, u.DB.Create(&image).Error)
 	f := &searchFixture{t: t, ctx: ctx, images: u, search: index, id: image.ID, client: client}
 	t.Cleanup(func() {
-		require.NoError(t, index.DeleteImage(context.Background(), image.ID, time.Now().UnixMicro()+1))
+		require.NoError(t, index.DeleteImage(context.Background(), image.ID, time.Now().Add(2*time.Hour).UnixMicro()))
 	})
 	return f
 }
@@ -135,4 +136,42 @@ func TestSearchDeletionElasticsearch(t *testing.T) {
 	require.False(t, f.indexed(), "the interrupted index write must converge to deletion")
 	f.sync()
 	require.False(t, f.indexed())
+}
+
+func TestSearchFollowsEditsElasticsearch(t *testing.T) {
+	f := newSearchFixture(t)
+	edit := func(caption string) {
+		t.Helper()
+		require.NoError(t, f.images.UpdateImage(f.ctx, dto.UpdateImageRequest{ID: f.id, Caption: caption}))
+	}
+
+	edit("second walrus")
+	f.sync()
+	require.Nil(t, f.visible("zebra"), "an edit before the first indexing must win")
+	require.NotNil(t, f.visible("walrus"))
+
+	// The reason the row moves into the future is because another server's clock can be ahead.
+	require.NoError(t, f.images.DB.Exec("UPDATE images SET updated_at = now() + interval '1 hour' WHERE id = ?", f.id).Error)
+	f.sync()
+	f.search.beforeIndex = func() { edit("third ocelot") }
+	f.sync()
+	require.Nil(t, f.visible("walrus"))
+	require.NotNil(t, f.visible("ocelot"))
+
+	require.NoError(t, f.images.DB.Create(&entity.Like{ID: 1, UserID: 8, ImageID: f.id}).Error)
+	require.NoError(t, f.images.DB.Create(&entity.Comment{ID: 9, UserID: 8, ImageID: f.id, Comment: "hi"}).Error)
+	require.NoError(t, f.images.ImageRepository.IncrementLikeCountByID(f.ctx, f.images.DB, f.id, 1))
+	require.NoError(t, f.images.ImageRepository.IncrementCommentCountByID(f.ctx, f.images.DB, f.id, 1))
+	for range 2 {
+		found := f.visible("ocelot")
+		require.NotNil(t, found)
+		require.Equal(t, "third ocelot", found.Caption)
+		require.Equal(t, 1, found.LikeCount)
+		require.Equal(t, 1, found.CommentCount)
+		f.sync()
+	}
+
+	var queued int64
+	require.NoError(t, f.images.DB.Model(&entity.Outbox{}).Where("topic = ?", topic.ImageUpdated.Primary).Count(&queued).Error)
+	require.Equal(t, int64(2), queued)
 }

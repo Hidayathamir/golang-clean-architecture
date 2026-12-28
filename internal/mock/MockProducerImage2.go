@@ -30,6 +30,9 @@ var _ messaging.ImageProducer = &ImageProducerMock{}
 //			SendImageLikedFunc: func(ctx context.Context, db *gorm.DB, event *dto.ImageLikedEvent) error {
 //				panic("mock out the SendImageLiked method")
 //			},
+//			SendImageUpdatedFunc: func(ctx context.Context, db *gorm.DB, event *dto.ImageUpdatedEvent) error {
+//				panic("mock out the SendImageUpdated method")
+//			},
 //			SendImageUploadedFunc: func(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error {
 //				panic("mock out the SendImageUploaded method")
 //			},
@@ -51,6 +54,9 @@ type ImageProducerMock struct {
 
 	// SendImageLikedFunc mocks the SendImageLiked method.
 	SendImageLikedFunc func(ctx context.Context, db *gorm.DB, event *dto.ImageLikedEvent) error
+
+	// SendImageUpdatedFunc mocks the SendImageUpdated method.
+	SendImageUpdatedFunc func(ctx context.Context, db *gorm.DB, event *dto.ImageUpdatedEvent) error
 
 	// SendImageUploadedFunc mocks the SendImageUploaded method.
 	SendImageUploadedFunc func(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error
@@ -87,6 +93,15 @@ type ImageProducerMock struct {
 			// Event is the event argument value.
 			Event *dto.ImageLikedEvent
 		}
+		// SendImageUpdated holds details about calls to the SendImageUpdated method.
+		SendImageUpdated []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Event is the event argument value.
+			Event *dto.ImageUpdatedEvent
+		}
 		// SendImageUploaded holds details about calls to the SendImageUploaded method.
 		SendImageUploaded []struct {
 			// Ctx is the ctx argument value.
@@ -109,6 +124,7 @@ type ImageProducerMock struct {
 	lockSendImageCommented sync.RWMutex
 	lockSendImageDeleted   sync.RWMutex
 	lockSendImageLiked     sync.RWMutex
+	lockSendImageUpdated   sync.RWMutex
 	lockSendImageUploaded  sync.RWMutex
 	lockSendMentionSync    sync.RWMutex
 }
@@ -230,6 +246,46 @@ func (mock *ImageProducerMock) SendImageLikedCalls() []struct {
 	mock.lockSendImageLiked.RLock()
 	calls = mock.calls.SendImageLiked
 	mock.lockSendImageLiked.RUnlock()
+	return calls
+}
+
+// SendImageUpdated calls SendImageUpdatedFunc.
+func (mock *ImageProducerMock) SendImageUpdated(ctx context.Context, db *gorm.DB, event *dto.ImageUpdatedEvent) error {
+	if mock.SendImageUpdatedFunc == nil {
+		panic("ImageProducerMock.SendImageUpdatedFunc: method is nil but ImageProducer.SendImageUpdated was just called")
+	}
+	callInfo := struct {
+		Ctx   context.Context
+		Db    *gorm.DB
+		Event *dto.ImageUpdatedEvent
+	}{
+		Ctx:   ctx,
+		Db:    db,
+		Event: event,
+	}
+	mock.lockSendImageUpdated.Lock()
+	mock.calls.SendImageUpdated = append(mock.calls.SendImageUpdated, callInfo)
+	mock.lockSendImageUpdated.Unlock()
+	return mock.SendImageUpdatedFunc(ctx, db, event)
+}
+
+// SendImageUpdatedCalls gets all the calls that were made to SendImageUpdated.
+// Check the length with:
+//
+//	len(mockedImageProducer.SendImageUpdatedCalls())
+func (mock *ImageProducerMock) SendImageUpdatedCalls() []struct {
+	Ctx   context.Context
+	Db    *gorm.DB
+	Event *dto.ImageUpdatedEvent
+} {
+	var calls []struct {
+		Ctx   context.Context
+		Db    *gorm.DB
+		Event *dto.ImageUpdatedEvent
+	}
+	mock.lockSendImageUpdated.RLock()
+	calls = mock.calls.SendImageUpdated
+	mock.lockSendImageUpdated.RUnlock()
 	return calls
 }
 

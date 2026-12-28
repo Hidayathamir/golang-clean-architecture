@@ -658,6 +658,8 @@ var routeFile *ast.File
 var idempotencyAllowlist = map[string]bool{
 	"ImageUploadedSyncSearch":         true,
 	"ImageUploadedSyncSearchRetry":    true,
+	"ImageUpdatedSyncSearch":          true,
+	"ImageUpdatedSyncSearchRetry":     true,
 	"ImageDeletedSyncSearch":          true,
 	"ImageDeletedSyncSearchRetry":     true,
 	"ImageDeletedCleanupStorage":      true,

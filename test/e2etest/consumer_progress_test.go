@@ -36,6 +36,7 @@ func stalledGroup(report string) string {
 		consumergroup.ImageCommentedNotifyOwner:    topic.ImageCommented.Primary,
 		consumergroup.ImageCommentedBatchCount:     topic.ImageCommented.Primary,
 		consumergroup.ImageDeletedCleanupStorage:   topic.ImageDeleted.Primary,
+		consumergroup.ImageUpdatedSyncSearch:       topic.ImageUpdated.Primary,
 		consumergroup.ImageDeletedSyncSearch:       topic.ImageDeleted.Primary,
 		consumergroup.MentionSyncNotify:            topic.Mention.Primary,
 		consumergroup.NotifLog:                     topic.Notif.Primary,

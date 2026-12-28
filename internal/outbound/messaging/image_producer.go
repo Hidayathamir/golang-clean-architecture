@@ -15,6 +15,7 @@ type ImageProducer interface {
 	SendImageUploaded(ctx context.Context, db *gorm.DB, event *dto.ImageUploadedEvent) error
 	SendImageLiked(ctx context.Context, db *gorm.DB, event *dto.ImageLikedEvent) error
 	SendImageCommented(ctx context.Context, db *gorm.DB, event *dto.ImageCommentedEvent) error
+	SendImageUpdated(ctx context.Context, db *gorm.DB, event *dto.ImageUpdatedEvent) error
 	SendImageDeleted(ctx context.Context, db *gorm.DB, event *dto.ImageDeletedEvent) error
 	SendMentionSync(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error
 }

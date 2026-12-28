@@ -8,6 +8,7 @@ const (
 	ImageCommentedNotifyOwner    = "image.commented.notify-owner"
 	ImageCommentedBatchCount     = "image.commented.batch-count"
 	ImageDeletedCleanupStorage   = "image.deleted.cleanup-storage"
+	ImageUpdatedSyncSearch       = "image.updated.sync-search"
 	ImageDeletedSyncSearch       = "image.deleted.sync-search"
 	MentionSyncNotify            = "mention.sync.notify"
 
@@ -25,6 +26,7 @@ const (
 	ImageCommentedNotifyOwnerRetry    = "image.commented.notify-owner.retry"
 	ImageCommentedBatchCountRetry     = "image.commented.batch-count.retry"
 	ImageDeletedCleanupStorageRetry   = "image.deleted.cleanup-storage.retry"
+	ImageUpdatedSyncSearchRetry       = "image.updated.sync-search.retry"
 	ImageDeletedSyncSearchRetry       = "image.deleted.sync-search.retry"
 	MentionSyncNotifyRetry            = "mention.sync.notify.retry"
 

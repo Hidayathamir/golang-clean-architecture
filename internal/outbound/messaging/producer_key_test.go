@@ -88,6 +88,13 @@ func TestImageProducer_SetsOutboxKeyPerEvent(t *testing.T) {
 			key: "21",
 		},
 		{
+			name: "updated keys by image id",
+			send: func(p messaging.ImageProducer) error {
+				return p.SendImageUpdated(context.Background(), nil, &dto.ImageUpdatedEvent{ID: 21})
+			},
+			key: "21",
+		},
+		{
 			name: "deleted keys by image id",
 			send: func(p messaging.ImageProducer) error {
 				return p.SendImageDeleted(context.Background(), nil, &dto.ImageDeletedEvent{ID: 21, URL: "s3://x"})

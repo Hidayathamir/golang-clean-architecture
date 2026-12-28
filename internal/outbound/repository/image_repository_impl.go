@@ -136,7 +136,11 @@ func (r *ImageRepositoryImpl) UpdateCaptionByID(ctx context.Context, db *gorm.DB
 	err := db.WithContext(ctx).
 		Model(&entity.Image{}).
 		Where(column.ID.Eq(id)).
-		Update(column.Caption.Str(), caption).Error
+		Updates(map[string]any{
+			column.Caption.Str(): caption,
+			// The reason the time never goes back is because it orders search updates, and server clocks can differ.
+			column.UpdatedAt.Str(): gorm.Expr("GREATEST(now(), " + column.UpdatedAt.Str() + " + interval '1 microsecond')"),
+		}).Error
 	if err != nil {
 		return errkit.AddFuncName(err, "repository.(*ImageRepositoryImpl).UpdateCaptionByID")
 	}

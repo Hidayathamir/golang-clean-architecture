@@ -1804,6 +1804,10 @@ func TestImageUsecaseImpl_UpdateImage_ResyncsTags(t *testing.T) {
 			},
 		},
 	}
+	imageProducer.SendImageUpdatedFunc = func(_ context.Context, _ *gorm.DB, event *dto.ImageUpdatedEvent) error {
+		require.Equal(t, int64(5), event.ID)
+		return nil
+	}
 	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
 	}
@@ -1857,6 +1861,7 @@ func TestImageUsecaseImpl_UpdateImage_ResyncsTags(t *testing.T) {
 	require.Equal(t, &x, stored[0].X)
 	require.Equal(t, int64(3), stored[2].TaggedUserID)
 	require.Equal(t, []int64{1, 2, 3}, synced)
+	require.Len(t, imageProducer.SendImageUpdatedCalls(), 1)
 }
 
 func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
@@ -2658,6 +2663,10 @@ func TestImageUsecaseImpl_UpdateImage_Success(t *testing.T) {
 		ImageProducer:   imageProducer,
 		HashtagUsecase:  &mock.HashtagUsecaseMock{},
 	}
+	imageProducer.SendImageUpdatedFunc = func(_ context.Context, _ *gorm.DB, event *dto.ImageUpdatedEvent) error {
+		require.Equal(t, int64(5), event.ID)
+		return nil
+	}
 	imageProducer.SendMentionSyncFunc = func(ctx context.Context, db *gorm.DB, event *dto.MentionSyncEvent) error {
 		return nil
 	}
@@ -2694,6 +2703,7 @@ func TestImageUsecaseImpl_UpdateImage_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, "new caption #sunset", gotCaption)
 	require.Equal(t, dto.SyncImageHashtagsRequest{ImageID: 5, Caption: "new caption #sunset"}, synced)
+	require.Len(t, imageProducer.SendImageUpdatedCalls(), 1)
 }
 
 func TestImageUsecaseImpl_UpdateImage_Fail_ValidateStruct(t *testing.T) {
