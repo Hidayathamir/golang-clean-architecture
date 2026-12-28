@@ -394,6 +394,15 @@ func TestImageUsecaseImpl_GetComment_LikeCountAndLiked(t *testing.T) {
 	require.True(t, res.Data[0].Replies[0].Liked)
 }
 
+func liveImageRepository() *mock.ImageRepositoryMock {
+	return &mock.ImageRepositoryMock{
+		FindByIDFunc: func(_ context.Context, _ *gorm.DB, image *entity.Image, id int64) error {
+			image.ID = id
+			return nil
+		},
+	}
+}
+
 func TestImageUsecaseImpl_Comment_Success(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	CommentRepository := &mock.CommentRepositoryMock{}
@@ -401,6 +410,7 @@ func TestImageUsecaseImpl_Comment_Success(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 		ImageProducer:     ImageProducer,
 	}
@@ -439,6 +449,7 @@ func TestImageUsecaseImpl_Comment_Success_Reply(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 		ImageProducer:     ImageProducer,
 	}
@@ -487,6 +498,7 @@ func TestImageUsecaseImpl_Comment_Fail_ParentNotTopLevel(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 	}
 
@@ -521,6 +533,7 @@ func TestImageUsecaseImpl_Comment_Fail_ParentDifferentImage(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 	}
 
@@ -554,6 +567,7 @@ func TestImageUsecaseImpl_Comment_Fail_ParentNotFound(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 	}
 
@@ -600,6 +614,7 @@ func TestImageUsecaseImpl_Comment_Fail_Create(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 	}
 
@@ -631,6 +646,7 @@ func TestImageUsecaseImpl_Comment_Fail_Send(t *testing.T) {
 
 	u := &imageusecase.ImageUsecaseImpl{
 		DB:                gormDB,
+		ImageRepository:   liveImageRepository(),
 		CommentRepository: CommentRepository,
 		ImageProducer:     ImageProducer,
 	}
@@ -1968,9 +1984,10 @@ func TestImageUsecaseImpl_Like_Success(t *testing.T) {
 	ImageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: LikeRepository,
-		ImageProducer:  ImageProducer,
+		DB:              gormDB,
+		ImageRepository: liveImageRepository(),
+		LikeRepository:  LikeRepository,
+		ImageProducer:   ImageProducer,
 	}
 
 	req := &dto.LikeImageRequest{
@@ -2002,9 +2019,10 @@ func TestImageUsecaseImpl_Like_Success_AlreadyExists(t *testing.T) {
 	ImageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: LikeRepository,
-		ImageProducer:  ImageProducer,
+		DB:              gormDB,
+		ImageRepository: liveImageRepository(),
+		LikeRepository:  LikeRepository,
+		ImageProducer:   ImageProducer,
 	}
 
 	LikeRepository.CreateFunc = func(ctx context.Context, db *gorm.DB, entityMoqParam *entity.Like) error {
@@ -2042,8 +2060,9 @@ func TestImageUsecaseImpl_Like_Fail_Create(t *testing.T) {
 	LikeRepository := &mock.LikeRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: LikeRepository,
+		DB:              gormDB,
+		ImageRepository: liveImageRepository(),
+		LikeRepository:  LikeRepository,
 	}
 
 	req := &dto.LikeImageRequest{
@@ -2072,9 +2091,10 @@ func TestImageUsecaseImpl_Like_Fail_Send(t *testing.T) {
 	ImageProducer := &mock.ImageProducerMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:             gormDB,
-		LikeRepository: LikeRepository,
-		ImageProducer:  ImageProducer,
+		DB:              gormDB,
+		ImageRepository: liveImageRepository(),
+		LikeRepository:  LikeRepository,
+		ImageProducer:   ImageProducer,
 	}
 
 	req := &dto.LikeImageRequest{

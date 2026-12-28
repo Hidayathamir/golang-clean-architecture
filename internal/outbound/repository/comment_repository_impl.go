@@ -32,7 +32,7 @@ func (r *CommentRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, comme
 
 func (r *CommentRepositoryImpl) FindTopLevelByImageID(ctx context.Context, db *gorm.DB, commentList *entity.CommentList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	query := db.WithContext(ctx).
-		Joins("JOIN " + table.Image + " ON " + table.Image + "." + column.ID.Str() + " = " + table.Comment + "." + column.ImageID.Str() + " AND " + table.Image + "." + column.DeletedAt.Str() + " IS NULL").
+		Where("EXISTS (SELECT 1 FROM "+table.Image+" WHERE "+column.ID.Str()+" = ? AND "+column.DeletedAt.Str()+" IS NULL)", imageID).
 		Where(column.ImageID.Eq(imageID)).
 		Where(column.ParentCommentID.IsNull()).
 		Order(column.CreatedAt.Desc()).
@@ -60,6 +60,7 @@ func (r *CommentRepositoryImpl) FindRepliesByParentIDs(ctx context.Context, db *
 
 	err := db.WithContext(ctx).
 		Where(whereParentIDs, argParentIDs).
+		Where("EXISTS (SELECT 1 FROM " + table.Image + " WHERE " + table.Image + "." + column.ID.Str() + " = " + table.Comment + "." + column.ImageID.Str() + " AND " + column.DeletedAt.Str() + " IS NULL)").
 		Order(column.CreatedAt.Str()).
 		Order(column.ID.Str()).
 		Find(commentList).Error

@@ -34,7 +34,7 @@ func (r *LikeRepositoryImpl) Create(ctx context.Context, db *gorm.DB, like *enti
 
 func (r *LikeRepositoryImpl) FindByImageID(ctx context.Context, db *gorm.DB, likeList *entity.LikeList, imageID int64, cursorCreatedAt time.Time, cursorID int64, limit int) error {
 	query := db.WithContext(ctx).
-		Joins("JOIN " + table.Image + " ON " + table.Image + "." + column.ID.Str() + " = " + table.Like + "." + column.ImageID.Str() + " AND " + table.Image + "." + column.DeletedAt.Str() + " IS NULL").
+		Where("EXISTS (SELECT 1 FROM "+table.Image+" WHERE "+column.ID.Str()+" = ? AND "+column.DeletedAt.Str()+" IS NULL)", imageID).
 		Where(column.ImageID.Eq(imageID)).
 		Order(column.CreatedAt.Desc()).
 		Order(column.ID.Desc()).

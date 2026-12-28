@@ -11,6 +11,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func (r *ImageRepositoryImpl) Create(ctx context.Context, db *gorm.DB, image *entity.Image) error {
@@ -22,7 +23,7 @@ func (r *ImageRepositoryImpl) Create(ctx context.Context, db *gorm.DB, image *en
 }
 
 func (r *ImageRepositoryImpl) FindByID(ctx context.Context, db *gorm.DB, image *entity.Image, id int64) error {
-	err := db.WithContext(ctx).Where(column.ID.Eq(id)).Take(image).Error
+	err := db.WithContext(ctx).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where(column.ID.Eq(id)).Take(image).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			err = errkit.SetCode(err, http.StatusNotFound)
