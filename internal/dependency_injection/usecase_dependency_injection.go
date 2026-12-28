@@ -61,7 +61,7 @@ func SetupUsecases(
 	chatUsecase = chatusecase.NewChatUsecaseMwLogger(chatUsecase)
 
 	var storyUsecase storyusecase.StoryUsecase
-	storyUsecase = storyusecase.NewStoryUsecase(cfg, db, repositories.StoryRepository, repositories.StoryViewRepository, repositories.UserRepository, storages.StoryStorage)
+	storyUsecase = storyusecase.NewStoryUsecase(cfg, db, repositories.StoryRepository, repositories.StoryViewRepository, repositories.UserRepository, storages.StoryStorage, messagings.ImageProducer)
 	storyUsecase = storyusecase.NewStoryUsecaseMwLogger(storyUsecase)
 
 	var savedUsecase savedusecase.SavedUsecase

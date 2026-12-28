@@ -84,7 +84,15 @@ func (u *ImageUsecaseImpl) CleanupDeletedImageStorage(ctx context.Context, req d
 		Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSEndpoints(), req.URL),
 	}
 
-	_, err := u.ImageStorage.DeleteObject(ctx, s3DeleteReq)
+	// The reason retirement commits separately is because a failed consumer commit cannot restore deleted bytes.
+	retired, err := u.ImageRepository.RetireUnusedObject(ctx, u.DB, s3DeleteReq.Key)
+	if err != nil {
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).CleanupDeletedImageStorage")
+	}
+	if !retired {
+		return nil
+	}
+	_, err = u.ImageStorage.DeleteObject(ctx, s3DeleteReq)
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).CleanupDeletedImageStorage")
 	}

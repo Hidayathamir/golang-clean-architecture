@@ -14,6 +14,16 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+func (r *ImageRepositoryImpl) RetireUnusedObject(ctx context.Context, db *gorm.DB, key string) (bool, error) {
+	result := db.WithContext(ctx).Table(table.MediaObject).
+		Where(column.ObjectKey.Eq(key)).Where(column.LiveRefs.Eq(0)).
+		Update(column.Retired.Str(), true)
+	if result.Error != nil {
+		return false, errkit.AddFuncName(result.Error, "repository.(*ImageRepositoryImpl).RetireUnusedObject")
+	}
+	return result.RowsAffected == 1, nil
+}
+
 func (r *ImageRepositoryImpl) Create(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 	err := db.WithContext(ctx).Create(image).Error
 	if err != nil {

@@ -173,8 +173,9 @@ func TestImageUsecaseImpl_CleanupDeletedImageStorage_Success(t *testing.T) {
 	imageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:          cfg,
-		ImageStorage: imageStorage,
+		ImageRepository: &mock.ImageRepositoryMock{RetireUnusedObjectFunc: func(context.Context, *gorm.DB, string) (bool, error) { return true, nil }},
+		Cfg:             cfg,
+		ImageStorage:    imageStorage,
 	}
 
 	url := cfg.GetAWSBaseEndpoint() + "/" + bucketname.Image + "/user/123_file.jpg"
@@ -197,8 +198,9 @@ func TestImageUsecaseImpl_CleanupDeletedImageStorage_Fail_DeleteObject(t *testin
 	imageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		Cfg:          cfg,
-		ImageStorage: imageStorage,
+		ImageRepository: &mock.ImageRepositoryMock{RetireUnusedObjectFunc: func(context.Context, *gorm.DB, string) (bool, error) { return true, nil }},
+		Cfg:             cfg,
+		ImageStorage:    imageStorage,
 	}
 
 	imageStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {

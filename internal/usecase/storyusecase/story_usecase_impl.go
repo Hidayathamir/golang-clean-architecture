@@ -9,7 +9,6 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
-	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/bucketname"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -100,10 +99,7 @@ func (u *StoryUsecaseImpl) Delete(ctx context.Context, req dto.DeleteStoryReques
 			return errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Delete")
 		}
 
-		_, err = u.StoryStorage.DeleteObject(ctx, dto.S3DeleteObjectRequest{
-			Bucket: bucketname.Image,
-			Key:    s3key.KeyFromImageURL(u.Cfg.GetAWSEndpoints(), story.ImageURL),
-		})
+		err = u.ImageProducer.SendImageDeleted(ctx, tx, &dto.ImageDeletedEvent{ID: -story.ID, URL: story.ImageURL})
 		if err != nil {
 			return errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Delete")
 		}

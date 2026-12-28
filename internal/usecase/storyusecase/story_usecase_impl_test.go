@@ -12,7 +12,6 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/storyusecase"
-	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/pagination"
@@ -152,10 +151,12 @@ func TestStoryUsecaseImpl_Delete_Success(t *testing.T) {
 		return nil
 	}
 
-	var deletedKey string
-	storyStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
-		deletedKey = req.Key
-		return dto.S3DeleteObjectResponse{Deleted: true}, nil
+	producer := &mock.ImageProducerMock{}
+	u.ImageProducer = producer
+	producer.SendImageDeletedFunc = func(ctx context.Context, tx *gorm.DB, event *dto.ImageDeletedEvent) error {
+		require.NotSame(t, gormDB, tx)
+		require.Equal(t, imageURL, event.URL)
+		return nil
 	}
 
 	mockDB.ExpectBegin()
@@ -165,7 +166,8 @@ func TestStoryUsecaseImpl_Delete_Success(t *testing.T) {
 
 	require.Nil(t, err)
 	require.Equal(t, int64(5), deletedID)
-	require.Equal(t, s3key.KeyFromImageURL(cfg.GetAWSEndpoints(), imageURL), deletedKey)
+	require.Len(t, producer.SendImageDeletedCalls(), 1)
+	require.Empty(t, storyStorage.DeleteObjectCalls())
 }
 
 func TestStoryUsecaseImpl_Delete_Fail_ValidateStruct(t *testing.T) {
@@ -202,7 +204,7 @@ func TestStoryUsecaseImpl_Delete_Fail_NotOwner(t *testing.T) {
 	require.Empty(t, storyRepository.DeleteByIDCalls())
 }
 
-func TestStoryUsecaseImpl_Delete_Fail_DeleteObject(t *testing.T) {
+func TestStoryUsecaseImpl_Delete_Fail_EnqueueCleanup(t *testing.T) {
 	gormDB, mockDB := newFakeDB(t)
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyStorage := &mock.StoryStorageMock{}
@@ -223,9 +225,9 @@ func TestStoryUsecaseImpl_Delete_Fail_DeleteObject(t *testing.T) {
 	storyRepository.DeleteByIDFunc = func(ctx context.Context, db *gorm.DB, story *entity.Story) error {
 		return nil
 	}
-	storyStorage.DeleteObjectFunc = func(ctx context.Context, req dto.S3DeleteObjectRequest) (dto.S3DeleteObjectResponse, error) {
-		return dto.S3DeleteObjectResponse{}, errors.New("s3 delete failed")
-	}
+	u.ImageProducer = &mock.ImageProducerMock{SendImageDeletedFunc: func(context.Context, *gorm.DB, *dto.ImageDeletedEvent) error {
+		return errors.New("enqueue failed")
+	}}
 
 	mockDB.ExpectBegin()
 	mockDB.ExpectRollback()
@@ -233,6 +235,8 @@ func TestStoryUsecaseImpl_Delete_Fail_DeleteObject(t *testing.T) {
 	err := u.Delete(ctx, dto.DeleteStoryRequest{ID: 5})
 
 	require.NotNil(t, err)
+	require.Empty(t, storyStorage.DeleteObjectCalls())
+	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
 var errDB = errors.New("db failed")

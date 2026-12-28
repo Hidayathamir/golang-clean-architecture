@@ -49,6 +49,9 @@ var _ repository.ImageRepository = &ImageRepositoryMock{}
 //			IncrementLikeCountByIDFunc: func(ctx context.Context, db *gorm.DB, id int64, count int) error {
 //				panic("mock out the IncrementLikeCountByID method")
 //			},
+//			RetireUnusedObjectFunc: func(ctx context.Context, db *gorm.DB, key string) (bool, error) {
+//				panic("mock out the RetireUnusedObject method")
+//			},
 //			UpdateCaptionByIDFunc: func(ctx context.Context, db *gorm.DB, id int64, caption string) error {
 //				panic("mock out the UpdateCaptionByID method")
 //			},
@@ -85,6 +88,9 @@ type ImageRepositoryMock struct {
 
 	// IncrementLikeCountByIDFunc mocks the IncrementLikeCountByID method.
 	IncrementLikeCountByIDFunc func(ctx context.Context, db *gorm.DB, id int64, count int) error
+
+	// RetireUnusedObjectFunc mocks the RetireUnusedObject method.
+	RetireUnusedObjectFunc func(ctx context.Context, db *gorm.DB, key string) (bool, error)
 
 	// UpdateCaptionByIDFunc mocks the UpdateCaptionByID method.
 	UpdateCaptionByIDFunc func(ctx context.Context, db *gorm.DB, id int64, caption string) error
@@ -210,6 +216,15 @@ type ImageRepositoryMock struct {
 			// Count is the count argument value.
 			Count int
 		}
+		// RetireUnusedObject holds details about calls to the RetireUnusedObject method.
+		RetireUnusedObject []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Db is the db argument value.
+			Db *gorm.DB
+			// Key is the key argument value.
+			Key string
+		}
 		// UpdateCaptionByID holds details about calls to the UpdateCaptionByID method.
 		UpdateCaptionByID []struct {
 			// Ctx is the ctx argument value.
@@ -231,6 +246,7 @@ type ImageRepositoryMock struct {
 	lockFindFeedByFollowerID                 sync.RWMutex
 	lockIncrementCommentCountByID            sync.RWMutex
 	lockIncrementLikeCountByID               sync.RWMutex
+	lockRetireUnusedObject                   sync.RWMutex
 	lockUpdateCaptionByID                    sync.RWMutex
 }
 
@@ -667,6 +683,46 @@ func (mock *ImageRepositoryMock) IncrementLikeCountByIDCalls() []struct {
 	mock.lockIncrementLikeCountByID.RLock()
 	calls = mock.calls.IncrementLikeCountByID
 	mock.lockIncrementLikeCountByID.RUnlock()
+	return calls
+}
+
+// RetireUnusedObject calls RetireUnusedObjectFunc.
+func (mock *ImageRepositoryMock) RetireUnusedObject(ctx context.Context, db *gorm.DB, key string) (bool, error) {
+	if mock.RetireUnusedObjectFunc == nil {
+		panic("ImageRepositoryMock.RetireUnusedObjectFunc: method is nil but ImageRepository.RetireUnusedObject was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Db  *gorm.DB
+		Key string
+	}{
+		Ctx: ctx,
+		Db:  db,
+		Key: key,
+	}
+	mock.lockRetireUnusedObject.Lock()
+	mock.calls.RetireUnusedObject = append(mock.calls.RetireUnusedObject, callInfo)
+	mock.lockRetireUnusedObject.Unlock()
+	return mock.RetireUnusedObjectFunc(ctx, db, key)
+}
+
+// RetireUnusedObjectCalls gets all the calls that were made to RetireUnusedObject.
+// Check the length with:
+//
+//	len(mockedImageRepository.RetireUnusedObjectCalls())
+func (mock *ImageRepositoryMock) RetireUnusedObjectCalls() []struct {
+	Ctx context.Context
+	Db  *gorm.DB
+	Key string
+} {
+	var calls []struct {
+		Ctx context.Context
+		Db  *gorm.DB
+		Key string
+	}
+	mock.lockRetireUnusedObject.RLock()
+	calls = mock.calls.RetireUnusedObject
+	mock.lockRetireUnusedObject.RUnlock()
 	return calls
 }
 

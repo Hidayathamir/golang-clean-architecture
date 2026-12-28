@@ -24,6 +24,17 @@ func NewImageRepositoryMwLogger(next ImageRepository) *ImageRepositoryMwLogger {
 	}
 }
 
+func (r *ImageRepositoryMwLogger) RetireUnusedObject(ctx context.Context, db *gorm.DB, key string) (bool, error) {
+	ctx, span := telemetry.Start(ctx)
+	defer span.End()
+	retired, err := retrykit.DBRetryWithData(ctx, func() (bool, error) {
+		return r.Next.RetireUnusedObject(ctx, db, key)
+	})
+	telemetry.RecordError(span, err)
+	logkit.LogMw(ctx, logrus.Fields{}, err)
+	return retired, err
+}
+
 func (r *ImageRepositoryMwLogger) Create(ctx context.Context, db *gorm.DB, image *entity.Image) error {
 	ctx, span := telemetry.Start(ctx)
 	defer span.End()
