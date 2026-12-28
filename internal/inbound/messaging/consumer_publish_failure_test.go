@@ -9,6 +9,8 @@ import (
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/inbound/messaging"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/idempotencyusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/consumergroup"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/topic"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"github.com/stretchr/testify/assert"
@@ -333,6 +335,74 @@ func TestMixedBatchFailureSeparatesInvalidRecords(t *testing.T) {
 	require.NoError(t, handler(context.Background(), []*kgo.Record{valid, invalid}))
 	assert.Equal(t, topic.UserFollowed.Retry(), valid.Topic)
 	assert.Equal(t, topic.UserFollowed.DLQ(), invalid.Topic)
+}
+
+func TestCommentRetryReplay(t *testing.T) {
+	groups := []string{consumergroup.ImageCommentedNotifyOwner, consumergroup.ImageCommentedBatchCount}
+	for _, failing := range groups {
+		t.Run(failing, func(t *testing.T) {
+			producer := &fakeProducer{}
+			effects := map[string]int{}
+			attempts := map[string]int{}
+			retries := map[string]int{}
+			handlers := map[string]messaging.ConsumerHandlerSingle{}
+			primary := map[string]messaging.ConsumerHandlerSingle{}
+			for _, group := range groups {
+				store := transactionalFake(t, map[string]bool{})
+				apply := func() error {
+					attempts[group]++
+					if group == failing && attempts[group] == 1 {
+						return errHandler
+					}
+					effects[group]++
+					return nil
+				}
+				single := store.RunDedupeTxFunc
+				store.RunDedupeTxFunc = func(ctx context.Context, meta idempotencyusecase.Meta, fn func(context.Context) error) (bool, error) {
+					assert.Equal(t, group, meta.ConsumerGroup)
+					return single(ctx, meta, fn)
+				}
+				handler := messaging.IdempotencyHandlerSingle(store, group, func(context.Context, *kgo.Record) error { return apply() })
+				handlers[group] = messaging.IdempotencyHandlerSingle(store, group+".retry", func(context.Context, *kgo.Record) error { return apply() })
+				batch := messaging.IdempotencyHandlerBatch(store, group, func(context.Context, []*kgo.Record) error { return apply() })
+				if group == consumergroup.ImageCommentedBatchCount {
+					handler = func(ctx context.Context, r *kgo.Record) error { return batch(ctx, []*kgo.Record{r}) }
+				}
+				primary[group] = handler
+				record := recordWithKey("comment-1")
+				record.Topic = topic.ImageCommented.Primary
+				record.Value = []byte(`{"image_id":42,"user_id":7,"count":1}`)
+				source := &fakeConsumerClient{script: []kgo.Fetches{fetchesFor(record)}}
+				runConsumer(t, func(ctx context.Context) {
+					if group == consumergroup.ImageCommentedBatchCount {
+						messaging.ConsumeEventBatchWithClient(ctx, producer, source, group, topic.ImageCommented, batch)
+						return
+					}
+					messaging.ConsumeEventSingleWithClient(ctx, producer, source, group, topic.ImageCommented, handler)
+				}, func() bool { return source.commitCount() == 1 })
+			}
+			require.Equal(t, []string{topic.ImageCommented.Retry()}, producer.topics())
+			for range 2 {
+				for _, group := range groups {
+					retry := &fakeConsumerClient{script: []kgo.Fetches{fetchesFor(producer.records[0])}}
+					runConsumer(t, func(ctx context.Context) {
+						messaging.ConsumeEventRetryWithClient(ctx, producer, retry, group+".retry", topic.ImageCommented, func(ctx context.Context, record *kgo.Record) error {
+							retries[group]++
+							return handlers[group](ctx, record)
+						}, 3)
+					}, func() bool { return retry.commitCount() == 1 })
+				}
+			}
+			for _, group := range groups {
+				record := recordWithKey("comment-1")
+				record.Topic = topic.ImageCommented.Primary
+				require.NoError(t, primary[group](context.Background(), record))
+				require.Equal(t, 1, effects[group])
+			}
+			require.Equal(t, map[string]int{failing: 2}, retries)
+			require.Equal(t, 1, producer.count())
+		})
+	}
 }
 
 func TestRetryOnlyReachesOriginalGroup(t *testing.T) {
