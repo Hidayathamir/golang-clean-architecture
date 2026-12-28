@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Hidayathamir/golang-clean-architecture/internal/converter"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/inbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/topic"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -202,6 +203,46 @@ func TestConsumeEventSingle_DLQPublishFailure_DoesNotCommitAndRewinds(t *testing
 	calls := client.setOffsetCalls()
 	require.Len(t, calls, 1)
 	assert.Equal(t, kgo.EpochOffset{Epoch: 3, Offset: 7}, calls[0][topic.UserFollowed.Primary][2])
+}
+
+func TestMixedBatchQuarantineControlsCommit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"published", nil},
+		{"unavailable", errPublish},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			producer := &fakeProducer{err: tc.err}
+			valid := makeRecord(topic.ImageLiked.Primary, 0, 10)
+			valid.Value = []byte(`{"image_id":42,"user_id":7,"count":1}`)
+			invalid := makeRecord(topic.ImageLiked.Primary, 0, 11)
+			invalid.Value = []byte(`{"image_id":`)
+			client := &fakeConsumerClient{script: []kgo.Fetches{fetchesFor(valid, invalid)}}
+			var processed []*kgo.Record
+			handler := messaging.QuarantineInvalidBatch(producer, topic.ImageLiked, "likes", converter.ValidateImageLikedEventRecord, func(_ context.Context, records []*kgo.Record) error {
+				processed = append(processed, records...)
+				return nil
+			})
+			runConsumer(t, func(ctx context.Context) {
+				messaging.ConsumeEventBatchWithClient(ctx, producer, client, "likes", topic.ImageLiked, handler)
+			}, func() bool { return client.commitCount() > 0 || len(client.setOffsetCalls()) > 0 })
+			require.Equal(t, []*kgo.Record{valid}, processed)
+			require.Equal(t, []string{topic.ImageLiked.DLQ()}, producer.topics())
+			require.Same(t, invalid, producer.records[0])
+			require.Equal(t, `{"image_id":`, string(invalid.Value))
+			if tc.err == nil {
+				require.Equal(t, 1, client.commitCount())
+				require.Empty(t, client.setOffsetCalls())
+				return
+			}
+			require.Zero(t, client.commitCount())
+			offsets := client.setOffsetCalls()
+			require.Len(t, offsets, 1)
+			require.Equal(t, int64(10), offsets[0][topic.ImageLiked.Primary][0].Offset)
+		})
+	}
 }
 
 func TestMixedBatchFailureSeparatesInvalidRecords(t *testing.T) {
