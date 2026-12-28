@@ -28,7 +28,7 @@ func TestMediaCleanupPostgres(t *testing.T) {
 	cfg, db := testkit.DisposableSchema(t)
 	cfg.Set(config.KafkaProducerEnabled, true)
 	validatorkit.SetupValidator(cfg)
-	for _, table := range []string{"images", "stories", "outboxes"} {
+	for _, table := range []string{"images", "stories", "outboxes", "users"} {
 		require.NoError(t, db.Exec("CREATE TABLE "+table+" (LIKE public."+table+" INCLUDING DEFAULTS)").Error)
 	}
 	const key = "users/7/picture.png"
@@ -77,6 +77,12 @@ func TestMediaCleanupPostgres(t *testing.T) {
 	cleanup()
 	require.Empty(t, storage.DeleteObjectCalls())
 	require.NoError(t, db.Delete(&replacement).Error)
+	owner := entity.User{ID: 7, Username: "owner", AvatarURL: "https://web/image/image/" + key}
+	require.NoError(t, db.Create(&owner).Error)
+	require.NoError(t, db.Create(&entity.User{ID: 8, Username: "other", AvatarURL: owner.AvatarURL}).Error)
+	cleanup()
+	require.Empty(t, storage.DeleteObjectCalls(), "the owner still uses the picture as avatar")
+	require.NoError(t, db.Model(&owner).Update("avatar_url", "").Error)
 	cleanup()
 	require.Len(t, storage.DeleteObjectCalls(), 1)
 	for _, err := range []error{

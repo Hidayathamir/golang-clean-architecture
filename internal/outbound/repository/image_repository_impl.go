@@ -8,6 +8,7 @@ import (
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/column"
+	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/s3key"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/table"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
 	"gorm.io/gorm"
@@ -15,8 +16,14 @@ import (
 )
 
 func (r *ImageRepositoryImpl) RetireUnusedObject(ctx context.Context, db *gorm.DB, key string) (bool, error) {
+	// The reason the owner's avatar is checked is because a user can keep a picture as avatar after deleting its post.
+	avatar := db.WithContext(ctx).Table(table.User).Select("1").
+		Where(column.ID.Eq(s3key.OwnerID(key))).
+		Where(column.DeletedAt.IsNull()).
+		Where("media_object_key("+column.AvatarURL.Str()+") = ?", key)
 	result := db.WithContext(ctx).Table(table.MediaObject).
 		Where(column.ObjectKey.Eq(key)).Where(column.LiveRefs.Eq(0)).
+		Where("NOT EXISTS (?)", avatar).
 		Update(column.Retired.Str(), true)
 	if result.Error != nil {
 		return false, errkit.AddFuncName(result.Error, "repository.(*ImageRepositoryImpl).RetireUnusedObject")

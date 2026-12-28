@@ -123,6 +123,19 @@ func stripBucketAfterAuthority(raw string) string {
 	return ""
 }
 
+// OwnerID returns the user that owns an upload key, or 0 for any other key.
+func OwnerID(key string) int64 {
+	segments := strings.Split(key, "/")
+	if len(segments) != 3 {
+		return 0
+	}
+	userID, err := strconv.ParseInt(segments[1], 10, 64)
+	if err != nil || !OwnedBy(key, userID) {
+		return 0
+	}
+	return userID
+}
+
 func OwnedBy(key string, userID int64) bool {
 	segments := strings.Split(key, "/")
 	if userID <= 0 || len(segments) != 3 || segments[0] != "users" || segments[1] != strconv.FormatInt(userID, 10) {
