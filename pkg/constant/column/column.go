@@ -84,6 +84,7 @@ const (
 	CommentCount           Column = "comment_count"
 	Username               Column = "username"
 	Password               Column = "password"
+	TokenVersion           Column = "token_version"
 	Name                   Column = "name"
 	FollowerCount          Column = "follower_count"
 	FollowingCount         Column = "following_count"
