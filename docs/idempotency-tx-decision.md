@@ -35,7 +35,6 @@ Routes: `internal/inbound/messaging/route/route_messaging.go` (primary +
 | `ImageConsumer.NotifyFollowerOnUpload` (+Retry) | `imageusecase.NotifyFollowerOnUpload` → `NotifUsecase.Notify` × followers | N × `Notification.Create` (per-follower errors currently swallowed) |
 | `ImageConsumer.NotifyUserImageLiked` (+Retry) | `imageusecase.NotifyUserImageLiked` → `notifusecase.Notify` | `Notification.Create` |
 | `ImageConsumer.NotifyUserImageCommented` (+Retry) | `imageusecase.NotifyUserImageCommented` → `notifusecase.Notify` | `Notification.Create` |
-| `NotifConsumer.Notify` (+Retry) | `notifusecase.Notify/createAndPush` | `Notification.Create` |
 | `ImageConsumer.SyncMentions` (+Retry) | `imageusecase.SyncMentions` → `notifusecase.SyncMentions` | `DeleteMentionsExceptUsers`, `CreateMentionIfAbsent` |
 | `UserConsumer.BatchUpdateUserFollowStats` (batch) | `userusecase.BatchUpdateUserFollowStats/reconcileFollowStats` | `UserStatRepository.Increment*ByID` (delta-recomputed: convergent) |
 | `UserConsumer.UpdateUserFollowStats` (retry-single) | delegates to batch above with 1 record | same |
