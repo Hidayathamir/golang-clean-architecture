@@ -35,7 +35,7 @@ func TestDelayedUserWritesPostgres(t *testing.T) {
 		created_at timestamptz, updated_at timestamptz, deleted_at timestamptz)`).Error)
 	ctx := context.Background()
 	repo := repository.NewUserRepository(cfg)
-	current := userusecase.UserUsecaseImpl{Config: cfg, DB: db, UserRepository: repo,
+	current := userusecase.UserUsecaseImpl{Config: cfg, DB: db, UserRepository: repo, MediaUsecase: testkit.MediaSigner(),
 		UserCache: &mock.UserCacheMock{DeleteFunc: func(context.Context, int64) error { return nil }}}
 	hash, err := bcrypt.GenerateFromPassword([]byte("old-password"), bcrypt.DefaultCost)
 	require.NoError(t, err)

@@ -56,7 +56,7 @@ func TestVerificationRecoveryPostgres(t *testing.T) {
 	require.NoError(t, db.Exec("CREATE TABLE users (LIKE public.users INCLUDING DEFAULTS)").Error)
 	repo := repository.NewUserRepositoryMwLogger(repository.NewUserRepository(cfg))
 	service := userusecase.NewUserUsecaseMwLogger(&userusecase.UserUsecaseImpl{
-		Config: cfg, DB: db, UserRepository: repo,
+		Config: cfg, DB: db, UserRepository: repo, MediaUsecase: testkit.MediaSigner(),
 		UserCache:     &mock.UserCacheMock{DeleteFunc: func(context.Context, int64) error { return nil }},
 		EmailProducer: messaging.NewEmailProducer(cfg, repository.NewOutboxRepository(cfg)),
 	})
