@@ -164,8 +164,8 @@ func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, imageList *
 		},
 		"sort": []any{
 			map[string]any{"_score": map[string]any{"order": "desc"}},
-			map[string]any{"created_at": map[string]any{"order": "desc"}},
-			map[string]any{"id": map[string]any{"order": "desc"}},
+			map[string]any{"created_at": map[string]any{"order": "desc", "unmapped_type": "date"}},
+			map[string]any{"id": map[string]any{"order": "desc", "unmapped_type": "long"}},
 		},
 	}
 
@@ -174,8 +174,8 @@ func (i *ImageSearchImpl) SearchImagesByCaption(ctx context.Context, imageList *
 
 func newestFirstSortClause() []any {
 	return []any{
-		map[string]any{"created_at": map[string]any{"order": "desc"}},
-		map[string]any{"id": map[string]any{"order": "desc"}},
+		map[string]any{"created_at": map[string]any{"order": "desc", "unmapped_type": "date"}},
+		map[string]any{"id": map[string]any{"order": "desc", "unmapped_type": "long"}},
 	}
 }
 
@@ -207,6 +207,8 @@ func (i *ImageSearchImpl) search(ctx context.Context, body map[string]any, image
 	res, err := i.client.Search(
 		i.client.Search.WithContext(ctx),
 		i.client.Search.WithIndex(indexname.Images),
+		// The reason a missing index is ignored is because a fresh environment has none until the first image is synced.
+		i.client.Search.WithIgnoreUnavailable(true),
 		i.client.Search.WithBody(bytes.NewReader(bodyByte)),
 	)
 	if err != nil {

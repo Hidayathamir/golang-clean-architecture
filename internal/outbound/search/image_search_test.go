@@ -103,6 +103,17 @@ func TestImageSearchElasticsearch(t *testing.T) {
 		return body.String()
 	}
 
+	res, err := client.Indices.Delete([]string{indexname.Images}, client.Indices.Delete.WithIgnoreUnavailable(true))
+	require.NoError(t, err)
+	require.False(t, res.IsError(), res.String())
+	require.NoError(t, res.Body.Close())
+	empty := entity.ImageList{}
+	require.NoError(t, images.SearchImages(ctx, &empty, time.Time{}, 0, 10), "missing index")
+	require.NoError(t, images.DeleteImage(ctx, 75, version))
+	require.NoError(t, images.SearchImages(ctx, &empty, time.Now(), 9, 10), "index without mappings")
+	require.NoError(t, images.SearchImagesByCaption(ctx, &empty, "zebra", time.Time{}, 0, 10))
+	require.Empty(t, empty)
+
 	for range 2 {
 		res, err := client.Index(indexname.Images, bytes.NewReader([]byte(`{"id":76,"caption":"legacy","created_at":"2026-01-01T00:00:00Z"}`)))
 		require.NoError(t, err)

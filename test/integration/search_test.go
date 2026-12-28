@@ -2,7 +2,10 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -174,4 +177,33 @@ func TestSearchFollowsEditsElasticsearch(t *testing.T) {
 	var queued int64
 	require.NoError(t, f.images.DB.Model(&entity.Outbox{}).Where("topic = ?", topic.ImageUpdated.Primary).Count(&queued).Error)
 	require.Equal(t, int64(2), queued)
+}
+
+func TestSearchResyncMigrationPostgres(t *testing.T) {
+	_, u := imageFixture(t)
+	created := time.Now().Add(-time.Hour)
+	deleted := gorm.DeletedAt{Time: created, Valid: true}
+	for _, image := range []entity.Image{
+		{ID: 10, URL: "a", CreatedAt: created, UpdatedAt: created},
+		{ID: 11, URL: "b", CreatedAt: created, UpdatedAt: created.Add(time.Minute)},
+		{ID: 12, URL: "c", CreatedAt: created, UpdatedAt: created, DeletedAt: deleted},
+	} {
+		require.NoError(t, u.DB.Create(&image).Error)
+	}
+	migration, err := os.ReadFile("../../db/migrations/20261228230000_resync_changed_images_to_search.sql")
+	require.NoError(t, err)
+	up, _, ok := strings.Cut(string(migration), "-- +migrate Down")
+	require.True(t, ok)
+	require.NoError(t, u.DB.Exec(up).Error)
+
+	var rows []entity.Outbox
+	require.NoError(t, u.DB.Where("key IN ?", []string{"10", "11", "12"}).Order("key").Find(&rows).Error)
+	require.Len(t, rows, 2)
+	for i, id := range []int64{11, 12} {
+		var event dto.ImageUpdatedEvent
+		require.NoError(t, json.Unmarshal(rows[i].Payload, &event))
+		require.Equal(t, id, event.ID)
+		require.Equal(t, topic.ImageUpdated.Primary, rows[i].Topic)
+		require.Equal(t, entity.OutboxStatusPending, rows[i].Status)
+	}
 }
