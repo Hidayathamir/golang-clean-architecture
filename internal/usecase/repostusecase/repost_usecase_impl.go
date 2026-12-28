@@ -52,6 +52,11 @@ func (u *RepostUsecaseImpl) List(ctx context.Context, req dto.RepostsRequest) (d
 	res := dto.ImageResponseList{}
 	converter.EntityImageActivityListToDtoImageResponseList(activityList, usersByID, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.RepostsResponse{}, errkit.AddFuncName(err, "repostusecase.(*RepostUsecaseImpl).List")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(activityList) > 0 {

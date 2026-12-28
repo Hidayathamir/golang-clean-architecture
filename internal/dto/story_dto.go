@@ -20,6 +20,15 @@ type StoryResponse struct {
 
 type StoryResponseList []StoryResponse
 
+// URLs returns a pointer to the media URL of each story.
+func (l StoryResponseList) URLs() []*string {
+	urls := make([]*string, len(l))
+	for i := range l {
+		urls[i] = &l[i].ImageURL
+	}
+	return urls
+}
+
 // MarkStorySeenRequest is the input for POST /api/stories/:id/_seen. The caller
 // comes from the auth context.
 type MarkStorySeenRequest struct {

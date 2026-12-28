@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"testing"
 
@@ -109,6 +110,28 @@ func TestUploadImage(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, "My Caption", image.Caption)
 	require.Equal(t, presigned.URL, image.URL)
+
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/api/images/%d", baseURL, imageID), nil)
+	require.Nil(t, err)
+	req.Header.Set("Authorization", bearerToken(token))
+	res, err := http.DefaultClient.Do(req)
+	require.Nil(t, err)
+	defer requireNil(t, res.Body.Close)
+	respBody := &response.WebResponse[dto.ImageResponse]{}
+	require.Nil(t, json.NewDecoder(res.Body).Decode(respBody))
+
+	for url, want := range map[string]int{respBody.Data.URL: http.StatusOK, presigned.URL: http.StatusForbidden} {
+		read, err := http.Get(url)
+		require.Nil(t, err)
+		data, err := io.ReadAll(read.Body)
+		require.Nil(t, err)
+		require.Nil(t, read.Body.Close())
+		require.Equal(t, want, read.StatusCode)
+		if want == http.StatusOK {
+			require.Equal(t, "image/jpeg", read.Header.Get("Content-Type"))
+			require.Equal(t, testkit.SampleJPEG(), data)
+		}
+	}
 }
 
 func TestLikeImage(t *testing.T) {

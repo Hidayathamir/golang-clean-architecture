@@ -205,6 +205,15 @@ type FeedRequest struct {
 
 type ImageResponseList []ImageResponse
 
+// URLs returns a pointer to the media URL of each image.
+func (l ImageResponseList) URLs() []*string {
+	urls := make([]*string, len(l))
+	for i := range l {
+		urls[i] = &l[i].URL
+	}
+	return urls
+}
+
 // FeedResponse is the feed page: images from followed users, newest first.
 type FeedResponse = CursorPage[ImageResponseList]
 

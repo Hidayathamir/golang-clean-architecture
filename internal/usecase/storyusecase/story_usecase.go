@@ -8,6 +8,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/messaging"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/storage"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"gorm.io/gorm"
 )
 
@@ -34,6 +35,8 @@ type StoryUsecaseImpl struct {
 
 	StoryStorage  storage.StoryStorage
 	ImageProducer messaging.ImageProducer
+
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewStoryUsecase(
@@ -46,6 +49,7 @@ func NewStoryUsecase(
 
 	StoryStorage storage.StoryStorage,
 	ImageProducer messaging.ImageProducer,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *StoryUsecaseImpl {
 	return &StoryUsecaseImpl{
 		Cfg: Config,
@@ -57,5 +61,7 @@ func NewStoryUsecase(
 
 		StoryStorage:  StoryStorage,
 		ImageProducer: ImageProducer,
+
+		MediaUsecase: MediaUsecase,
 	}
 }

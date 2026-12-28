@@ -65,6 +65,30 @@ func (c *s3Engine) PresignUploadImage(ctx context.Context, req dto.S3PresignUplo
 	return dto.S3PresignUploadResponse{UploadURL: uploadURL, Key: req.Key}, nil
 }
 
+func (c *s3Engine) PresignRead(ctx context.Context, req dto.S3PresignReadRequest) (dto.S3PresignReadResponse, error) {
+	presigner := s3.NewPresignClient(c.AWSS3Client)
+	external := c.Cfg.GetAWSExternalEndpoint()
+
+	res := dto.S3PresignReadResponse{URLs: make([]string, 0, len(req.Keys))}
+	for _, key := range req.Keys {
+		presigned, err := presigner.PresignGetObject(ctx, &s3.GetObjectInput{
+			Bucket: &bucketname.Image,
+			Key:    &key,
+		}, s3.WithPresignExpires(req.ExpiresIn))
+		if err != nil {
+			return dto.S3PresignReadResponse{}, errkit.AddFuncName(err, "storage.(*s3Engine).PresignRead")
+		}
+
+		readURL := presigned.URL
+		if external != "" {
+			readURL = s3key.RewritePresignURL(readURL, c.Cfg.GetAWSBaseEndpoint(), external)
+		}
+		res.URLs = append(res.URLs, readURL)
+	}
+
+	return res, nil
+}
+
 func (c *s3Engine) ObjectExists(ctx context.Context, req dto.S3ObjectExistsRequest) (dto.S3ObjectExistsResponse, error) {
 	out, err := c.AWSS3Client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: &bucketname.Image,

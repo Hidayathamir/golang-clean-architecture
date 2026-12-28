@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/savedusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -22,6 +23,7 @@ func TestSavedUsecaseImpl_List_Success(t *testing.T) {
 	SavedRepository := &mock.SavedRepositoryMock{}
 
 	u := &savedusecase.SavedUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		SavedRepository: SavedRepository,
 	}
 
@@ -56,6 +58,7 @@ func TestSavedUsecaseImpl_List_Success_LastPage(t *testing.T) {
 	SavedRepository := &mock.SavedRepositoryMock{}
 
 	u := &savedusecase.SavedUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		SavedRepository: SavedRepository,
 	}
 
@@ -79,6 +82,7 @@ func TestSavedUsecaseImpl_List_Success_Empty(t *testing.T) {
 	SavedRepository := &mock.SavedRepositoryMock{}
 
 	u := &savedusecase.SavedUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		SavedRepository: SavedRepository,
 	}
 

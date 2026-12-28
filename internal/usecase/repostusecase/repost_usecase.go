@@ -6,6 +6,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/config"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"gorm.io/gorm"
 )
 
@@ -26,6 +27,8 @@ type RepostUsecaseImpl struct {
 	RepostRepository repository.RepostRepository
 	ImageRepository  repository.ImageRepository
 	UserRepository   repository.UserRepository
+
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewRepostUsecase(
@@ -35,6 +38,7 @@ func NewRepostUsecase(
 	RepostRepository repository.RepostRepository,
 	ImageRepository repository.ImageRepository,
 	UserRepository repository.UserRepository,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *RepostUsecaseImpl {
 	return &RepostUsecaseImpl{
 		Cfg: Config,
@@ -43,5 +47,7 @@ func NewRepostUsecase(
 		RepostRepository: RepostRepository,
 		ImageRepository:  ImageRepository,
 		UserRepository:   UserRepository,
+
+		MediaUsecase: MediaUsecase,
 	}
 }

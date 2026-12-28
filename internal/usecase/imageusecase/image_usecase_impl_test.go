@@ -14,6 +14,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/bucketname"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
@@ -1082,8 +1083,9 @@ func TestImageUsecaseImpl_Explore_Success_FirstPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		MediaUsecase: testkit.MediaSigner(),
+		DB:           gormDB,
+		ImageSearch:  imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1110,8 +1112,9 @@ func TestImageUsecaseImpl_Explore_Success_NextPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		MediaUsecase: testkit.MediaSigner(),
+		DB:           gormDB,
+		ImageSearch:  imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1176,8 +1179,9 @@ func TestImageUsecaseImpl_Explore_SkipsSoftDeletedDocuments(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		MediaUsecase: testkit.MediaSigner(),
+		DB:           gormDB,
+		ImageSearch:  imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1201,6 +1205,7 @@ func TestImageUsecaseImpl_GetFeed_Success_FirstPage(t *testing.T) {
 	repostRepository := &mock.RepostRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 	}
@@ -1232,6 +1237,7 @@ func TestImageUsecaseImpl_GetFeed_Success_NextPage(t *testing.T) {
 	repostRepository := &mock.RepostRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 	}
@@ -1271,6 +1277,7 @@ func TestImageUsecaseImpl_GetFeed_Success_IncludesRepostedBy(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 		UserRepository:   userRepository,
@@ -1341,6 +1348,7 @@ func TestImageUsecaseImpl_GetImage_Success(t *testing.T) {
 	ImageTagRepository := &mock.ImageTagRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		ImageRepository:    ImageRepository,
 		ImageTagRepository: ImageTagRepository,
@@ -1365,7 +1373,7 @@ func TestImageUsecaseImpl_GetImage_Success(t *testing.T) {
 	expected := dto.ImageResponse{
 		ID:          100,
 		UserID:      1,
-		URL:         "url",
+		URL:         "url?signed",
 		TaggedUsers: dto.TaggedUserResponseList{},
 		CreatedAt:   time.Time{},
 		UpdatedAt:   time.Time{},
@@ -1622,6 +1630,7 @@ func TestImageUsecaseImpl_GetUserImages_Success_FirstPage(t *testing.T) {
 	repostRepository := &mock.RepostRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 	}
@@ -1652,6 +1661,7 @@ func TestImageUsecaseImpl_GetUserImages_Success_NextPage(t *testing.T) {
 	repostRepository := &mock.RepostRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 	}
@@ -1689,6 +1699,7 @@ func TestImageUsecaseImpl_GetUserImages_Success_IncludesRepostedBy(t *testing.T)
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 		UserRepository:   userRepository,
@@ -1752,6 +1763,7 @@ func TestImageUsecaseImpl_GetImage_ReturnsTaggedUsers(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		ImageRepository:    imageRepository,
 		ImageTagRepository: imageTagRepository,
@@ -1798,6 +1810,7 @@ func TestImageUsecaseImpl_GetTaggedImages_Success(t *testing.T) {
 	imageTagRepository := &mock.ImageTagRepositoryMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		DB:                 gormDB,
 		UserRepository:     userRepository,
 		ImageTagRepository: imageTagRepository,
@@ -1932,6 +1945,7 @@ func TestImageUsecaseImpl_ConfirmUpload_StoresAndNotifiesTags(t *testing.T) {
 	notifUsecase := &mock.NotifUsecaseMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:       testkit.MediaSigner(),
 		Cfg:                cfg,
 		DB:                 gormDB,
 		ImageRepository:    imageRepository,
@@ -2141,8 +2155,9 @@ func TestImageUsecaseImpl_SearchImages_Success_FirstPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		MediaUsecase: testkit.MediaSigner(),
+		DB:           gormDB,
+		ImageSearch:  imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -2170,8 +2185,9 @@ func TestImageUsecaseImpl_SearchImages_Success_NextPage(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		MediaUsecase: testkit.MediaSigner(),
+		DB:           gormDB,
+		ImageSearch:  imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -2236,8 +2252,9 @@ func TestImageUsecaseImpl_SearchImages_SkipsSoftDeletedDocuments(t *testing.T) {
 	imageSearch := &mock.ImageSearchMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
-		DB:          gormDB,
-		ImageSearch: imageSearch,
+		MediaUsecase: testkit.MediaSigner(),
+		DB:           gormDB,
+		ImageSearch:  imageSearch,
 	}
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -2890,6 +2907,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		Cfg:             cfg,
 		DB:              gormDB,
 		ImageRepository: ImageRepository,
@@ -2935,7 +2953,7 @@ func TestImageUsecaseImpl_ConfirmUpload_Success(t *testing.T) {
 		ID:        100,
 		UserID:    1,
 		Caption:   "my caption",
-		URL:       cfg.GetAWSBaseEndpoint() + "/image/" + req.Key,
+		URL:       cfg.GetAWSBaseEndpoint() + "/image/" + req.Key + "?signed",
 		CreatedAt: time.Time{},
 		UpdatedAt: time.Time{},
 	}
@@ -3186,6 +3204,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 	ImageStorage := &mock.ImageStorageMock{}
 
 	u := &imageusecase.ImageUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		Cfg:             cfg,
 		DB:              gormDB,
 		ImageRepository: ImageRepository,
@@ -3229,7 +3248,7 @@ func TestImageUsecaseImpl_ConfirmUpload_ReturnsExistingImageOnDuplicateKey(t *te
 
 	require.NoError(t, err)
 	require.Equal(t, int64(100), res.ID)
-	require.Equal(t, url, res.URL)
+	require.Equal(t, url+"?signed", res.URL)
 }
 
 func TestImageUsecaseImpl_ConfirmUpload_RejectsOverlongCaption(t *testing.T) {

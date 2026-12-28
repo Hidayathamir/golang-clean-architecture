@@ -457,6 +457,11 @@ func (u *ImageUsecaseImpl) Explore(ctx context.Context, req dto.ExploreRequest) 
 	res := dto.ImageResponseList{}
 	converter.EntityImageListToDtoImageResponseList(imageList, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.ExploreResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).Explore")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(imageList) > 0 {
@@ -648,6 +653,11 @@ func (u *ImageUsecaseImpl) GetFeed(ctx context.Context, req dto.FeedRequest) (dt
 	res := dto.ImageResponseList{}
 	converter.EntityImageActivityListToDtoImageResponseList(activityList, usersByID, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.FeedResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetFeed")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(activityList) > 0 {
@@ -674,6 +684,11 @@ func (u *ImageUsecaseImpl) GetImage(ctx context.Context, req dto.GetImageRequest
 
 	res := dto.ImageResponse{}
 	converter.EntityImageToDtoImageResponse(image, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, []*string{&res.URL})
+	if err != nil {
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetImage")
+	}
 
 	res.TaggedUsers, err = u.findTaggedUsers(ctx, image.ID)
 	if err != nil {
@@ -767,6 +782,11 @@ func (u *ImageUsecaseImpl) GetUserImages(ctx context.Context, req dto.UserImages
 
 	res := dto.ImageResponseList{}
 	converter.EntityImageActivityListToDtoImageResponseList(activityList, usersByID, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.UserImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetUserImages")
+	}
 
 	var lastCreatedAt time.Time
 	var lastID int64
@@ -938,6 +958,11 @@ func (u *ImageUsecaseImpl) GetTaggedImages(ctx context.Context, req dto.TaggedIm
 
 	res := dto.ImageResponseList{}
 	converter.EntityImageListToDtoImageResponseList(imageList, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.TaggedImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).GetTaggedImages")
+	}
 
 	var lastCreatedAt time.Time
 	var lastID int64
@@ -1167,6 +1192,11 @@ func (u *ImageUsecaseImpl) SearchImages(ctx context.Context, req dto.SearchImage
 
 	res := dto.ImageResponseList{}
 	converter.EntityImageListToDtoImageResponseList(imageList, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.SearchImagesResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).SearchImages")
+	}
 
 	var lastCreatedAt time.Time
 	var lastID int64
@@ -1577,6 +1607,11 @@ func (u *ImageUsecaseImpl) ConfirmUpload(ctx context.Context, req dto.ConfirmUpl
 	res := dto.ImageResponse{}
 	converter.EntityImageToDtoImageResponse(image, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, []*string{&res.URL})
+	if err != nil {
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).ConfirmUpload")
+	}
+
 	return res, nil
 }
 
@@ -1592,6 +1627,11 @@ func (u *ImageUsecaseImpl) confirmedImageByURL(ctx context.Context, url string, 
 
 	res := dto.ImageResponse{}
 	converter.EntityImageToDtoImageResponse(existing, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, []*string{&res.URL})
+	if err != nil {
+		return dto.ImageResponse{}, errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).confirmedImageByURL")
+	}
 
 	return res, nil
 }

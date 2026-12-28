@@ -5,9 +5,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"os"
-	"os/exec"
-	"strings"
 	"testing"
 	"time"
 
@@ -36,19 +33,7 @@ func TestS3DeleteAbsentKey(t *testing.T) {
 
 func probeStorage(t *testing.T) (*config.Config, storage.ImageStorage) {
 	t.Helper()
-	if os.Getenv("PROBE_S3") != "1" {
-		t.Skip("requires the disposable MinIO probe")
-	}
-	cfg := config.DisposableTestConfig(false)
-	if cfg == nil {
-		t.Skip("requires a disposable test project")
-	}
-	port, err := exec.Command("docker", "--context", "default", "compose", "-p", cfg.GetDatabaseName(),
-		"-f", "../../../docker-compose.yml", "-f", "../../../docker-compose.e2e.yml", "port", "minio", "9000").Output()
-	require.NoError(t, err)
-	require.Equal(t, "127.0.0.1:39100", strings.TrimSpace(string(port)))
-	cfg.Set(config.AWSBaseEndpoint, "http://127.0.0.1:39100")
-	cfg.Set(config.AWSExternalEndpoint, "")
+	cfg := testkit.DisposableStorage(t, "../../..")
 	return cfg, storage.NewImageStorage(cfg, provider.NewAWSS3Client(cfg))
 }
 

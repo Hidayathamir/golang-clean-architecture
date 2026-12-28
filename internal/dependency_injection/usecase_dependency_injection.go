@@ -6,6 +6,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/hashtagusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/idempotencyusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/imageusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/repostusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/savedusecase"
@@ -24,6 +25,7 @@ type Usecases struct {
 	SavedUsecase       savedusecase.SavedUsecase
 	RepostUsecase      repostusecase.RepostUsecase
 	HashtagUsecase     hashtagusecase.HashtagUsecase
+	MediaUsecase       mediausecase.MediaUsecase
 }
 
 func SetupUsecases(
@@ -40,6 +42,10 @@ func SetupUsecases(
 	idempotencyUsecase = idempotencyusecase.NewIdempotencyUsecase(cfg, db, repositories.IdempotencyRepository)
 	idempotencyUsecase = idempotencyusecase.NewIdempotencyUsecaseMwLogger(idempotencyUsecase)
 
+	var mediaUsecase mediausecase.MediaUsecase
+	mediaUsecase = mediausecase.NewMediaUsecase(cfg, storages.MediaStorage)
+	mediaUsecase = mediausecase.NewMediaUsecaseMwLogger(mediaUsecase)
+
 	var notifUsecase notifusecase.NotifUsecase
 	notifUsecase = notifusecase.NewNotifUsecase(cfg, db, repositories.NotificationRepository, repositories.UserRepository, caches.NotifNotificationPublisher, repositories.ImageRepository)
 	notifUsecase = notifusecase.NewNotifUsecaseMwLogger(notifUsecase)
@@ -49,11 +55,11 @@ func SetupUsecases(
 	userUsecase = userusecase.NewUserUsecaseMwLogger(userUsecase)
 
 	var hashtagUsecase hashtagusecase.HashtagUsecase
-	hashtagUsecase = hashtagusecase.NewHashtagUsecase(cfg, db, repositories.HashtagRepository)
+	hashtagUsecase = hashtagusecase.NewHashtagUsecase(cfg, db, repositories.HashtagRepository, mediaUsecase)
 	hashtagUsecase = hashtagusecase.NewHashtagUsecaseMwLogger(hashtagUsecase)
 
 	var imageUsecase imageusecase.ImageUsecase
-	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.ImageTagRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.CommentLikeRepository, repositories.FollowRepository, repositories.UserRepository, repositories.UserStatRepository, repositories.RepostRepository, messagings.ImageProducer, messagings.NotifProducer, storages.ImageStorage, searches.ImageSearch, notifUsecase, hashtagUsecase)
+	imageUsecase = imageusecase.NewImageUsecase(cfg, db, repositories.ImageRepository, repositories.ImageTagRepository, repositories.LikeRepository, repositories.CommentRepository, repositories.CommentLikeRepository, repositories.FollowRepository, repositories.UserRepository, repositories.UserStatRepository, repositories.RepostRepository, messagings.ImageProducer, messagings.NotifProducer, storages.ImageStorage, searches.ImageSearch, notifUsecase, hashtagUsecase, mediaUsecase)
 	imageUsecase = imageusecase.NewImageUsecaseMwLogger(imageUsecase)
 
 	var chatUsecase chatusecase.ChatUsecase
@@ -61,15 +67,15 @@ func SetupUsecases(
 	chatUsecase = chatusecase.NewChatUsecaseMwLogger(chatUsecase)
 
 	var storyUsecase storyusecase.StoryUsecase
-	storyUsecase = storyusecase.NewStoryUsecase(cfg, db, repositories.StoryRepository, repositories.StoryViewRepository, repositories.UserRepository, storages.StoryStorage, messagings.ImageProducer)
+	storyUsecase = storyusecase.NewStoryUsecase(cfg, db, repositories.StoryRepository, repositories.StoryViewRepository, repositories.UserRepository, storages.StoryStorage, messagings.ImageProducer, mediaUsecase)
 	storyUsecase = storyusecase.NewStoryUsecaseMwLogger(storyUsecase)
 
 	var savedUsecase savedusecase.SavedUsecase
-	savedUsecase = savedusecase.NewSavedUsecase(cfg, db, repositories.SavedRepository, repositories.ImageRepository)
+	savedUsecase = savedusecase.NewSavedUsecase(cfg, db, repositories.SavedRepository, repositories.ImageRepository, mediaUsecase)
 	savedUsecase = savedusecase.NewSavedUsecaseMwLogger(savedUsecase)
 
 	var repostUsecase repostusecase.RepostUsecase
-	repostUsecase = repostusecase.NewRepostUsecase(cfg, db, repositories.RepostRepository, repositories.ImageRepository, repositories.UserRepository)
+	repostUsecase = repostusecase.NewRepostUsecase(cfg, db, repositories.RepostRepository, repositories.ImageRepository, repositories.UserRepository, mediaUsecase)
 	repostUsecase = repostusecase.NewRepostUsecaseMwLogger(repostUsecase)
 
 	return &Usecases{
@@ -82,5 +88,6 @@ func SetupUsecases(
 		SavedUsecase:       savedUsecase,
 		RepostUsecase:      repostUsecase,
 		HashtagUsecase:     hashtagUsecase,
+		MediaUsecase:       mediaUsecase,
 	}
 }

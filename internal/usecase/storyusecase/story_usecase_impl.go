@@ -72,6 +72,11 @@ func (u *StoryUsecaseImpl) Create(ctx context.Context, req dto.CreateStoryReques
 
 	res := dto.StoryResponse{}
 	converter.EntityStoryToDtoStoryResponse(story, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, []*string{&res.ImageURL})
+	if err != nil {
+		return dto.StoryResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).Create")
+	}
 	res.Seen = true
 
 	return res, nil
@@ -133,6 +138,11 @@ func (u *StoryUsecaseImpl) GetByUserID(ctx context.Context, req dto.GetUserStori
 
 	res := dto.StoryResponseList{}
 	converter.EntityStoryListToDtoStoryResponseList(storyList, &res)
+
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.UserStoriesResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).GetByUserID")
+	}
 
 	seen, err := u.seenStoryIDs(ctx, ctxuserauth.Get(ctx), storyList)
 	if err != nil {
@@ -274,6 +284,15 @@ func (u *StoryUsecaseImpl) groupByUser(ctx context.Context, storyList entity.Sto
 		converter.EntityStoryToDtoStoryResponse(story, &storyRes)
 		_, storyRes.Seen = seen[story.ID]
 		res.Groups[groupIndex].Stories = append(res.Groups[groupIndex].Stories, storyRes)
+	}
+
+	urls := []*string{}
+	for _, group := range res.Groups {
+		urls = append(urls, group.Stories.URLs()...)
+	}
+	err = u.MediaUsecase.SignReadURLs(ctx, urls)
+	if err != nil {
+		return dto.StoriesResponse{}, errkit.AddFuncName(err, "storyusecase.(*StoryUsecaseImpl).groupByUser")
 	}
 
 	return res, nil

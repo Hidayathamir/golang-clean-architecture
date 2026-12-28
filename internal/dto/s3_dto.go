@@ -40,3 +40,12 @@ type S3ObjectExistsResponse struct {
 	Size       int64
 	ValidImage bool
 }
+
+type S3PresignReadRequest struct {
+	Keys      []string
+	ExpiresIn time.Duration
+}
+
+type S3PresignReadResponse struct {
+	URLs []string
+}

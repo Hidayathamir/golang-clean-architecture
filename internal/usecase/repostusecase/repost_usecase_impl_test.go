@@ -9,6 +9,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/repository"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/repostusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -24,6 +25,7 @@ func TestRepostUsecaseImpl_List_Success_FirstPage(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &repostusecase.RepostUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 		UserRepository:   userRepository,
@@ -62,6 +64,7 @@ func TestRepostUsecaseImpl_List_Success_NextPage(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &repostusecase.RepostUsecaseImpl{
+		MediaUsecase:     testkit.MediaSigner(),
 		DB:               gormDB,
 		RepostRepository: repostRepository,
 		UserRepository:   userRepository,

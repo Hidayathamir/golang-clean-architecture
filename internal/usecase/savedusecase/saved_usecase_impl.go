@@ -47,6 +47,11 @@ func (u *SavedUsecaseImpl) List(ctx context.Context, req dto.SavedPostsRequest) 
 	res := dto.ImageResponseList{}
 	converter.EntitySavedImageListToDtoImageResponseList(savedImageList, &res)
 
+	err = u.MediaUsecase.SignReadURLs(ctx, res.URLs())
+	if err != nil {
+		return dto.SavedPostsResponse{}, errkit.AddFuncName(err, "savedusecase.(*SavedUsecaseImpl).List")
+	}
+
 	var lastCreatedAt time.Time
 	var lastID int64
 	if len(savedImageList) > 0 {

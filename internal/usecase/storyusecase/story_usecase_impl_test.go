@@ -11,6 +11,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/entity"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/mock"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/testkit"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/storyusecase"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/ctx/ctxuserauth"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/errkit"
@@ -26,6 +27,7 @@ func TestStoryUsecaseImpl_Create_Success(t *testing.T) {
 	storyStorage := &mock.StoryStorageMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		Cfg:             cfg,
 		StoryRepository: storyRepository,
 		StoryStorage:    storyStorage,
@@ -56,7 +58,7 @@ func TestStoryUsecaseImpl_Create_Success(t *testing.T) {
 	require.WithinDuration(t, time.Now().Add(24*time.Hour), created.ExpiresAt, time.Minute)
 	require.Equal(t, int64(11), res.ID)
 	require.Equal(t, int64(7), res.UserID)
-	require.Equal(t, created.ImageURL, res.ImageURL)
+	require.Equal(t, created.ImageURL+"?signed", res.ImageURL)
 }
 
 func TestStoryUsecaseImpl_Create_Fail_ValidateStruct(t *testing.T) {
@@ -245,6 +247,7 @@ func TestStoryUsecaseImpl_GetByUserID_Success(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:    testkit.MediaSigner(),
 		StoryRepository: storyRepository,
 	}
 
@@ -264,7 +267,7 @@ func TestStoryUsecaseImpl_GetByUserID_Success(t *testing.T) {
 	require.Nil(t, err)
 	require.Len(t, res.Stories, 2)
 	require.Equal(t, int64(2), res.Stories[0].ID)
-	require.Equal(t, "url-1", res.Stories[1].ImageURL)
+	require.Equal(t, "url-1?signed", res.Stories[1].ImageURL)
 }
 
 func TestStoryUsecaseImpl_GetByUserID_Fail_ValidateStruct(t *testing.T) {
@@ -294,6 +297,7 @@ func TestStoryUsecaseImpl_GetByUserID_Success_SeenFlag(t *testing.T) {
 	storyRepository := &mock.StoryRepositoryMock{}
 	storyViewRepository := &mock.StoryViewRepositoryMock{}
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 	}
@@ -508,6 +512,7 @@ func TestStoryUsecaseImpl_List_Success_GroupedByUser(t *testing.T) {
 	userRepository := &mock.UserRepositoryMock{}
 
 	u := &storyusecase.StoryUsecaseImpl{
+		MediaUsecase:        testkit.MediaSigner(),
 		StoryRepository:     storyRepository,
 		StoryViewRepository: storyViewRepository,
 		UserRepository:      userRepository,

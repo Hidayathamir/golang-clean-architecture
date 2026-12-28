@@ -10,6 +10,7 @@ import (
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/search"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/outbound/storage"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/hashtagusecase"
+	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/mediausecase"
 	"github.com/Hidayathamir/golang-clean-architecture/internal/usecase/notifusecase"
 	"gorm.io/gorm"
 )
@@ -71,6 +72,8 @@ type ImageUsecaseImpl struct {
 
 	NotifUsecase   notifusecase.NotifUsecase
 	HashtagUsecase hashtagusecase.HashtagUsecase
+
+	MediaUsecase mediausecase.MediaUsecase
 }
 
 func NewImageUsecase(
@@ -96,6 +99,7 @@ func NewImageUsecase(
 
 	NotifUsecase notifusecase.NotifUsecase,
 	HashtagUsecase hashtagusecase.HashtagUsecase,
+	MediaUsecase mediausecase.MediaUsecase,
 ) *ImageUsecaseImpl {
 	return &ImageUsecaseImpl{
 		Cfg: Config,
@@ -120,5 +124,7 @@ func NewImageUsecase(
 
 		NotifUsecase:   NotifUsecase,
 		HashtagUsecase: HashtagUsecase,
+
+		MediaUsecase: MediaUsecase,
 	}
 }

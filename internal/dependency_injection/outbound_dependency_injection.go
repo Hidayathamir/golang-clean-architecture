@@ -197,6 +197,7 @@ func SetupSearches(elasticsearchClient *elasticsearch.Client) *Searches {
 type Storages struct {
 	ImageStorage storage.ImageStorage
 	StoryStorage storage.StoryStorage
+	MediaStorage storage.MediaStorage
 }
 
 func SetupStorages(cfg *config.Config, awsS3Client *s3.Client) *Storages {
@@ -208,9 +209,14 @@ func SetupStorages(cfg *config.Config, awsS3Client *s3.Client) *Storages {
 	storyStorage = storage.NewStoryStorage(cfg, awsS3Client)
 	storyStorage = storage.NewStoryStorageMwLogger(storyStorage)
 
+	var mediaStorage storage.MediaStorage
+	mediaStorage = storage.NewMediaStorage(cfg, awsS3Client)
+	mediaStorage = storage.NewMediaStorageMwLogger(mediaStorage)
+
 	return &Storages{
 		ImageStorage: imageStorage,
 		StoryStorage: storyStorage,
+		MediaStorage: mediaStorage,
 	}
 }
 

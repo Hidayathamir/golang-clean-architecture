@@ -33,6 +33,7 @@ func NewAWSS3Client(cfg *config.Config) *s3.Client {
 	awsS3Client := s3.NewFromConfig(awsConfig, func(o *s3.Options) {
 		o.BaseEndpoint = aws.String(baseEndpoint)
 		o.UsePathStyle = true
+		o.DisableLogOutputChecksumValidationSkipped = true
 	})
 
 	ensureBucketExists(awsS3Client, bucketname.Image)
