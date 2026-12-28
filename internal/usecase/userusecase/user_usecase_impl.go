@@ -717,12 +717,6 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 	converter.EntityUserToDtoUserAuth(user, &userAuth)
-	userAuth.ExpiresAt = tokenExpiry
-	err = u.UserCache.Set(ctx, &userAuth)
-	if err != nil {
-		err = errkit.SetCode(err, http.StatusServiceUnavailable)
-		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
-	}
 
 	if userAuth.DeletedAt.Valid {
 		err := errors.New("user is deleted")
@@ -735,6 +729,12 @@ func (u *UserUsecaseImpl) Verify(ctx context.Context, req dto.VerifyUserRequest)
 		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
 	}
 
+	cached := userAuth
+	if err := u.UserCache.Set(ctx, &cached); err != nil {
+		err = errkit.SetCode(err, http.StatusServiceUnavailable)
+		return dto.UserAuth{}, errkit.AddFuncName(err, "userusecase.(*UserUsecaseImpl).Verify")
+	}
+	userAuth.ExpiresAt = tokenExpiry
 	return userAuth, nil
 }
 

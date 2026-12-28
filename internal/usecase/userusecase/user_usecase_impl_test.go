@@ -2256,6 +2256,7 @@ func TestUserUsecaseImpl_Verify_CachesAuthViewWithoutPassword(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, cached)
 	assert.Equal(t, int64(3), cached.TokenVersion)
+	assert.True(t, cached.ExpiresAt.IsZero())
 	assert.Equal(t, "user1", cached.Username)
 }
 
@@ -2315,8 +2316,23 @@ func TestUserUsecaseImpl_Verify_FindByID(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 }
 
+func TestVerifyRejectsUnavailableRedis(t *testing.T) {
+	u, _ := newVerifyUsecase(t)
+	u.UserCache = &mock.UserCacheMock{
+		GetFunc: func(context.Context, int64) (*dto.UserAuth, error) { return nil, assert.AnError },
+	}
+	_, err := u.Verify(context.Background(), dto.VerifyUserRequest{Token: newSignedToken(t, u.Config, 1)})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusServiceUnavailable, errkit.GetHTTPError(err).HTTPCode)
+}
+
 func TestUserUsecaseImpl_Verify_RejectsStaleTokenVersion(t *testing.T) {
 	u, repo := newVerifyUsecase(t)
+	u.UserCache = &mock.UserCacheMock{
+		GetFunc: func(context.Context, int64) (*dto.UserAuth, error) {
+			return &dto.UserAuth{ID: 1, TokenVersion: 1}, nil
+		},
+	}
 
 	repo.FindByIDFunc = func(ctx context.Context, db *gorm.DB, user *entity.User, id int64) error {
 		user.ID = id
