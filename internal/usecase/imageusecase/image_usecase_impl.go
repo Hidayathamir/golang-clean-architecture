@@ -1106,6 +1106,13 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 		err = errkit.SetCode(err, http.StatusBadRequest)
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
 	}
+	if req.RecipientID > 0 {
+		err = u.repairFollowerNotification(ctx, req)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
+		}
+		return nil
+	}
 	userStat := entity.UserStat{}
 	err = u.UserStatRepository.FindByUserID(ctx, ctxtx.DB(ctx, u.DB), &userStat, req.UserID)
 	if err != nil {
@@ -1120,6 +1127,7 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 	if err != nil {
 		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
 	}
+	failed := []int64{}
 	for i := range followList {
 		notifReq := dto.NotifyRequest{
 			UserID:  followList[i].FollowerID,
@@ -1139,6 +1147,7 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 			snap := ctxtx.HookCount(ctx)
 			if spErr := ctxtx.DB(ctx, u.DB).SavePoint(spName).Error; spErr != nil {
 				logkit.Logger.WithContext(ctx).WithError(spErr).WithField("follower_id", followList[i].FollowerID).Warn("notify follower savepoint failed, continuing fan-out")
+				failed = append(failed, followList[i].FollowerID)
 				continue
 			}
 			if err = u.NotifUsecase.Notify(ctx, notifReq); err != nil {
@@ -1147,6 +1156,7 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 				}
 				ctxtx.TruncateHooks(ctx, snap)
 				logkit.Logger.WithContext(ctx).WithError(err).WithField("follower_id", followList[i].FollowerID).Warn("notify follower failed, continuing fan-out")
+				failed = append(failed, followList[i].FollowerID)
 				continue
 			}
 			continue
@@ -1154,8 +1164,40 @@ func (u *ImageUsecaseImpl) NotifyFollowerOnUpload(ctx context.Context, req dto.N
 		err = u.NotifUsecase.Notify(ctx, notifReq)
 		if err != nil {
 			logkit.Logger.WithContext(ctx).WithError(err).WithField("follower_id", followList[i].FollowerID).Warn("notify follower failed, continuing fan-out")
+			failed = append(failed, followList[i].FollowerID)
 			continue
 		}
+	}
+	for _, followerID := range failed {
+		// The reason the repair is queued here is because it commits together with the delivered notifications, so a missed follower is never forgotten.
+		event := dto.ImageUploadedEvent{ID: req.ImageID, UserID: req.UserID, URL: req.URL, RecipientID: followerID}
+		err = u.ImageProducer.SendImageUploaded(ctx, ctxtx.DB(ctx, u.DB), &event)
+		if err != nil {
+			return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).NotifyFollowerOnUpload")
+		}
+	}
+	return nil
+}
+
+// repairFollowerNotification notifies the one follower that an earlier fan-out
+// missed. An error reaches the consumer, so the retry topic tries it again.
+func (u *ImageUsecaseImpl) repairFollowerNotification(ctx context.Context, req dto.NotifyFollowerOnUploadRequest) error {
+	err := u.ImageRepository.FindByID(ctx, ctxtx.DB(ctx, u.DB), &entity.Image{}, req.ImageID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		logkit.Logger.WithContext(ctx).WithField("image_id", req.ImageID).Info("image is deleted, skipping notification repair")
+		return nil
+	}
+	if err != nil {
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).repairFollowerNotification")
+	}
+	err = u.NotifUsecase.Notify(ctx, dto.NotifyRequest{
+		UserID:  req.RecipientID,
+		ActorID: req.UserID,
+		Type:    entity.NotificationTypeNewPost,
+		ImageID: req.ImageID,
+	})
+	if err != nil {
+		return errkit.AddFuncName(err, "imageusecase.(*ImageUsecaseImpl).repairFollowerNotification")
 	}
 	return nil
 }

@@ -33,8 +33,10 @@
   the outbox getter pattern in `internal/config`.
 - Write: celebrity author (stat count >= threshold) → log, return nil, zero
   rows/pushes/follower load. Normal path adds `ImageID` plumbing and
-  continue-on-error (log per follower, return nil; Kafka redelivery would
-  duplicate succeeded rows since inserts are not idempotent).
+  continue-on-error: redelivering the whole event would duplicate the rows
+  that succeeded, so each failed follower gets its own `image.uploaded` event
+  with `recipient_id`, queued in the same transaction. That event uses the
+  normal retry and DLQ path.
 - Read: one pull query (follow subquery joined to `user_stats` at/above
   threshold, `created_at > since`, `NOT EXISTS` dedupe, keyset, limit).
   `since = max(watermark, now-recentDays)`. Merge-sort rows + pulls by

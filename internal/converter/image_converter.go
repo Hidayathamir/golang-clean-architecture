@@ -159,6 +159,7 @@ func DtoImageUploadedEventToDtoNotifyFollowerOnUploadRequest(event dto.ImageUplo
 	req.UserID = event.UserID
 	req.ImageID = event.ID
 	req.URL = event.URL
+	req.RecipientID = event.RecipientID
 }
 
 func DtoImageUploadedEventToDtoSyncImageToElasticsearchRequest(event dto.ImageUploadedEvent, req *dto.SyncImageToElasticsearchRequest) {

@@ -298,9 +298,10 @@ type GetCommentRepliesRequest struct {
 type CommentRepliesResponse = CursorPage[CommentReplyResponseList]
 
 type NotifyFollowerOnUploadRequest struct {
-	UserID  int64
-	ImageID int64
-	URL     string
+	UserID      int64
+	ImageID     int64
+	URL         string
+	RecipientID int64
 }
 
 type SyncImageToElasticsearchRequest struct {
@@ -341,6 +342,8 @@ type ImageIncreaseLikeCount struct {
 
 type ImageIncreaseLikeCountList []ImageIncreaseLikeCount
 
+// ImageUploadedEvent announces a new image. RecipientID is set only when the
+// event repairs the notification of one follower.
 type ImageUploadedEvent struct {
 	ID           int64          `json:"id"`
 	UserID       int64          `json:"user_id"`
@@ -351,6 +354,7 @@ type ImageUploadedEvent struct {
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	DeletedAt    gorm.DeletedAt `json:"deleted_at"`
+	RecipientID  int64          `json:"recipient_id,omitempty"`
 }
 
 type ImageDocument struct {

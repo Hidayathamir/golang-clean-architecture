@@ -97,16 +97,20 @@ func TestImageUsecaseImpl_NotifyFollowerOnUpload_OneFollowerFailureDoesNotAbort(
 			return nil
 		},
 	}
+	producer := &mock.ImageProducerMock{SendImageUploadedFunc: func(context.Context, *gorm.DB, *dto.ImageUploadedEvent) error { return nil }}
 	u := &imageusecase.ImageUsecaseImpl{
 		Cfg:                config.NewConfig(),
 		DB:                 gormDB,
 		UserStatRepository: celebrityStatRepo(5),
 		FollowRepository:   followRepository,
 		NotifUsecase:       notifUsecase,
+		ImageProducer:      producer,
 	}
 	err := u.NotifyFollowerOnUpload(context.Background(), dto.NotifyFollowerOnUploadRequest{UserID: 42, ImageID: 77, URL: "http://x/77.jpg"})
 	require.NoError(t, err, "one follower failure must not abort the fan-out")
 	require.Equal(t, []int64{7, 8, 9}, attempted)
+	require.Len(t, producer.SendImageUploadedCalls(), 1)
+	require.Equal(t, &dto.ImageUploadedEvent{ID: 77, UserID: 42, URL: "http://x/77.jpg", RecipientID: 8}, producer.SendImageUploadedCalls()[0].Event)
 }
 
 // TestImageUsecaseImpl_NotifyFollowerOnUpload_TxPoisonFollowerRollsBackToSavepoint
@@ -139,12 +143,14 @@ func TestImageUsecaseImpl_NotifyFollowerOnUpload_TxPoisonFollowerRollsBackToSave
 			return nil
 		},
 	}
+	producer := &mock.ImageProducerMock{SendImageUploadedFunc: func(context.Context, *gorm.DB, *dto.ImageUploadedEvent) error { return nil }}
 	u := &imageusecase.ImageUsecaseImpl{
 		Cfg:                config.NewConfig(),
 		DB:                 gormDB,
 		UserStatRepository: celebrityStatRepo(5),
 		FollowRepository:   followRepository,
 		NotifUsecase:       notifUsecase,
+		ImageProducer:      producer,
 	}
 
 	sqlMock.ExpectBegin()
@@ -160,6 +166,8 @@ func TestImageUsecaseImpl_NotifyFollowerOnUpload_TxPoisonFollowerRollsBackToSave
 	err := u.NotifyFollowerOnUpload(ctx, dto.NotifyFollowerOnUploadRequest{UserID: 42, ImageID: 77, URL: "http://x/77.jpg"})
 	require.NoError(t, err, "poison follower must not abort the in-tx fan-out")
 	require.Equal(t, []int64{7, 8, 9}, attempted)
+	require.Len(t, producer.SendImageUploadedCalls(), 1)
+	require.Equal(t, &dto.ImageUploadedEvent{ID: 77, UserID: 42, URL: "http://x/77.jpg", RecipientID: 8}, producer.SendImageUploadedCalls()[0].Event)
 	require.Equal(t, 2, ctxtx.HookCount(ctx), "poison follower hook truncated, survivors kept")
 	require.NoError(t, tx.Commit().Error)
 	require.NoError(t, sqlMock.ExpectationsWereMet())
