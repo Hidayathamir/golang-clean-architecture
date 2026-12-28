@@ -29,7 +29,7 @@ type User struct {
 	UpdateFields               []string       `gorm:"-"`
 	ExpectedTokenVersion       *int64         `gorm:"-"`
 	ExpectedAvatarURL          *string        `gorm:"-"`
-	ExpectedVerificationToken  *string        `gorm:"-" json:"-"`
+	ExpectedVerificationToken  *string        `gorm:"-"                                    json:"-"`
 }
 
 func (u *User) TableName() string {
