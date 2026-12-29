@@ -108,7 +108,8 @@ if [[ ${PROBE_S3:-} == 1 ]]; then
 	go test -count=1 -run '^TestS3DeleteAbsentKey$' ./internal/outbound/storage
 fi
 set +e
-go test -count=1 -timeout 30m -v ./test/e2etest/... > logs/go_e2e_test.jsonl 2>&1
+# The reason E2E_RUN exists is because one test must be checkable without the time of the full suite.
+go test -count=1 -timeout 30m -v -run "${E2E_RUN:-.}" ./test/e2etest/... > logs/go_e2e_test.jsonl 2>&1
 test_status=$?
 set -e
 
