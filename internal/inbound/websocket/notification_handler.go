@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -50,13 +51,6 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 	}
 	userID := userAuth.ID
 
-	origins := h.Origins
-	// The reason an empty allow-list swaps in a never-matching origin is because the upgrader treats empty Origins as "*", which would reopen hijacking exactly when HTTP fails closed.
-	if len(origins) == 0 {
-		origins = []string{"https://invalid.invalid"}
-	}
-
-	// The reason the upgrader shares the HTTP CORS allow-list is because tightening that list must also stop cross-site websocket hijacking from unlisted origins.
 	return websocket.New(func(conn *websocket.Conn) {
 		client := NewClient(userID)
 		writerCtx, stopWriter := context.WithCancel(context.Background())
@@ -91,9 +85,9 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 				defer deadlineMu.Unlock()
 				_ = conn.UnderlyingConn().SetReadDeadline(time.Now())
 			}()
-			closeSession := func(code int) {
+			closeSession := func(code int, reason string) {
 				_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
-				_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(code, "authorization ended"))
+				_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(code, reason))
 			}
 			authorized := func() bool {
 				checkCtx, cancel := context.WithTimeout(writerCtx, 5*time.Second)
@@ -101,12 +95,12 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 				current, err := h.TokenVerifier.Verify(checkCtx, dto.VerifyUserRequest{Token: token})
 				now := time.Now()
 				if err != nil && errkit.GetHTTPError(err).HTTPCode >= fiber.StatusInternalServerError {
-					closeSession(websocket.CloseInternalServerErr)
+					closeSession(websocket.CloseInternalServerErr, "authorization ended")
 					return false
 				}
 				if err != nil || current.ID != userID || current.TokenVersion != userAuth.TokenVersion ||
 					!userAuth.ExpiresAt.After(now) || !current.ExpiresAt.After(now) {
-					closeSession(websocket.ClosePolicyViolation)
+					closeSession(websocket.ClosePolicyViolation, "authorization ended")
 					return false
 				}
 				return true
@@ -120,6 +114,9 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 			for {
 				select {
 				case <-writerCtx.Done():
+					return
+				case <-h.Hub.Closed():
+					closeSession(websocket.CloseGoingAway, "server stops")
 					return
 				case payload, ok := <-client.Send:
 					if !ok || writerCtx.Err() != nil {
@@ -142,7 +139,7 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 						return
 					}
 				case <-expiry.C:
-					closeSession(websocket.ClosePolicyViolation)
+					closeSession(websocket.ClosePolicyViolation, "authorization ended")
 					return
 				}
 			}
@@ -153,5 +150,31 @@ func (h *NotificationHandler) Handle(ctx *fiber.Ctx) error {
 				return
 			}
 		}
-	}, websocket.Config{Origins: origins})(ctx)
+	}, websocket.Config{Origins: h.allowedOrigin(ctx)})(ctx)
+}
+
+// allowedOrigin returns the origin of the request when it can connect: an origin of the
+// CORS list, compared in the same way, or this server itself.
+func (h *NotificationHandler) allowedOrigin(ctx *fiber.Ctx) []string {
+	origin := strings.Clone(ctx.Get(fiber.HeaderOrigin))
+	allowed := append(slices.Clone(h.Origins), "https://"+ctx.Hostname(), "http://"+ctx.Hostname())
+	if slices.ContainsFunc(allowed, func(pattern string) bool { return matchesOrigin(pattern, origin) }) {
+		return []string{origin}
+	}
+	// The reason a refused request gets an origin that never matches is because the upgrader treats an empty list as "*", which would reopen hijacking exactly when HTTP fails closed.
+	return []string{"https://invalid.invalid"}
+}
+
+func matchesOrigin(pattern string, origin string) bool {
+	pattern = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(pattern)), "/")
+	origin = strings.ToLower(origin)
+	if pattern == "*" {
+		return true
+	}
+	scheme, domain, isWildcard := strings.Cut(pattern, "://*.")
+	if !isWildcard {
+		return pattern == origin
+	}
+	prefix, suffix := scheme+"://", "."+domain
+	return len(origin) > len(prefix)+len(suffix) && strings.HasPrefix(origin, prefix) && strings.HasSuffix(origin, suffix)
 }

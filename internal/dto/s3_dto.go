@@ -15,8 +15,9 @@ type S3DeleteObjectResponse struct {
 }
 
 type S3UploadImageRequest struct {
-	Key  string
-	Body io.Reader
+	Key         string
+	Body        io.Reader
+	ContentType string
 }
 
 type S3PresignUploadRequest struct {
