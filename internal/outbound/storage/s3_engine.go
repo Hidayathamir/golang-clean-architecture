@@ -26,6 +26,8 @@ func (c *s3Engine) UploadImage(ctx context.Context, req dto.S3UploadImageRequest
 		Bucket: &bucketname.Image,
 		Key:    &req.Key,
 		Body:   req.Body,
+		// The reason the type is set is because a browser downloads a file without one, and does not show it.
+		ContentType: &req.ContentType,
 	})
 	if err != nil {
 		return "", errkit.AddFuncName(err, "storage.(*s3Engine).UploadImage")
