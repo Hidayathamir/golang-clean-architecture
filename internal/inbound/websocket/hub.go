@@ -1,6 +1,9 @@
 package websocket
 
-import "sync"
+import (
+	"sync"
+	"time"
+)
 
 // Sender is the narrow surface usecases depend on to deliver a real-time
 // notification, keeping them decoupled from the concrete hub.
@@ -11,13 +14,16 @@ type Sender interface {
 var _ Sender = &Hub{}
 
 type Hub struct {
-	mu      sync.RWMutex
-	clients map[int64]map[*Client]struct{}
+	mu        sync.RWMutex
+	clients   map[int64]map[*Client]struct{}
+	closed    chan struct{}
+	closeOnce sync.Once
 }
 
 func NewHub() *Hub {
 	return &Hub{
 		clients: make(map[int64]map[*Client]struct{}),
+		closed:  make(chan struct{}),
 	}
 }
 
@@ -61,4 +67,29 @@ func (h *Hub) ConnectionCount(userID int64) int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return len(h.clients[userID])
+}
+
+// Closed ends when the server stops.
+func (h *Hub) Closed() <-chan struct{} {
+	return h.closed
+}
+
+// Close asks every connection to end and waits up to budget until they are gone. It
+// reports false when some connections are left.
+func (h *Hub) Close(budget time.Duration) bool {
+	h.closeOnce.Do(func() { close(h.closed) })
+	deadline := time.Now().Add(budget)
+	for h.isUsed() {
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return true
+}
+
+func (h *Hub) isUsed() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.clients) > 0
 }

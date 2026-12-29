@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Hidayathamir/golang-clean-architecture/internal/dto"
 	"github.com/Hidayathamir/golang-clean-architecture/pkg/constant/cachekey"
@@ -34,6 +35,8 @@ func NewNotificationSubscriber(client *redis.Client, hub *Hub) *NotificationSubs
 func (s *NotificationSubscriber) Run(ctx context.Context) {
 	pubsub := s.client.PSubscribe(ctx, cachekey.NotificationChannelPattern)
 	defer func() {
+		// The reason the connections come first is because a hanging Redis must not stop them from getting the close message.
+		s.hub.Close(2 * time.Second)
 		err := pubsub.Close()
 		logkit.LogIfErr(err)
 	}()

@@ -83,12 +83,17 @@ func runHTTPServer(cfg *config.Config, controllers *dependency_injection.Control
 	ctx, cancel := shutdown.Signal()
 	defer cancel()
 
-	go controllers.NotificationSubscriber.Run(ctx)
+	socketsClosed := make(chan struct{})
+	go func() {
+		defer close(socketsClosed)
+		controllers.NotificationSubscriber.Run(ctx)
+	}()
 
 	webPort := cfg.GetWebPort()
 	fmt.Printf("Go to swagger http://localhost:%s/swagger\n", webPort)
 	err := serve(ctx, app, ":"+webPort, shutdown.Drain)
 	errkit.PanicIfErr(err)
+	<-socketsClosed
 }
 
 // serve handles requests until ctx ends, then gives open requests the budget.
