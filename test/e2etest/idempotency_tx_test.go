@@ -3,8 +3,6 @@ package e2etest
 import (
 	"context"
 	"encoding/json"
-	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -34,21 +32,11 @@ func produceWithKey(t *testing.T, topic string, payload []byte, key string) *kgo
 func requireLikeDelivery(t *testing.T, records ...*kgo.Record) {
 	t.Helper()
 	WaitForAsyncEventsToDrain()
-	report, err := consumerReport()
+	lags, err := consumerLags()
 	require.NoError(t, err)
 	for _, rec := range records {
-		consumed := false
-		for _, line := range strings.Split(report, "\n") {
-			fields := strings.Fields(line)
-			if len(fields) < 6 || fields[0] != consumergroup.ImageLikedNotifyOwner || fields[1] != rec.Topic || fields[2] != strconv.Itoa(int(rec.Partition)) {
-				continue
-			}
-			offset, err := strconv.ParseInt(fields[3], 10, 64)
-			require.NoError(t, err)
-			consumed = offset > rec.Offset
-			break
-		}
-		require.True(t, consumed, "notification group has not committed partition %d offset %d", rec.Partition, rec.Offset)
+		lag, found := lags[consumergroup.ImageLikedNotifyOwner].Lag.Lookup(rec.Topic, rec.Partition)
+		require.True(t, found && lag.Commit.At > rec.Offset, "the group has not committed partition %d offset %d", rec.Partition, rec.Offset)
 	}
 }
 
