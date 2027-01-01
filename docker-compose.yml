@@ -26,6 +26,8 @@ x-app-service: &app-service
   build:
     context: .
     dockerfile: Dockerfile
+    args:
+      BUILD_CPUS: ${BUILD_CPUS:-0}
   image: golang-clean-architecture-app
   environment: *app-env
   depends_on:
