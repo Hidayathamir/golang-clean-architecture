@@ -52,7 +52,7 @@ func newSearchFixture(t *testing.T) *searchFixture {
 		t.Skip("requires the disposable Elasticsearch probe")
 	}
 	ctx, u := imageFixture(t)
-	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{"http://127.0.0.1:39200"}})
+	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{"http://127.0.0.1:19200"}})
 	require.NoError(t, err)
 	index := &interruptedSearch{ImageSearch: search.NewImageSearch(client)}
 	u.ImageSearch = index

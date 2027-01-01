@@ -70,7 +70,7 @@ func TestImageSearchElasticsearch(t *testing.T) {
 	if !config.SearchProbeEnabled() {
 		t.Skip("requires the disposable Elasticsearch probe")
 	}
-	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{"http://127.0.0.1:39200"}})
+	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{"http://127.0.0.1:19200"}})
 	require.NoError(t, err)
 	ctx := context.Background()
 	// The reason versions start at the current time is because Elasticsearch remembers the deletion version of an earlier run.

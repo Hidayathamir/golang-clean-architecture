@@ -26,7 +26,7 @@ import (
 // signature for the exact object reads from the private bucket.
 func TestS3PrivateRead(t *testing.T) {
 	cfg := testkit.DisposableStorage(t, "../..")
-	cfg.SetAWSExternalEndpoint("http://127.0.0.1:33001")
+	cfg.SetAWSExternalEndpoint("http://127.0.0.1:13001")
 	ctx := context.Background()
 	s3Client := provider.NewAWSS3Client(cfg)
 	client := storage.NewImageStorage(cfg, s3Client)
@@ -40,7 +40,7 @@ func TestS3PrivateRead(t *testing.T) {
 		RecoverMiddleware: next, RateLimitGuestMiddleware: next, LoginRateLimitMiddleware: next,
 	}, cfg.GetAWSProxyEndpoint(), cfg.GetEffectiveImageMaxUploadBytes())
 	send := func(method, url string, body []byte) (int, string, []byte) {
-		req := httptest.NewRequest(method, strings.TrimPrefix(url, "http://127.0.0.1:33001"), bytes.NewReader(body))
+		req := httptest.NewRequest(method, strings.TrimPrefix(url, "http://127.0.0.1:13001"), bytes.NewReader(body))
 		if method == http.MethodPut {
 			req.Header.Set("Content-Type", "image/jpeg")
 		}
