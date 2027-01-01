@@ -42,6 +42,7 @@ Use `APP_ENV=development DEV_INFRA=1 make run-all` to publish development servic
 
 - API allows any origin by default: `web.cors.allowed_origins: "*"` in `settings/config.json`, forwarded in Docker as `WEB_CORS_ALLOWED_ORIGINS` (default `*`).
 - Restrict it before production, e.g. `WEB_CORS_ALLOWED_ORIGINS=https://app.example.com`.
+- Behind a reverse proxy, set `WEB_TRUSTED_PROXIES` to the address or range of the proxy, as the API sees it. The proxy must set `X-Real-IP` to the address of the client. Without this all users share one request limit.
 - Auth is a Bearer token (`Authorization` header), not cookies — no credentials mode needed.
 - The same allow-list guards the presigned image proxy (`/image/...`) and the notifications websocket (`/api/ws/notifications?token=<jwt>` — browsers cannot set `Authorization` on a websocket, so the token travels in the query).
 - Host-run note: without the image proxy, presigned uploads go straight to MinIO, whose bucket must allow the same origin/methods (`PUT`, `GET`) or the browser blocks them.
