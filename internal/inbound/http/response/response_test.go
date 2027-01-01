@@ -50,7 +50,8 @@ func TestErrorHandlerHidesDetailOn4xx(t *testing.T) {
 	body, err := io.ReadAll(res.Body)
 	require.NoError(t, err)
 	assert.NotContains(t, string(body), "image 42 not found")
-	assert.Contains(t, string(body), "internal server error")
+	assert.NotContains(t, string(body), "internal server error")
+	assert.Contains(t, string(body), `"error_message":"Not Found"`)
 }
 
 func TestErrorHandlerTranslatesFiberErrors(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -92,8 +93,7 @@ func NewRateLimit(max int, expiration time.Duration, keyGenerator func(*fiber.Ct
 		KeyGenerator: keyGenerator,
 		Storage:      storage,
 		LimitReached: func(ctx *fiber.Ctx) error {
-			err := fmt.Errorf("too many requests")
-			err = errkit.SetCode(err, http.StatusTooManyRequests)
+			err := errkit.SetCode(errors.New("too many requests"), http.StatusTooManyRequests)
 			return errkit.AddFuncName(err, "middleware.NewRateLimit")
 		},
 	})
@@ -171,6 +171,8 @@ func newLoginRedisRateLimit(cfg *config.Config, redisClient *redis.Client) fiber
 			return errkit.AddFuncName(denyUnavailableLogin(), "middleware.newLoginRedisRateLimit")
 		}
 		if count > int64(max) {
+			left := int64(window) - time.Now().UnixNano()%int64(window)
+			ctx.Set(fiber.HeaderRetryAfter, strconv.FormatInt(left/int64(time.Second)+1, 10))
 			return errkit.AddFuncName(errkit.SetCode(fmt.Errorf("too many requests"), http.StatusTooManyRequests), "middleware.newLoginRedisRateLimit")
 		}
 		return ctx.Next()

@@ -14,6 +14,10 @@ func NewFiber(cfg *config.Config) *fiber.App {
 		ErrorHandler: response.NewErrorHandler(cfg),
 		Prefork:      cfg.GetWebPrefork(),
 		BodyLimit:    bodyLimit,
+		// The reason only listed proxies are believed is because a client could otherwise send a new address with each request and pass every limit.
+		EnableTrustedProxyCheck: true,
+		TrustedProxies:          cfg.GetWebTrustedProxies(),
+		ProxyHeader:             cfg.GetWebProxyHeader(),
 	})
 
 	return app

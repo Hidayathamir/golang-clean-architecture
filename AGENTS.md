@@ -165,6 +165,16 @@ Every outbound interface belongs to one domain: `ImageStorage`, `UserRepository`
 
 **Enforced** via `make check-rules` (`scripts/checkrules`): an interface in `internal/outbound/{cache,email,search,storage}` used by more than one usecase package fails. Repository and messaging are exempt by construction (per aggregate, per topic).
 
+## Every fault gets a test
+
+When you find a fault, by hand or in any other way, a test was missing. Add it with the fix.
+
+- The test must fail without the fix.
+- Test the general scenario, not only the one page or value where you saw the fault.
+- This also counts for faults that you made yourself and fixed before the commit.
+
+**Not enforced** by a hook: check it yourself before the commit.
+
 ## Comments — doc comments describe, inline comments explain why
 
 Two comment jobs. Mixing them is what caused the boilerplate problem.
@@ -273,7 +283,7 @@ Pointers to the deep-dive skills. Load the skill when you need the detail.
 
 ## Idempotency
 
-Kafka consumers are **at-least-once**, so every message carries an **`x-idempotency-key` header** and nearly every handler in `route_messaging.go` is wrapped by a de-dup decorator (skipped duplicates commit the offset, no retry/DLQ; the wrapper is fail-open; run `make run-workeridempotencycleaner` in production).
+Kafka consumers are **at-least-once**, so every message carries an **`x-idempotency-key` header** and nearly every handler in `route_messaging.go` is wrapped by a de-dup decorator (skipped duplicates commit the offset, no retry/DLQ; a message without the header still runs, and a failed check returns an error so the message is retried; run `make run-workeridempotencycleaner` in production).
 
 **Enforced** via `make check-rules` (`scripts/checkrules`): every `ConsumeEventSingle`/`ConsumeEventBatch`/`ConsumeEventRetry` call in `route_messaging.go` must pass a handler wrapped by `messaging.IdempotencyHandlerSingle`/`Batch`. Inherently idempotent consumers (the Elasticsearch sync ones) are allowlisted in `checkConsumerIdempotency`.
 

@@ -6,6 +6,9 @@ import (
 	"net/http"
 )
 
+// DefaultMessage is the client message of an error that has no message of its own.
+const DefaultMessage = "internal server error"
+
 type HTTPError struct {
 	HTTPCode int
 	Message  string
@@ -18,7 +21,7 @@ func (e *HTTPError) Error() string {
 func GetHTTPError(err error) *HTTPError {
 	httpErr := &HTTPError{
 		HTTPCode: http.StatusInternalServerError,
-		Message:  "internal server error",
+		Message:  DefaultMessage,
 	}
 
 	errors.As(err, &httpErr)

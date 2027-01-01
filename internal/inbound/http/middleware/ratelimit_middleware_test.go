@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -158,6 +159,13 @@ func TestLoginBackendRedis(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, res.Body.Close())
 		require.Equal(t, code, res.StatusCode)
+		wait, _ := strconv.Atoi(res.Header.Get("Retry-After"))
+		if code == http.StatusTooManyRequests {
+			require.Positive(t, wait, "a blocked user must learn how long to wait")
+			require.LessOrEqual(t, wait, 600)
+		} else {
+			require.Zero(t, wait)
+		}
 	}
 	require.Equal(t, before, middleware.LoginBackendFailures())
 }

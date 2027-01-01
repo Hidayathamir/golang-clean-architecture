@@ -65,6 +65,10 @@ func NewErrorHandler(cfg *config.Config) func(*fiber.Ctx, error) error {
 
 		res := WebResponse[any]{}
 		res.ErrorMessage = httpErr.Message
+		// The reason the status text replaces the default is because a request fault must not look like a fault of the server.
+		if httpErr.HTTPCode < http.StatusInternalServerError && httpErr.Message == errkit.DefaultMessage {
+			res.ErrorMessage = http.StatusText(httpErr.HTTPCode)
+		}
 		if cfg.GetWebExposeErrorDetail() {
 			res.ErrorDetail = err.Error()
 		}
