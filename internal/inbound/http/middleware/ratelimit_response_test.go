@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -35,10 +36,19 @@ func TestRateLimitTellsTheClientToWait(t *testing.T) {
 				require.NoError(t, res.Body.Close())
 				require.Equal(t, code, res.StatusCode)
 				if code == http.StatusTooManyRequests {
-					require.Equal(t, "60", res.Header.Get("Retry-After"))
+					requireWait(t, 60, res.Header.Get("Retry-After"))
 					require.Contains(t, string(body), `"error_message":"Too Many Requests"`)
 				}
 			}
 		})
 	}
+}
+
+// requireWait allows a few seconds less than the window, because the clock of the limiter goes on between two requests.
+func requireWait(t *testing.T, window int, header string) {
+	t.Helper()
+	wait, err := strconv.Atoi(header)
+	require.NoError(t, err)
+	require.LessOrEqual(t, wait, window)
+	require.Greater(t, wait, window-10)
 }

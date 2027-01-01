@@ -17,7 +17,7 @@ func NewCORS(cfg *config.Config) fiber.Handler {
 	return cors.New(cors.Config{
 		AllowOrigins:     origins,
 		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, If-None-Match",
-		ExposeHeaders:    "X-Trace-Id",
+		ExposeHeaders:    "X-Trace-Id, Retry-After",
 		AllowCredentials: false,
 	})
 }
